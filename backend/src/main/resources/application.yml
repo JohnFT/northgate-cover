@@ -1,0 +1,19 @@
+northgate:
+  market:
+    market-id: EXERCISE_EUR
+    version: 1
+    currency: EUR
+
+    minimum-insured-value: 10000
+    maximum-insured-value: 2000000
+    minimum-premium: 150
+
+    risk-loading-threshold: 500000
+    risk-loading-factor: 1.10
+    manual-review-threshold: 500000
+
+    rates:
+      OFFICE: 1.20
+      RETAIL_SHOP: 2.10
+      RESTAURANT: 3.40
+      WORKSHOP: 4.50
