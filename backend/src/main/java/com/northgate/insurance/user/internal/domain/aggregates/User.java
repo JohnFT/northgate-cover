@@ -1,0 +1,284 @@
+package com.northgate.insurance.user.internal.domain.aggregates;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+import com.northgate.insurance.shared.interfaces.DomainEventInterface;
+import com.northgate.insurance.user.api.models.UserId;
+import com.northgate.insurance.user.internal.domain.enums.UserStatus;
+import com.northgate.insurance.user.internal.domain.events.UserActivated;
+import com.northgate.insurance.user.internal.domain.events.UserCreated;
+import com.northgate.insurance.user.internal.domain.events.UserDeactivated;
+import com.northgate.insurance.user.internal.domain.events.UserPersonalInformationUpdated;
+
+public class User {
+
+    private final UserId id;
+    private final String username;
+    private String firstName;
+    private String lastName;
+    private final String idNumber;
+    private final Instant createdAt;
+
+    private UserStatus status;
+    private long version;
+
+    private final List<DomainEventInterface> domainEvents = new ArrayList<>();
+
+    private User(UserId id,
+            String username,
+            String firstName,
+            String lastName,
+            String idNumber,
+            Instant createdAt,
+            UserStatus status,
+            long version) {
+        this.id = Objects.requireNonNull(id);
+        this.username = validateRequired(username, "Username");
+        this.firstName = validateRequired(firstName, "First name");
+        this.lastName = validateRequired(lastName, "Last name");
+        this.idNumber = validateRequired(
+                idNumber,
+                "ID Number");
+
+        this.createdAt = Objects.requireNonNull(createdAt);
+        this.status = Objects.requireNonNull(status);
+        this.version = validateVersion(version);
+
+    }
+
+    private static long validateVersion(long version) {
+        if (version < 1) {
+            throw new IllegalArgumentException(
+                    "Version must be greater than or equal to 1");
+        }
+
+        return version;
+    }
+
+    private void registerEvent(DomainEventInterface event) {
+        this.domainEvents.add(
+                Objects.requireNonNull(event));
+    }
+
+    private static void validateAuditInformation(
+            UserId performedBy,
+            String reason,
+            Instant now) {
+        Objects.requireNonNull(
+                performedBy,
+                "Performed by is required");
+
+        Objects.requireNonNull(
+                now,
+                "Operation date is required");
+
+        validateRequired(reason, "Reason");
+    }
+
+    private static String validateRequired(
+            String value,
+            String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(
+                    fieldName + " is required");
+        }
+
+        return value.strip();
+    }
+
+    public static User create(
+            String username,
+            String firstName,
+            String lastName,
+            UserId performedBy,
+            String documentNumber,
+            String reason,
+            Instant now) {
+        User agent = new User(
+                UserId.generate(),
+                username,
+                firstName,
+                lastName,
+                documentNumber,
+                now,
+                UserStatus.ACTIVE,
+                1L);
+
+        agent.registerEvent(
+                new UserCreated(
+                        UUID.randomUUID(),
+                        agent.id.value(),
+                        agent.version,
+                        now,
+                        agent.username,
+                        agent.firstName,
+                        agent.lastName,
+                        performedBy,
+                        reason.strip())
+
+        );
+        return agent;
+
+    }
+
+    public UserId getId() {
+        return id;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public String getFirstName() {
+        return firstName;
+    }
+
+    public String getLastName() {
+        return lastName;
+    }
+
+    public String getIdNumber() {
+        return idNumber;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public UserStatus getStatus() {
+        return status;
+    }
+
+    public long getVersion() {
+        return version;
+    }
+
+    public String getFullName() {
+        return firstName + " " + lastName;
+    }
+
+    public boolean isActive() {
+        return status.isActive();
+    }
+
+    public boolean isInactive() {
+        return status.isInactive();
+    }
+
+    public void updatePersonalInformation(
+            String firstName,
+            String lastName,
+            String reason,
+            UserId performedBy,
+            Instant now) {
+        String validatedFirstName = validateRequired(
+                firstName,
+                "First name");
+
+        String validatedLastName = validateRequired(
+                lastName,
+                "Last name");
+
+        if (this.firstName.equals(validatedFirstName)
+                && this.lastName.equals(validatedLastName)) {
+            return;
+        }
+
+        String previousFirstName = this.firstName;
+        String previousLastName = this.lastName;
+
+        this.firstName = validatedFirstName;
+        this.lastName = validatedLastName;
+        this.version++;
+
+        registerEvent(
+                new UserPersonalInformationUpdated(
+                        UUID.randomUUID(),
+                        this.id.value(),
+                        this.version,
+                        now,
+                        previousFirstName,
+                        previousLastName,
+                        this.firstName,
+                        this.lastName,
+                        performedBy,
+                        reason.strip()));
+    }
+
+    public void activate(UserId performedBy,
+            String reason,
+            Instant now) {
+        validateAuditInformation(performedBy, reason, now);
+        if (isActive()) {
+            throw new IllegalStateException(
+                    "Agent is already active");
+        }
+
+        this.status = UserStatus.ACTIVE;
+        this.version++;
+
+        registerEvent(
+                new UserActivated(
+                        UUID.randomUUID(),
+                        this.id.value(),
+                        this.version,
+                        now,
+                        performedBy,
+                        reason.strip()));
+
+    }
+
+    public void deactivate(UserId performedBy,
+            String reason,
+            Instant now) {
+        validateAuditInformation(performedBy, reason, now);
+        if (isInactive()) {
+            throw new IllegalStateException(
+                    "Agent is already inactive");
+        }
+
+        this.status = UserStatus.INACTIVE;
+        this.version++;
+        registerEvent(
+                new UserDeactivated(
+                        UUID.randomUUID(),
+                        this.id.value(),
+                        this.version,
+                        now,
+                        performedBy,
+                        reason.strip()));
+
+    }
+
+    public List<DomainEventInterface> pullDomainEvents() {
+        List<DomainEventInterface> events = List.copyOf(this.domainEvents);
+
+        this.domainEvents.clear();
+
+        return events;
+    }
+
+    public static User rehydrate(
+            UserId id,
+            String username,
+            String firstName,
+            String lastName,
+            String documentNumber,
+            Instant createdAt,
+            UserStatus status,
+            long version) {
+        return new User(
+                id,
+                username,
+                firstName,
+                lastName,
+                documentNumber,
+                createdAt,
+                status,
+                version);
+    }
+}

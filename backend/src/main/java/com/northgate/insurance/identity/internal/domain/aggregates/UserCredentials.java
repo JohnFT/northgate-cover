@@ -1,0 +1,478 @@
+package com.northgate.insurance.identity.internal.domain.aggregates;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import com.northgate.insurance.identity.api.models.Permission;
+import com.northgate.insurance.identity.api.models.Role;
+import com.northgate.insurance.identity.internal.domain.events.AuthenticationFailed;
+import com.northgate.insurance.identity.internal.domain.events.AuthenticationStateReset;
+import com.northgate.insurance.identity.internal.domain.events.CredentialsLocked;
+import com.northgate.insurance.identity.internal.domain.events.CredentialsUnlocked;
+import com.northgate.insurance.identity.internal.domain.events.PasswordChanged;
+import com.northgate.insurance.identity.internal.domain.events.RoleAssigned;
+import com.northgate.insurance.identity.internal.domain.events.RoleRevoked;
+import com.northgate.insurance.identity.internal.domain.events.UserCredentialsCreated;
+import com.northgate.insurance.identity.internal.domain.valueobjects.AuthenticationPolicy;
+import com.northgate.insurance.identity.internal.domain.valueobjects.PasswordHash;
+import com.northgate.insurance.shared.interfaces.DomainEventInterface;
+import com.northgate.insurance.user.api.models.UserId;
+
+public class UserCredentials {
+        private final UserId userId;
+        private final Instant createdAt;
+
+        private PasswordHash passwordHash;
+        private final Set<Role> roles;
+
+        private int failedAttempts;
+        private Instant lockedUntil;
+        private Instant passwordChangedAt;
+
+        private long version;
+
+        private final List<DomainEventInterface> domainEvents = new ArrayList<>();
+
+        private UserCredentials(
+                        UserId userId,
+                        PasswordHash passwordHash,
+                        Set<Role> roles,
+                        int failedAttempts,
+                        Instant lockedUntil,
+                        Instant passwordChangedAt,
+                        Instant createdAt,
+                        long version) {
+                this.userId = Objects.requireNonNull(
+                                userId,
+                                "Agent ID is required");
+
+                this.passwordHash = Objects.requireNonNull(
+                                passwordHash,
+                                "Password hash is required");
+
+                this.roles = new HashSet<>(
+                                Set.copyOf(
+                                                Objects.requireNonNull(roles, "Roles are required")));
+
+                this.createdAt = Objects.requireNonNull(
+                                createdAt,
+                                "Creation date is required");
+
+                this.passwordChangedAt = Objects.requireNonNull(
+                                passwordChangedAt,
+                                "Password change date is required");
+
+                validateAuthenticationState(failedAttempts, lockedUntil);
+                validateDates(createdAt, passwordChangedAt, lockedUntil);
+                validateVersion(version);
+
+                this.failedAttempts = failedAttempts;
+                this.lockedUntil = lockedUntil;
+                this.version = version;
+        }
+
+        private static void validateAuthenticationState(
+                        int failedAttempts,
+                        Instant lockedUntil) {
+                if (failedAttempts < 0) {
+                        throw new IllegalArgumentException(
+                                        "Failed attempts cannot be negative");
+                }
+
+                if (lockedUntil != null && failedAttempts == 0) {
+                        throw new IllegalArgumentException(
+                                        "Locked credentials must have failed attempts");
+                }
+        }
+
+        private static void validateDates(
+                        Instant createdAt,
+                        Instant passwordChangedAt,
+                        Instant lockedUntil) {
+                if (passwordChangedAt.isBefore(createdAt)) {
+                        throw new IllegalArgumentException(
+                                        "Password change date cannot precede creation date");
+                }
+
+                if (lockedUntil != null && !lockedUntil.isAfter(createdAt)) {
+                        throw new IllegalArgumentException(
+                                        "Lock expiration must be after creation date");
+                }
+        }
+
+        private static void validateVersion(long version) {
+                if (version < 1) {
+                        throw new IllegalArgumentException(
+                                        "Aggregate version must be greater than zero");
+                }
+        }
+
+        public static UserCredentials create(
+                        UserId userId,
+                        PasswordHash passwordHash,
+                        Set<Role> roles,
+                        UserId performedBy,
+                        String reason,
+                        Instant now) {
+                validateAuditInformation(performedBy, reason, now);
+
+                UserCredentials credentials = new UserCredentials(
+                                userId,
+                                passwordHash,
+                                roles,
+                                0,
+                                null,
+                                now,
+                                now,
+                                1L);
+
+                credentials.registerEvent(
+                                new UserCredentialsCreated(
+                                                UUID.randomUUID(),
+                                                credentials.userId.value(),
+                                                credentials.version,
+                                                now,
+                                                credentials.getRoles(),
+                                                performedBy,
+                                                reason.strip()));
+
+                return credentials;
+        }
+
+        private static void validateAuditInformation(
+                        UserId performedBy,
+                        String reason,
+                        Instant now) {
+                Objects.requireNonNull(
+                                performedBy,
+                                "Performed by is required");
+
+                Objects.requireNonNull(
+                                now,
+                                "Operation date is required");
+
+                if (reason == null || reason.isBlank()) {
+                        throw new IllegalArgumentException(
+                                        "Reason is required");
+                }
+        }
+
+        private void registerEvent(DomainEventInterface event) {
+                this.domainEvents.add(
+                                Objects.requireNonNull(event, "Event is required"));
+        }
+
+        public UserId getUserId() {
+                return userId;
+        }
+
+        public Instant getCreatedAt() {
+                return createdAt;
+        }
+
+        public PasswordHash getPasswordHash() {
+                return passwordHash;
+        }
+
+        public Set<Role> getRoles() {
+                return Set.copyOf(this.roles);
+        }
+
+        public int getFailedAttempts() {
+                return failedAttempts;
+        }
+
+        public Instant getLockedUntil() {
+                return lockedUntil;
+        }
+
+        public Instant getPasswordChangedAt() {
+                return passwordChangedAt;
+        }
+
+        public long getVersion() {
+                return version;
+        }
+
+        public boolean hasRole(Role role) {
+                Objects.requireNonNull(role, "Role is required");
+
+                return this.roles.contains(role);
+        }
+
+        public boolean isLocked(Instant now) {
+                Objects.requireNonNull(
+                                now,
+                                "Current date is required");
+
+                return this.lockedUntil != null
+                                && now.isBefore(this.lockedUntil);
+        }
+
+        public boolean isUnlocked(Instant now) {
+                return !isLocked(now);
+        }
+
+        public boolean hasLockExpired(Instant now) {
+                Objects.requireNonNull(
+                                now,
+                                "Current date is required");
+
+                return this.lockedUntil != null
+                                && !now.isBefore(this.lockedUntil);
+        }
+
+        public void assignRole(
+                        Role role,
+                        UserId performedBy,
+                        String reason,
+                        Instant now) {
+                validateAuditInformation(performedBy, reason, now);
+
+                Objects.requireNonNull(role, "Role is required");
+
+                if (hasRole(role)) {
+                        throw new IllegalStateException(
+                                        "Role is already assigned: " + role.name());
+                }
+
+                this.roles.add(role);
+                this.version++;
+
+                registerEvent(
+                                new RoleAssigned(
+                                                UUID.randomUUID(),
+                                                this.userId.value(),
+                                                this.version,
+                                                now,
+                                                role,
+                                                performedBy,
+                                                reason.strip()));
+
+        }
+
+        public void revokeRole(
+                        Role role,
+                        UserId performedBy,
+                        String reason,
+                        Instant now) {
+                validateAuditInformation(performedBy, reason, now);
+
+                Objects.requireNonNull(role, "Role is required");
+
+                if (!hasRole(role)) {
+                        throw new IllegalStateException(
+                                        "Role is not assigned: " + role.name());
+                }
+
+                this.roles.remove(role);
+                this.version++;
+
+                registerEvent(
+                                new RoleRevoked(
+                                                UUID.randomUUID(),
+                                                this.userId.value(),
+                                                this.version,
+                                                now,
+                                                role,
+                                                performedBy,
+                                                reason.strip()));
+
+        }
+
+        public Set<Permission> getPermissions() {
+                return this.roles.stream()
+                                .flatMap(role -> role.getPermissions().stream())
+                                .collect(Collectors.toUnmodifiableSet());
+        }
+
+        public boolean hasPermission(Permission permission) {
+                Objects.requireNonNull(
+                                permission,
+                                "Permission is required");
+
+                return this.roles.stream()
+                                .anyMatch(role -> role.hasPermission(permission));
+        }
+
+        public void changePassword(
+                        PasswordHash newPasswordHash,
+                        UserId performedBy,
+                        String reason,
+                        Instant now) {
+                validateAuditInformation(performedBy, reason, now);
+
+                Objects.requireNonNull(
+                                newPasswordHash,
+                                "New password hash is required");
+
+                if (now.isBefore(this.passwordChangedAt)) {
+                        throw new IllegalArgumentException(
+                                        "Password change date cannot be in the past");
+                }
+
+                this.passwordHash = newPasswordHash;
+                this.passwordChangedAt = now;
+                this.version++;
+
+                registerEvent(
+                                new PasswordChanged(
+                                                UUID.randomUUID(),
+                                                this.userId.value(),
+                                                this.version,
+                                                now,
+                                                performedBy,
+                                                reason.strip()));
+        }
+
+        public void registerFailedAttempt(
+                        AuthenticationPolicy policy,
+                        Instant now) {
+                Objects.requireNonNull(
+                                policy,
+                                "Authentication policy is required");
+
+                Objects.requireNonNull(
+                                now,
+                                "Current date is required");
+
+                if (isLocked(now)) {
+                        return;
+                }
+
+                if (hasLockExpired(now)) {
+                        this.failedAttempts = 0;
+                        this.lockedUntil = null;
+                }
+
+                this.failedAttempts++;
+
+                if (this.failedAttempts >= policy.maxFailedAttempts()) {
+                        this.lockedUntil = now.plus(policy.lockDuration());
+                }
+
+                this.version++;
+
+                boolean shouldLock = this.failedAttempts >= policy.maxFailedAttempts();
+
+                if (shouldLock) {
+                        this.lockedUntil = now.plus(policy.lockDuration());
+                }
+
+                registerEvent(
+                                new AuthenticationFailed(
+                                                UUID.randomUUID(),
+                                                this.userId.value(),
+                                                this.version,
+                                                now,
+                                                this.failedAttempts));
+
+                if (shouldLock) {
+                        registerEvent(
+                                        new CredentialsLocked(
+                                                        UUID.randomUUID(),
+                                                        this.userId.value(),
+                                                        this.version,
+                                                        now,
+                                                        this.failedAttempts,
+                                                        this.lockedUntil));
+                }
+        }
+
+        public void registerSuccessfulAuthentication(Instant now) {
+                Objects.requireNonNull(
+                                now,
+                                "Current date is required");
+
+                if (isLocked(now)) {
+                        throw new IllegalStateException(
+                                        "Agent credentials are locked");
+                }
+
+                if (this.failedAttempts == 0 && this.lockedUntil == null) {
+                        return;
+                }
+
+                int previousFailedAttempts = this.failedAttempts;
+                Instant previousLockedUntil = this.lockedUntil;
+
+                this.failedAttempts = 0;
+                this.lockedUntil = null;
+                this.version++;
+
+                registerEvent(
+                                new AuthenticationStateReset(
+                                                UUID.randomUUID(),
+                                                this.userId.value(),
+                                                this.version,
+                                                now,
+                                                previousFailedAttempts,
+                                                previousLockedUntil));
+
+        }
+
+        public void unlock(
+                        UserId performedBy,
+                        String reason,
+                        Instant now) {
+                validateAuditInformation(performedBy, reason, now);
+
+                if (!isLocked(now)) {
+                        throw new IllegalStateException(
+                                        "Agent credentials are not locked");
+                }
+
+                int previousFailedAttempts = this.failedAttempts;
+                Instant previousLockedUntil = this.lockedUntil;
+
+                this.failedAttempts = 0;
+                this.lockedUntil = null;
+                this.version++;
+
+                registerEvent(
+                                new CredentialsUnlocked(
+                                                UUID.randomUUID(),
+                                                this.userId.value(),
+                                                this.version,
+                                                now,
+                                                previousFailedAttempts,
+                                                previousLockedUntil,
+                                                performedBy,
+                                                reason.strip()));
+        }
+
+        public List<DomainEventInterface> pullDomainEvents() {
+                List<DomainEventInterface> events = List.copyOf(this.domainEvents);
+
+                this.domainEvents.clear();
+
+                return events;
+        }
+
+        public static UserCredentials rehydrate(
+                        UserId userId,
+                        PasswordHash passwordHash,
+                        Set<Role> roles,
+                        int failedAttempts,
+                        Instant lockedUntil,
+                        Instant passwordChangedAt,
+                        Instant createdAt,
+                        long version) {
+                return new UserCredentials(
+                                userId,
+                                passwordHash,
+                                roles,
+                                failedAttempts,
+                                lockedUntil,
+                                passwordChangedAt,
+                                createdAt,
+                                version);
+        }
+
+}

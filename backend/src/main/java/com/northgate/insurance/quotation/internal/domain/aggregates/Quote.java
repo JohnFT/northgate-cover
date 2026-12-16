@@ -109,6 +109,7 @@ public class Quote {
                 quote.reviewStatus,
                 quote.marketConfiguration.marketId(),
                 quote.marketConfiguration.version()));
+        return quote;
 
     }
 

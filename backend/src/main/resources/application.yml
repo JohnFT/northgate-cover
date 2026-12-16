@@ -1,4 +1,19 @@
 northgate:
+  identity:
+    authentication:
+      max-failed-attempts: 5
+      lock-duration: 15m
+
+    password:
+      minimum-length: 15
+      maximum-length: 128
+
+    hashing:
+      salt-length: 16
+      hash-length: 32
+      parallelism: 1
+      memory: 19456
+      iterations: 2
   market:
     market-id: EXERCISE_EUR
     version: 1

@@ -1,0 +1,30 @@
+package com.northgate.insurance.user.internal.domain.events;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import com.northgate.insurance.shared.interfaces.DomainEventInterface;
+import com.northgate.insurance.user.api.models.UserId;
+import com.northgate.insurance.user.internal.domain.enums.UserStatus;
+
+public record UserActivated(UUID eventId,
+        UUID aggregateId,
+        long aggregateVersion,
+        Instant occurredAt,
+        UserId performedBy,
+        String reason
+
+) implements DomainEventInterface {
+    @Override
+    public String eventType() {
+        return "AgentActivated";
+    }
+
+    public UserStatus previousStatus() {
+        return UserStatus.INACTIVE;
+    }
+
+    public UserStatus status() {
+        return UserStatus.ACTIVE;
+    }
+}
