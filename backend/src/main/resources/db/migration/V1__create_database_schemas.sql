@@ -1,0 +1,3 @@
+CREATE SCHEMA IF NOT EXISTS write_model;
+
+CREATE SCHEMA IF NOT EXISTS read_model;

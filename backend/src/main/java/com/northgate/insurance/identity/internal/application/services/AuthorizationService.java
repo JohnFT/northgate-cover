@@ -16,15 +16,15 @@ import com.northgate.insurance.user.api.models.UserInformation;
 public class AuthorizationService
         implements AuthorizationServiceInterface {
 
-    private final UserServiceInterface agentService;
+    private final UserServiceInterface userService;
     private final UserCredentialsRepositoryInterface repository;
     private final Clock clock;
 
     public AuthorizationService(
-            UserServiceInterface agentService,
+            UserServiceInterface userService,
             UserCredentialsRepositoryInterface repository,
             Clock clock) {
-        this.agentService = Objects.requireNonNull(agentService);
+        this.userService = Objects.requireNonNull(userService);
         this.repository = Objects.requireNonNull(repository);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -33,14 +33,14 @@ public class AuthorizationService
     public Set<Permission> getPermissions(UserId userId) {
         Objects.requireNonNull(
                 userId,
-                "Agent ID is required");
+                "User ID is required");
 
         Instant now = this.clock.instant();
 
-        return this.agentService
+        return this.userService
                 .findById(userId)
                 .filter(UserInformation::active)
-                .flatMap(agent -> this.repository.findById(agent.id()))
+                .flatMap(user -> this.repository.findById(user.id()))
                 .filter(credentials -> credentials.isUnlocked(now))
                 .map(credentials -> credentials.getPermissions())
                 .orElseGet(Set::of);

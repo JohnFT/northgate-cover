@@ -4,11 +4,11 @@ import java.util.Set;
 
 public enum Role {
     ADMIN(Set.of(
-            Permission.AGENT_CREATE,
-            Permission.AGENT_READ,
-            Permission.AGENT_UPDATE,
-            Permission.AGENT_ACTIVATE,
-            Permission.AGENT_DEACTIVATE,
+            Permission.USER_CREATE,
+            Permission.USER_READ,
+            Permission.USER_UPDATE,
+            Permission.USER_ACTIVATE,
+            Permission.USER_DEACTIVATE,
             Permission.ROLE_ASSIGN,
             Permission.ROLE_REVOKE,
             Permission.QUOTE_CREATE,

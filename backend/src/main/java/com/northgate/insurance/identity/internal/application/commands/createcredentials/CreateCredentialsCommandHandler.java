@@ -7,9 +7,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.northgate.insurance.identity.api.interfaces.AuthorizationServiceInterface;
 import com.northgate.insurance.identity.api.models.Permission;
-import com.northgate.insurance.identity.internal.application.exceptions.AgentInactiveException;
-import com.northgate.insurance.identity.internal.application.exceptions.AgentNotFoundException;
 import com.northgate.insurance.identity.internal.application.exceptions.CredentialsAlreadyExistException;
+import com.northgate.insurance.identity.internal.application.exceptions.UserInactiveException;
+import com.northgate.insurance.identity.internal.application.exceptions.UserNotFoundException;
 import com.northgate.insurance.identity.internal.application.mappers.IdentityAuditEventMapper;
 import com.northgate.insurance.identity.internal.application.mappers.IdentityIntegrationEventMapper;
 import com.northgate.insurance.identity.internal.application.ports.PasswordEncoderInterface;
@@ -24,7 +24,7 @@ import com.northgate.insurance.user.api.models.UserInformation;
 
 public class CreateCredentialsCommandHandler {
 
-        private final UserServiceInterface agentService;
+        private final UserServiceInterface userService;
         private final AuthorizationServiceInterface authorizationService;
         private final UserCredentialsRepositoryInterface repository;
         private final PasswordEncoderInterface passwordEncoder;
@@ -35,7 +35,7 @@ public class CreateCredentialsCommandHandler {
         private final Clock clock;
 
         public CreateCredentialsCommandHandler(
-                        UserServiceInterface agentService,
+                        UserServiceInterface userService,
                         AuthorizationServiceInterface authorizationService,
                         UserCredentialsRepositoryInterface repository,
                         PasswordEncoderInterface passwordEncoder,
@@ -44,7 +44,7 @@ public class CreateCredentialsCommandHandler {
                         IdentityAuditEventMapper auditMapper,
                         IdentityIntegrationEventMapper integrationMapper,
                         Clock clock) {
-                this.agentService = agentService;
+                this.userService = userService;
                 this.authorizationService = authorizationService;
                 this.repository = repository;
                 this.passwordEncoder = passwordEncoder;
@@ -64,13 +64,13 @@ public class CreateCredentialsCommandHandler {
                                 command.performedBy(),
                                 Permission.CREDENTIALS_CREATE);
 
-                // 2. Validate target agent
-                UserInformation user = this.agentService
+                // 2. Validate target user
+                UserInformation user = this.userService
                                 .findById(command.userId())
-                                .orElseThrow(AgentNotFoundException::new);
+                                .orElseThrow(UserNotFoundException::new);
 
                 if (!user.active()) {
-                        throw new AgentInactiveException();
+                        throw new UserInactiveException();
                 }
 
                 // 3. Validate credentials uniqueness

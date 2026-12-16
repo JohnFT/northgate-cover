@@ -23,7 +23,7 @@ public class UserService implements UserServiceInterface {
 
         return this.repository
                 .findById(userId)
-                .map(this::toAgentInformation);
+                .map(this::toUserInformation);
     }
 
     @Override
@@ -35,15 +35,15 @@ public class UserService implements UserServiceInterface {
 
         return this.repository
                 .findByUsername(username.strip())
-                .map(this::toAgentInformation);
+                .map(this::toUserInformation);
     }
 
-    private UserInformation toAgentInformation(User agent) {
+    private UserInformation toUserInformation(User user) {
         return new UserInformation(
-                agent.getId(),
-                agent.getUsername(),
-                agent.getFirstName(),
-                agent.getLastName(),
-                agent.isActive());
+                user.getId(),
+                user.getUsername(),
+                user.getFirstName(),
+                user.getLastName(),
+                user.isActive());
     }
 }

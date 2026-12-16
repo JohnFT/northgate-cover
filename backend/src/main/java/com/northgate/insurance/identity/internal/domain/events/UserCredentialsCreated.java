@@ -23,6 +23,6 @@ public record UserCredentialsCreated(
 
     @Override
     public String eventType() {
-        return "AgentCredentialsCreated";
+        return "UserCredentialsCreated";
     }
 }

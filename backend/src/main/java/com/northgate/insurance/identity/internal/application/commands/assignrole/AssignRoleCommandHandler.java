@@ -6,9 +6,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.northgate.insurance.identity.api.interfaces.AuthorizationServiceInterface;
 import com.northgate.insurance.identity.api.models.Permission;
-import com.northgate.insurance.identity.internal.application.exceptions.AgentInactiveException;
-import com.northgate.insurance.identity.internal.application.exceptions.AgentNotFoundException;
 import com.northgate.insurance.identity.internal.application.exceptions.CredentialsNotFoundException;
+import com.northgate.insurance.identity.internal.application.exceptions.UserInactiveException;
+import com.northgate.insurance.identity.internal.application.exceptions.UserNotFoundException;
 import com.northgate.insurance.identity.internal.application.mappers.IdentityAuditEventMapper;
 import com.northgate.insurance.identity.internal.application.mappers.IdentityIntegrationEventMapper;
 import com.northgate.insurance.identity.internal.application.ports.UserCredentialsRepositoryInterface;
@@ -20,7 +20,7 @@ import com.northgate.insurance.user.api.models.UserInformation;
 
 public class AssignRoleCommandHandler {
 
-        private final UserServiceInterface agentService;
+        private final UserServiceInterface userService;
         private final AuthorizationServiceInterface authorizationService;
         private final UserCredentialsRepositoryInterface repository;
         private final EventProcessorInterface eventProcessor;
@@ -29,14 +29,14 @@ public class AssignRoleCommandHandler {
         private final Clock clock;
 
         public AssignRoleCommandHandler(
-                        UserServiceInterface agentService,
+                        UserServiceInterface userService,
                         AuthorizationServiceInterface authorizationService,
                         UserCredentialsRepositoryInterface repository,
                         EventProcessorInterface eventProcessor,
                         IdentityAuditEventMapper auditMapper,
                         IdentityIntegrationEventMapper integrationMapper,
                         Clock clock) {
-                this.agentService = agentService;
+                this.userService = userService;
                 this.authorizationService = authorizationService;
                 this.repository = repository;
                 this.eventProcessor = eventProcessor;
@@ -56,12 +56,12 @@ public class AssignRoleCommandHandler {
                                 Permission.ROLE_ASSIGN);
 
                 // 2. Validate target user
-                UserInformation agent = this.agentService
+                UserInformation user = this.userService
                                 .findById(command.userId())
-                                .orElseThrow(AgentNotFoundException::new);
+                                .orElseThrow(UserNotFoundException::new);
 
-                if (!agent.active()) {
-                        throw new AgentInactiveException();
+                if (!user.active()) {
+                        throw new UserInactiveException();
                 }
 
                 // 3. Retrieve credentials aggregate

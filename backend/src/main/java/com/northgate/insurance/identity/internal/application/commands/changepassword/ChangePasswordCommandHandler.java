@@ -5,12 +5,12 @@ import java.time.Instant;
 
 import org.springframework.transaction.annotation.Transactional;
 
-import com.northgate.insurance.identity.internal.application.exceptions.AgentInactiveException;
-import com.northgate.insurance.identity.internal.application.exceptions.AgentNotFoundException;
 import com.northgate.insurance.identity.internal.application.exceptions.AuthorizationDeniedException;
 import com.northgate.insurance.identity.internal.application.exceptions.CredentialsNotFoundException;
 import com.northgate.insurance.identity.internal.application.exceptions.InvalidCurrentPasswordException;
 import com.northgate.insurance.identity.internal.application.exceptions.PasswordReuseException;
+import com.northgate.insurance.identity.internal.application.exceptions.UserInactiveException;
+import com.northgate.insurance.identity.internal.application.exceptions.UserNotFoundException;
 import com.northgate.insurance.identity.internal.application.mappers.IdentityAuditEventMapper;
 import com.northgate.insurance.identity.internal.application.mappers.IdentityIntegrationEventMapper;
 import com.northgate.insurance.identity.internal.application.ports.PasswordEncoderInterface;
@@ -58,13 +58,13 @@ public class ChangePasswordCommandHandler {
                         ChangePasswordCommand command,
                         EventProcessingContext context) {
 
-                // 1. Validate agent
+                // 1. Validate user
                 UserInformation user = this.userService
                                 .findById(command.userId())
-                                .orElseThrow(AgentNotFoundException::new);
+                                .orElseThrow(UserNotFoundException::new);
 
                 if (!user.active()) {
-                        throw new AgentInactiveException();
+                        throw new UserInactiveException();
                 }
 
                 // 2. Retrieve credentials

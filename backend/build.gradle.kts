@@ -26,21 +26,14 @@ dependencies {
 	implementation("org.springframework.modulith:spring-modulith-observability-api")
 	implementation("org.springframework.modulith:spring-modulith-starter-core")
 	// Persistence
-    implementation(
-        "org.springframework.boot:spring-boot-starter-data-jpa"
-    )
+    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     runtimeOnly("org.postgresql:postgresql")
     // Database migrations
-    implementation(
-        "org.springframework.boot:spring-boot-starter-flyway"
-    )
-    runtimeOnly(
-        "org.flywaydb:flyway-database-postgresql"
-    )
+    implementation("org.springframework.boot:spring-boot-starter-flyway")
+    runtimeOnly("org.flywaydb:flyway-database-postgresql")
     // Password security
-    implementation(
-        "org.springframework.security:spring-security-crypto"
-    )
+    implementation("org.springframework.security:spring-security-crypto" )
+	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	implementation("org.bouncycastle:bcprov-jdk18on:1.83")
 	runtimeOnly("org.springframework.modulith:spring-modulith-actuator")
 	runtimeOnly("org.springframework.modulith:spring-modulith-observability-core")

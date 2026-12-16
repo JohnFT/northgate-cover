@@ -4,6 +4,6 @@ public class CredentialsAlreadyExistException
         extends RuntimeException {
 
     public CredentialsAlreadyExistException() {
-        super("Agent credentials already exist");
+        super("User credentials already exist");
     }
 }

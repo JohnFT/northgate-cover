@@ -38,6 +38,7 @@ public class UserCredentials {
         private long version;
 
         private final List<DomainEventInterface> domainEvents = new ArrayList<>();
+        private final long originalVersion;
 
         private UserCredentials(
                         UserId userId,
@@ -50,7 +51,7 @@ public class UserCredentials {
                         long version) {
                 this.userId = Objects.requireNonNull(
                                 userId,
-                                "Agent ID is required");
+                                "User ID is required");
 
                 this.passwordHash = Objects.requireNonNull(
                                 passwordHash,
@@ -75,6 +76,7 @@ public class UserCredentials {
                 this.failedAttempts = failedAttempts;
                 this.lockedUntil = lockedUntil;
                 this.version = version;
+                this.originalVersion = version;
         }
 
         private static void validateAuthenticationState(
@@ -198,6 +200,10 @@ public class UserCredentials {
 
         public long getVersion() {
                 return version;
+        }
+
+        public long getOriginalVersion() {
+                return originalVersion;
         }
 
         public boolean hasRole(Role role) {
@@ -392,7 +398,7 @@ public class UserCredentials {
 
                 if (isLocked(now)) {
                         throw new IllegalStateException(
-                                        "Agent credentials are locked");
+                                        "User credentials are locked");
                 }
 
                 if (this.failedAttempts == 0 && this.lockedUntil == null) {
@@ -425,7 +431,7 @@ public class UserCredentials {
 
                 if (!isLocked(now)) {
                         throw new IllegalStateException(
-                                        "Agent credentials are not locked");
+                                        "User credentials are not locked");
                 }
 
                 int previousFailedAttempts = this.failedAttempts;

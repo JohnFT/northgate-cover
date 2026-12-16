@@ -17,7 +17,7 @@ public record UserActivated(UUID eventId,
 ) implements DomainEventInterface {
     @Override
     public String eventType() {
-        return "AgentActivated";
+        return "UserActivated";
     }
 
     public UserStatus previousStatus() {

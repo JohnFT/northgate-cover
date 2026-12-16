@@ -1,5 +1,7 @@
 # macOS
 .DS_Store
+.git
+.github
 
 # Java / Gradle
 .gradle/
@@ -33,3 +35,7 @@ coverage/
 # IDE
 .idea/
 *.iml
+# dotenv
+.env
+.env.*
+!.env.example

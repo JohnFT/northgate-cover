@@ -17,7 +17,7 @@ public record UserCreated(UUID eventId, UUID aggregateId, long aggregateVersion,
 ) implements DomainEventInterface {
     @Override
     public String eventType() {
-        return "AgentCreated";
+        return "UserCreated";
     }
 
     public UserStatus status() {

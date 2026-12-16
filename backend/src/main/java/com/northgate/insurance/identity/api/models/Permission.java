@@ -1,12 +1,12 @@
 package com.northgate.insurance.identity.api.models;
 
 public enum Permission {
-    // Agent Management
-    AGENT_CREATE,
-    AGENT_READ,
-    AGENT_UPDATE,
-    AGENT_ACTIVATE,
-    AGENT_DEACTIVATE,
+    // USER Management
+    USER_CREATE,
+    USER_READ,
+    USER_UPDATE,
+    USER_ACTIVATE,
+    USER_DEACTIVATE,
 
     CREDENTIALS_CREATE,
     PASSWORD_CHANGE,

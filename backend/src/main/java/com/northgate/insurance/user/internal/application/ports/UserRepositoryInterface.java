@@ -7,7 +7,7 @@ import com.northgate.insurance.user.internal.domain.aggregates.User;
 
 public interface UserRepositoryInterface {
 
-    Optional<User> findById(UserId agentId);
+    Optional<User> findById(UserId userId);
 
     Optional<User> findByUsername(String username);
 
@@ -15,5 +15,5 @@ public interface UserRepositoryInterface {
 
     boolean existsByDocumentNumber(String documentNumber);
 
-    void save(User agent);
+    void save(User user);
 }

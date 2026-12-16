@@ -20,7 +20,7 @@ public record UserPersonalInformationUpdated(UUID eventId,
 ) implements DomainEventInterface {
     @Override
     public String eventType() {
-        return "AgentPersonalInformationUpdated";
+        return "UserPersonalInformationUpdated";
     }
 
 }

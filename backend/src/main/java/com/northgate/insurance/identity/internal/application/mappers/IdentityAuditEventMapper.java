@@ -20,7 +20,7 @@ import com.northgate.insurance.user.api.models.UserId;
 public class IdentityAuditEventMapper
                 implements AuditEventMapperInterface {
 
-        private static final String AGGREGATE_TYPE = "AgentCredentials";
+        private static final String AGGREGATE_TYPE = "UserCredentials";
 
         @Override
         public AuditEvent map(DomainEventInterface event) {
@@ -110,7 +110,7 @@ public class IdentityAuditEventMapper
                                 event.eventType(),
                                 performedBy == null
                                                 ? null
-                                                : "AGENT:" + performedBy.value(),
+                                                : "USER:" + performedBy.value(),
                                 reason,
                                 event.occurredAt(),
                                 metadata);

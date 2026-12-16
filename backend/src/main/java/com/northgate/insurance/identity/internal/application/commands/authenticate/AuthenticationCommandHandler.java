@@ -20,7 +20,7 @@ import com.northgate.insurance.user.api.models.UserInformation;
 
 public class AuthenticationCommandHandler {
 
-    private final UserServiceInterface agentService;
+    private final UserServiceInterface userService;
     private final UserCredentialsRepositoryInterface repository;
     private final PasswordEncoderInterface passwordEncoder;
     private final AuthenticationPolicyProviderInterface policyProvider;
@@ -30,7 +30,7 @@ public class AuthenticationCommandHandler {
     private final Clock clock;
 
     public AuthenticationCommandHandler(
-            UserServiceInterface agentService,
+            UserServiceInterface userService,
             UserCredentialsRepositoryInterface repository,
             PasswordEncoderInterface passwordEncoder,
             AuthenticationPolicyProviderInterface policyProvider,
@@ -38,7 +38,7 @@ public class AuthenticationCommandHandler {
             IdentityAuditEventMapper auditMapper,
             IdentityIntegrationEventMapper integrationMapper,
             Clock clock) {
-        this.agentService = agentService;
+        this.userService = userService;
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
         this.policyProvider = policyProvider;
@@ -53,17 +53,17 @@ public class AuthenticationCommandHandler {
             AuthenticationCommand command,
             EventProcessingContext context) {
 
-        // 1. Find agent
-        Optional<UserInformation> agentResult = this.agentService.findByUsername(
+        // 1. Find user
+        Optional<UserInformation> userResult = this.userService.findByUsername(
                 command.username());
 
-        if (agentResult.isEmpty()) {
+        if (userResult.isEmpty()) {
             return AuthenticationResult.failure();
         }
 
-        UserInformation user = agentResult.get();
+        UserInformation user = userResult.get();
 
-        // 2. Validate agent status
+        // 2. Validate user status
         if (!user.active()) {
             return AuthenticationResult.failure();
         }

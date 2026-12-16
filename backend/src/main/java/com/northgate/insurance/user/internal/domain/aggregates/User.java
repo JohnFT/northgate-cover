@@ -27,6 +27,7 @@ public class User {
     private long version;
 
     private final List<DomainEventInterface> domainEvents = new ArrayList<>();
+    private final long originalVersion;
 
     private User(UserId id,
             String username,
@@ -47,6 +48,7 @@ public class User {
         this.createdAt = Objects.requireNonNull(createdAt);
         this.status = Objects.requireNonNull(status);
         this.version = validateVersion(version);
+        this.originalVersion = version;
 
     }
 
@@ -98,7 +100,7 @@ public class User {
             String documentNumber,
             String reason,
             Instant now) {
-        User agent = new User(
+        User user = new User(
                 UserId.generate(),
                 username,
                 firstName,
@@ -108,20 +110,20 @@ public class User {
                 UserStatus.ACTIVE,
                 1L);
 
-        agent.registerEvent(
+        user.registerEvent(
                 new UserCreated(
                         UUID.randomUUID(),
-                        agent.id.value(),
-                        agent.version,
+                        user.id.value(),
+                        user.version,
                         now,
-                        agent.username,
-                        agent.firstName,
-                        agent.lastName,
+                        user.username,
+                        user.firstName,
+                        user.lastName,
                         performedBy,
                         reason.strip())
 
         );
-        return agent;
+        return user;
 
     }
 
@@ -167,6 +169,10 @@ public class User {
 
     public boolean isInactive() {
         return status.isInactive();
+    }
+
+    public long getOriginalVersion() {
+        return originalVersion;
     }
 
     public void updatePersonalInformation(
@@ -215,7 +221,7 @@ public class User {
         validateAuditInformation(performedBy, reason, now);
         if (isActive()) {
             throw new IllegalStateException(
-                    "Agent is already active");
+                    "User is already active");
         }
 
         this.status = UserStatus.ACTIVE;
@@ -238,7 +244,7 @@ public class User {
         validateAuditInformation(performedBy, reason, now);
         if (isInactive()) {
             throw new IllegalStateException(
-                    "Agent is already inactive");
+                    "User is already inactive");
         }
 
         this.status = UserStatus.INACTIVE;

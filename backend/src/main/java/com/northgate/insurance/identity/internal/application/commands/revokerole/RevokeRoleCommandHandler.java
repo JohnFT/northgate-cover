@@ -7,8 +7,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.northgate.insurance.identity.api.interfaces.AuthorizationServiceInterface;
 import com.northgate.insurance.identity.api.models.Permission;
 import com.northgate.insurance.identity.api.models.Role;
-import com.northgate.insurance.identity.internal.application.exceptions.AgentNotFoundException;
 import com.northgate.insurance.identity.internal.application.exceptions.CredentialsNotFoundException;
+import com.northgate.insurance.identity.internal.application.exceptions.UserNotFoundException;
 import com.northgate.insurance.identity.internal.application.mappers.IdentityAuditEventMapper;
 import com.northgate.insurance.identity.internal.application.mappers.IdentityIntegrationEventMapper;
 import com.northgate.insurance.identity.internal.application.ports.UserCredentialsRepositoryInterface;
@@ -21,7 +21,7 @@ import com.northgate.insurance.user.api.models.UserInformation;
 
 public class RevokeRoleCommandHandler {
 
-        private final UserServiceInterface agentService;
+        private final UserServiceInterface userService;
         private final AuthorizationServiceInterface authorizationService;
         private final UserCredentialsRepositoryInterface repository;
         private final AdministratorProtectionService administratorProtection;
@@ -31,7 +31,7 @@ public class RevokeRoleCommandHandler {
         private final Clock clock;
 
         public RevokeRoleCommandHandler(
-                        UserServiceInterface agentService,
+                        UserServiceInterface userService,
                         AuthorizationServiceInterface authorizationService,
                         UserCredentialsRepositoryInterface repository,
                         AdministratorProtectionService administratorProtection,
@@ -39,7 +39,7 @@ public class RevokeRoleCommandHandler {
                         IdentityAuditEventMapper auditMapper,
                         IdentityIntegrationEventMapper integrationMapper,
                         Clock clock) {
-                this.agentService = agentService;
+                this.userService = userService;
                 this.authorizationService = authorizationService;
                 this.repository = repository;
                 this.administratorProtection = administratorProtection;
@@ -68,10 +68,10 @@ public class RevokeRoleCommandHandler {
                                         Permission.ROLE_REVOKE);
                 }
 
-                // 3. Retrieve target agent
-                UserInformation user = this.agentService
+                // 3. Retrieve target user
+                UserInformation user = this.userService
                                 .findById(command.userId())
-                                .orElseThrow(AgentNotFoundException::new);
+                                .orElseThrow(UserNotFoundException::new);
 
                 // 4. Retrieve credentials
                 UserCredentials credentials = this.repository

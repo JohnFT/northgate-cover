@@ -28,7 +28,7 @@ public class UserEntity {
     @Column(name = "last_name", nullable = false, length = 100)
     private String lastName;
 
-    @Column(name = "id_number", nullable = false, length = 100)
+    @Column(name = "id_number", nullable = false, unique = true, length = 50)
     private String idNumber;
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -45,16 +45,24 @@ public class UserEntity {
     @Column(name = "persistence_version", nullable = false)
     private Long persistenceVersion;
 
-    public UserEntity(UUID id, String username, String firstName, String lastName, String idNumber, Instant createdAt,
-            long version, Long persistenceVersion) {
+    public UserEntity(
+            UUID id,
+            String username,
+            String firstName,
+            String lastName,
+            String idNumber,
+            UserStatus status,
+            Instant createdAt,
+            long version) {
+
         this.id = id;
         this.username = username;
         this.firstName = firstName;
         this.lastName = lastName;
         this.idNumber = idNumber;
+        this.status = status;
         this.createdAt = createdAt;
         this.version = version;
-        this.persistenceVersion = persistenceVersion;
     }
 
     protected UserEntity() {
@@ -86,6 +94,10 @@ public class UserEntity {
 
     public long getVersion() {
         return version;
+    }
+
+    public UserStatus getStatus() {
+        return status;
     }
 
     public Long getPersistenceVersion() {

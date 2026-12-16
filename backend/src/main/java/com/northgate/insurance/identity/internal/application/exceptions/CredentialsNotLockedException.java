@@ -4,6 +4,6 @@ public class CredentialsNotLockedException
         extends RuntimeException {
 
     public CredentialsNotLockedException() {
-        super("Agent credentials are not locked");
+        super("User credentials are not locked");
     }
 }

@@ -1,2 +1,2 @@
-@org.springframework.modulith.ApplicationModule(displayName = "Agent Management", allowedDependencies = { "shared" })
+@org.springframework.modulith.ApplicationModule(displayName = "User Management", allowedDependencies = { "shared" })
 package com.northgate.insurance.user;
