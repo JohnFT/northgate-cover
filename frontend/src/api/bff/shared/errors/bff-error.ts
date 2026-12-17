@@ -1,0 +1,53 @@
+/**
+ * Every failure the BFF reports. Services and clients throw it; only
+ * error.middleware.ts turns it into an HTTP response (Problem Details).
+ */
+export class BffError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    /** Backend Problem Details, passed to the browser unchanged. */
+    readonly backendProblem?: unknown,
+    cause?: unknown,
+  ) {
+    super(message, { cause });
+    this.name = 'BffError';
+  }
+
+  static unauthorized(): BffError {
+    return new BffError(401, 'AUTHENTICATION_FAILED', 'Authentication required');
+  }
+
+  static forbidden(): BffError {
+    return new BffError(403, 'ACCESS_DENIED', 'You do not have permission to access this resource');
+  }
+
+  static csrfRejected(): BffError {
+    return new BffError(403, 'CSRF_REJECTED', 'Missing or invalid CSRF token or origin');
+  }
+
+  static validation(message: string): BffError {
+    return new BffError(400, 'VALIDATION_ERROR', message);
+  }
+
+  static notFound(): BffError {
+    return new BffError(404, 'NOT_FOUND', 'Not found');
+  }
+
+  static tooManyRequests(): BffError {
+    return new BffError(429, 'TOO_MANY_REQUESTS', 'Too many attempts; try again later');
+  }
+
+  static backendRejected(status: number, problem: unknown): BffError {
+    return new BffError(status, 'BACKEND_REJECTED', 'Rejected by the backend', problem);
+  }
+
+  static backendUnavailable(cause?: unknown): BffError {
+    return new BffError(503, 'BACKEND_UNAVAILABLE', 'The backend is unavailable', undefined, cause);
+  }
+
+  static sessionStoreUnavailable(cause?: unknown): BffError {
+    return new BffError(503, 'SESSION_STORE_UNAVAILABLE', 'The session store is unavailable', undefined, cause);
+  }
+}

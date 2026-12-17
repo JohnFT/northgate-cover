@@ -51,6 +51,28 @@ services:
       retries: 5
       start_period: 30s
 
+  redis:
+    image: redis:8-alpine
+    container_name: northgate-redis
+    restart: unless-stopped
+    # BFF sessions (encrypted by the BFF) and refresh locks. Sessions expire on
+    # their own; no persistence, so a restart signs everyone out.
+    command:
+      - sh
+      - -c
+      - exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - northgate-network
+
 volumes:
   postgres_data:
   rabbitmq_data:
