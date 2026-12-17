@@ -4,7 +4,8 @@ import java.math.BigDecimal;
 import java.util.Currency;
 import java.util.Map;
 
-public record MarketConfiguration(String marketId, int version, Currency currency, BigDecimal minimumInsuredValue,
+public record MarketConfiguration(MarketConfigurationId id, int version, Currency currency,
+        BigDecimal minimumInsuredValue,
         BigDecimal maximumInsuredValue, BigDecimal minimumPremium,
         BigDecimal riskLoadingThreshold,
         BigDecimal riskLoadingFactor,

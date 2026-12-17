@@ -9,6 +9,7 @@ import com.northgate.insurance.quotation.internal.domain.valueobject.BusinessInf
 import com.northgate.insurance.rating.api.models.InsuredValue;
 import com.northgate.insurance.shared.Money;
 import com.northgate.insurance.shared.interfaces.DomainEventInterface;
+import com.northgate.insurance.user.api.models.UserId;
 
 public record QuoteCreated(UUID eventId,
         UUID aggregateId,
@@ -21,7 +22,9 @@ public record QuoteCreated(UUID eventId,
         Instant expiredAt,
         ReviewStatus reviewStatus,
         String marketId,
-        int marketVersion
+        int marketVersion,
+        UserId createdBy,
+        String reason
 
 ) implements DomainEventInterface {
 

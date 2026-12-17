@@ -11,6 +11,8 @@ import com.northgate.insurance.quotation.internal.domain.enums.QuoteStatus;
 import com.northgate.insurance.quotation.internal.domain.enums.ReviewStatus;
 import com.northgate.insurance.quotation.internal.domain.events.QuoteApproved;
 import com.northgate.insurance.quotation.internal.domain.events.QuoteCreated;
+import com.northgate.insurance.quotation.internal.domain.events.QuoteIssued;
+import com.northgate.insurance.quotation.internal.domain.events.QuoteRejected;
 import com.northgate.insurance.quotation.internal.domain.service.QuoteReviewService;
 import com.northgate.insurance.quotation.internal.domain.valueobject.BusinessInformation;
 import com.northgate.insurance.quotation.internal.domain.valueobject.QuoteId;
@@ -19,6 +21,7 @@ import com.northgate.insurance.rating.api.models.InsuredValue;
 import com.northgate.insurance.rating.api.models.MarketConfiguration;
 import com.northgate.insurance.shared.Money;
 import com.northgate.insurance.shared.interfaces.DomainEventInterface;
+import com.northgate.insurance.user.api.models.UserId;
 
 public class Quote {
 
@@ -30,21 +33,28 @@ public class Quote {
     private final QuoteValidity validity;
     private final MarketConfiguration marketConfiguration;
     private final List<DomainEventInterface> domainEvents = new ArrayList<>();
-    private UUID polycyId;
+    private UUID policyId;
 
     private QuoteStatus status;
     private ReviewStatus reviewStatus;
 
     private long version;
+    private final long originalVersion;
 
-    private Quote(QuoteId id,
+    private Quote(
+            QuoteId id,
             BusinessInformation businessInformation,
             InsuredValue insuredValue,
             Money annualPremium,
             LocalDate startDate,
             QuoteValidity validity,
             MarketConfiguration marketConfiguration,
-            ReviewStatus reviewStatus) {
+            QuoteStatus status,
+            ReviewStatus reviewStatus,
+            UUID policyId,
+            long version,
+            long originalVersion) {
+
         this.id = Objects.requireNonNull(id);
         this.businessInformation = Objects.requireNonNull(businessInformation);
         this.insuredValue = Objects.requireNonNull(insuredValue);
@@ -52,18 +62,64 @@ public class Quote {
         this.startDate = Objects.requireNonNull(startDate);
         this.validity = Objects.requireNonNull(validity);
         this.marketConfiguration = Objects.requireNonNull(marketConfiguration);
-        this.reviewStatus = Objects.requireNonNull(reviewStatus);
-        this.version = 1;
 
+        this.status = Objects.requireNonNull(status);
+        this.reviewStatus = Objects.requireNonNull(reviewStatus);
+        this.policyId = policyId;
+        this.version = version;
+        this.originalVersion = originalVersion;
+
+        validateState();
+    }
+
+    private void validateState() {
+
+        if (version < 1) {
+            throw new IllegalArgumentException(
+                    "Quote version must be greater than zero.");
+        }
+
+        if (originalVersion < 0 || originalVersion > version) {
+            throw new IllegalArgumentException(
+                    "Invalid original quote version.");
+        }
+
+        if (status == QuoteStatus.EXPIRED) {
+            throw new IllegalArgumentException(
+                    "Expired status must be derived from validity");
+        }
+
+        if (status == QuoteStatus.ISSUED) {
+
+            if (policyId == null) {
+                throw new IllegalArgumentException(
+                        "Issued quote must have a policy ID");
+            }
+
+            if (!reviewStatus.allowsIssuance()) {
+                throw new IllegalArgumentException(
+                        "Issued quote must have an eligible review status");
+            }
+
+        } else if (policyId != null) {
+            throw new IllegalArgumentException(
+                    "Open quote cannot have a policy ID");
+        }
     }
 
     public void registerEvent(DomainEventInterface event) {
         domainEvents.add(Objects.requireNonNull(event));
     }
 
+    public List<DomainEventInterface> pullDomainEvents() {
+        var events = List.copyOf(domainEvents);
+        domainEvents.clear();
+        return events;
+    }
+
     public static Quote create(BusinessInformation businessInformation, InsuredValue insuredValue, Money annualPremium,
             LocalDate startDate, QuoteValidity validity, MarketConfiguration marketConfiguration, LocalDate today,
-            Instant now) {
+            Instant now, UserId createdBy, String reason) {
         Objects.requireNonNull(businessInformation);
         Objects.requireNonNull(insuredValue);
         Objects.requireNonNull(annualPremium);
@@ -81,6 +137,7 @@ public class Quote {
         validateInsuredValue(insuredValue, marketConfiguration);
         validatePremium(annualPremium, marketConfiguration);
         validateValidity(validity, now);
+        validateAuditInformation(createdBy, reason);
 
         if (!validity.createdAt().equals(now)) {
             throw new IllegalArgumentException(
@@ -93,9 +150,20 @@ public class Quote {
                 insuredValue,
                 marketConfiguration);
 
-        Quote quote = new Quote(QuoteId.generate(), businessInformation, insuredValue, annualPremium, startDate,
+        Quote quote = new Quote(
+                QuoteId.generate(),
+                businessInformation,
+                insuredValue,
+                annualPremium,
+                startDate,
                 validity,
-                marketConfiguration, reviewStatus);
+                marketConfiguration,
+                QuoteStatus.OPEN,
+                reviewStatus,
+                null,
+                1L,
+                0L);
+
         quote.registerEvent(new QuoteCreated(
                 UUID.randomUUID(),
                 quote.id.value(),
@@ -107,17 +175,17 @@ public class Quote {
                 quote.startDate,
                 quote.validity.expiredAt(),
                 quote.reviewStatus,
-                quote.marketConfiguration.marketId(),
-                quote.marketConfiguration.version()));
+                quote.marketConfiguration.id().marketId(),
+                quote.marketConfiguration.id().version(),
+                createdBy,
+                reason.strip()));
         return quote;
 
     }
 
-    private static void validateAuditInfromation(String actor, String reason) {
-        if (actor == null || actor.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Actor is required");
-        }
+    private static void validateAuditInformation(UserId performedBy, String reason) {
+        Objects.requireNonNull(performedBy,
+                "Performed by is required");
 
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException(
@@ -174,7 +242,7 @@ public class Quote {
         return id;
     }
 
-    public BusinessInformation getBusiness() {
+    public BusinessInformation getBusinessInformation() {
         return businessInformation;
     }
 
@@ -206,6 +274,14 @@ public class Quote {
         return version;
     }
 
+    public UUID getPolicyId() {
+        return policyId;
+    }
+
+    public QuoteStatus getStatus() {
+        return status;
+    }
+
     public QuoteStatus getStatus(Instant now) {
         Objects.requireNonNull(now);
 
@@ -217,6 +293,18 @@ public class Quote {
         }
 
         return QuoteStatus.OPEN;
+    }
+
+    public long getOriginalVersion() {
+        return originalVersion;
+    }
+
+    public boolean isNew() {
+        return originalVersion == 0L;
+    }
+
+    public boolean hasChanges() {
+        return version > originalVersion;
     }
 
     public boolean isOpen(Instant now) {
@@ -231,21 +319,34 @@ public class Quote {
         return getStatus(now) == QuoteStatus.ISSUED;
     }
 
-    public void approve(Instant now, String approvedBy, String reason) {
+    public void approve(Instant now, UserId approvedBy, String reason) {
         validateReviewTransition(now);
-        validateAuditInfromation(approvedBy, reason);
+        validateAuditInformation(approvedBy, reason);
 
         this.reviewStatus = ReviewStatus.APPROVED;
         this.version++;
 
-        registerEvent(new QuoteApproved(UUID.randomUUID(), this.id.value(), this.version, now, approvedBy.strip(),
+        registerEvent(new QuoteApproved(UUID.randomUUID(), this.id.value(), this.version, now, approvedBy,
                 reason.strip()));
     }
 
-    public void reject(Instant now) {
+    public void reject(
+            Instant now,
+            UserId rejectedBy,
+            String reason) {
         validateReviewTransition(now);
+        validateAuditInformation(rejectedBy, reason);
+
         this.reviewStatus = ReviewStatus.REJECTED;
         this.version++;
+
+        registerEvent(new QuoteRejected(
+                UUID.randomUUID(),
+                this.id.value(),
+                this.version,
+                now,
+                rejectedBy,
+                reason.strip()));
     }
 
     private void validateReviewTransition(Instant now) {
@@ -267,15 +368,29 @@ public class Quote {
     public void markAsIssued(UUID policyId,
             Instant now,
             LocalDate today,
-            String issuedBy,
+            UserId issuedBy,
             String reason) {
         validateIssuance(now, today);
+        validateAuditInformation(issuedBy, reason);
 
+        this.policyId = policyId;
         this.status = QuoteStatus.ISSUED;
         this.version++;
+        Objects.requireNonNull(
+                policyId,
+                "Policy ID is required");
+
+        registerEvent(new QuoteIssued(
+                UUID.randomUUID(),
+                this.id.value(),
+                this.version,
+                now,
+                this.policyId,
+                issuedBy,
+                reason.strip()));
     }
 
-    private void validateIssuance(Instant now, LocalDate today) {
+    public void validateIssuance(Instant now, LocalDate today) {
         Objects.requireNonNull(now);
         Objects.requireNonNull(today);
 
@@ -299,5 +414,32 @@ public class Quote {
                     "Policy start date cannot be in the past");
         }
 
+    }
+
+    public static Quote rehydrate(
+            QuoteId id,
+            BusinessInformation businessInformation,
+            InsuredValue insuredValue,
+            Money annualPremium,
+            LocalDate startDate,
+            QuoteValidity validity,
+            MarketConfiguration marketConfiguration,
+            QuoteStatus status,
+            ReviewStatus reviewStatus,
+            UUID policyId,
+            long version) {
+        return new Quote(
+                id,
+                businessInformation,
+                insuredValue,
+                annualPremium,
+                startDate,
+                validity,
+                marketConfiguration,
+                status,
+                reviewStatus,
+                policyId,
+                version,
+                version);
     }
 }

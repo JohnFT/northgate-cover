@@ -1,4 +1,4 @@
-package com.northgate.insurance.identity.internal.adapter.out.persistence.repositories;
+package com.northgate.insurance.user.internal.adapter.out.persistence.repositories;
 
 import java.util.Optional;
 import java.util.UUID;

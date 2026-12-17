@@ -8,6 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import com.northgate.insurance.rating.api.models.BusinessType;
 import com.northgate.insurance.rating.api.models.MarketConfiguration;
+import com.northgate.insurance.rating.api.models.MarketConfigurationId;
 
 @ConfigurationProperties(prefix = "northgate.market")
 public record MarketProperties(String marketId,
@@ -22,7 +23,8 @@ public record MarketProperties(String marketId,
         Map<BusinessType, BigDecimal> rates) {
 
     public MarketConfiguration toDomain() {
-        return new MarketConfiguration(marketId, version, currency, minimumInsuredValue, maximumInsuredValue,
+        return new MarketConfiguration(new MarketConfigurationId(marketId, version), version, currency,
+                minimumInsuredValue, maximumInsuredValue,
                 minimumPremium, riskLoadingThreshold, riskLoadingFactor, manualReviewThreshold, rates);
     }
 

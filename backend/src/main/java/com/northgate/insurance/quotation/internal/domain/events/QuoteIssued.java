@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.northgate.insurance.quotation.internal.domain.enums.QuoteStatus;
 import com.northgate.insurance.shared.interfaces.DomainEventInterface;
+import com.northgate.insurance.user.api.models.UserId;
 
 public record QuoteIssued(
         UUID eventId,
@@ -12,7 +13,7 @@ public record QuoteIssued(
         long aggregateVersion,
         Instant occurredAt,
         UUID policyId,
-        String issuedBy,
+        UserId issuedBy,
         String reason) implements DomainEventInterface {
 
     @Override

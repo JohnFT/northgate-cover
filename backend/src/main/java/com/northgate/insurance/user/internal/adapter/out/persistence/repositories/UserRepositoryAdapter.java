@@ -3,7 +3,6 @@ package com.northgate.insurance.user.internal.adapter.out.persistence.repositori
 import java.util.Objects;
 import java.util.Optional;
 
-import com.northgate.insurance.identity.internal.adapter.out.persistence.repositories.UserJpaRepository;
 import com.northgate.insurance.shared.exceptions.ConcurrentModificationException;
 import com.northgate.insurance.user.api.models.UserId;
 import com.northgate.insurance.user.internal.adapter.out.persistence.mappers.UserMapper;
