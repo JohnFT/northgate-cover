@@ -42,4 +42,37 @@ public final class ProrationService {
 
     }
 
+    public Money calculateCancellation(
+            Money annualPremium,
+            PolicyTerm policyTerm,
+            LocalDate effectiveDate) {
+
+        Objects.requireNonNull(annualPremium);
+        Objects.requireNonNull(policyTerm);
+        Objects.requireNonNull(effectiveDate);
+
+        if (!annualPremium.isPositive()) {
+            throw new IllegalArgumentException(
+                    "Annual premium must be positive");
+        }
+
+        if (!policyTerm.contains(effectiveDate)) {
+            throw new IllegalArgumentException(
+                    "Cancellation date must be within policy term");
+        }
+
+        long totalDays = policyTerm.totalDays();
+        long remainingDays = policyTerm.remainingDays(effectiveDate);
+
+        BigDecimal refund = annualPremium.amount()
+                .multiply(BigDecimal.valueOf(remainingDays))
+                .divide(
+                        BigDecimal.valueOf(totalDays),
+                        annualPremium.currency().getDefaultFractionDigits(),
+                        RoundingMode.HALF_UP)
+                .negate();
+
+        return new Money(refund, annualPremium.currency());
+    }
+
 }

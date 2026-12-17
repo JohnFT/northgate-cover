@@ -7,5 +7,6 @@
                 "rating::api",
                 "quotation::api",
                 "user::api",
-                "identity::api" })
+                "identity::api",
+                "ledger::api" })
 package com.northgate.insurance.policy;
