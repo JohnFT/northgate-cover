@@ -22,6 +22,7 @@ public class UserRepositoryAdapter implements UserRepositoryInterface {
 
     private static final Set<String> UNIQUE_CONSTRAINTS = Set.of(
             "uk_users_username",
+            "uk_users_email",
             "uk_users_id_number");
 
     private final UserJpaRepository repository;
@@ -44,6 +45,17 @@ public class UserRepositoryAdapter implements UserRepositoryInterface {
     public Optional<User> findByUsername(String username) {
         return repository.findByUsername(username)
                 .map(mapper::toDomain);
+    }
+
+    @Override
+    public Optional<User> findByEmail(String email) {
+        return repository.findByEmail(email)
+                .map(mapper::toDomain);
+    }
+
+    @Override
+    public boolean existsByEmail(String email) {
+        return repository.existsByEmail(email);
     }
 
     @Override
@@ -88,7 +100,7 @@ public class UserRepositoryAdapter implements UserRepositoryInterface {
 
             if (isUniquenessViolation(exception)) {
 
-                // Do not reveal whether the username or the
+                // Do not reveal whether the username, the email or the
                 // identification number caused the conflict.
                 throw new BusinessException(
                         ErrorCode.USER_ALREADY_EXISTS,

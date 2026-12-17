@@ -48,6 +48,7 @@ public class UserProvisioningService implements UserProvisioningInterface {
     @Transactional(propagation = Propagation.MANDATORY)
     public UserId provisionBySystem(
             String username,
+            String email,
             String firstName,
             String lastName,
             String idNumber,
@@ -60,7 +61,10 @@ public class UserProvisioningService implements UserProvisioningInterface {
         Objects.requireNonNull(username, "Username is required");
         Objects.requireNonNull(idNumber, "Identification number is required");
 
+        String normalizedEmail = User.normalizeEmail(email);
+
         if (repository.existsByUsername(username.strip())
+                || (normalizedEmail != null && repository.existsByEmail(normalizedEmail))
                 || repository.existsByDocumentNumber(idNumber.strip())) {
 
             throw new BusinessException(
@@ -70,6 +74,7 @@ public class UserProvisioningService implements UserProvisioningInterface {
 
         User user = User.createBySystem(
                 username,
+                normalizedEmail,
                 firstName,
                 lastName,
                 idNumber,

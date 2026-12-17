@@ -18,6 +18,8 @@ import com.northgate.insurance.identity.internal.domain.events.CredentialsUnlock
 import com.northgate.insurance.identity.internal.domain.events.PasswordChanged;
 import com.northgate.insurance.identity.internal.domain.events.RoleAssigned;
 import com.northgate.insurance.identity.internal.domain.events.RoleRevoked;
+import com.northgate.insurance.identity.internal.domain.events.TemporaryPasswordActivated;
+import com.northgate.insurance.identity.internal.domain.events.TemporaryPasswordIssued;
 import com.northgate.insurance.identity.internal.domain.events.UserCredentialsCreated;
 import com.northgate.insurance.identity.internal.domain.valueobjects.AuthenticationPolicy;
 import com.northgate.insurance.identity.internal.domain.valueobjects.PasswordHash;
@@ -37,6 +39,10 @@ public class UserCredentials {
         private Instant lockedUntil;
         private Instant passwordChangedAt;
 
+        private PasswordHash temporaryPasswordHash;
+        private Instant temporaryPasswordExpiresAt;
+        private boolean passwordChangeRequired;
+
         private long version;
 
         private final List<DomainEventInterface> domainEvents = new ArrayList<>();
@@ -49,6 +55,9 @@ public class UserCredentials {
                         int failedAttempts,
                         Instant lockedUntil,
                         Instant passwordChangedAt,
+                        PasswordHash temporaryPasswordHash,
+                        Instant temporaryPasswordExpiresAt,
+                        boolean passwordChangeRequired,
                         Instant createdAt,
                         long version) {
                 this.userId = Objects.requireNonNull(
@@ -73,10 +82,17 @@ public class UserCredentials {
 
                 validateAuthenticationState(failedAttempts, lockedUntil);
                 validateDates(createdAt, passwordChangedAt, lockedUntil);
+                validateTemporaryPassword(
+                                temporaryPasswordHash,
+                                temporaryPasswordExpiresAt,
+                                createdAt);
                 validateVersion(version);
 
                 this.failedAttempts = failedAttempts;
                 this.lockedUntil = lockedUntil;
+                this.temporaryPasswordHash = temporaryPasswordHash;
+                this.temporaryPasswordExpiresAt = temporaryPasswordExpiresAt;
+                this.passwordChangeRequired = passwordChangeRequired;
                 this.version = version;
                 this.originalVersion = version;
         }
@@ -110,6 +126,22 @@ public class UserCredentials {
                 }
         }
 
+        private static void validateTemporaryPassword(
+                        PasswordHash temporaryPasswordHash,
+                        Instant temporaryPasswordExpiresAt,
+                        Instant createdAt) {
+                if ((temporaryPasswordHash == null) != (temporaryPasswordExpiresAt == null)) {
+                        throw new IllegalArgumentException(
+                                        "A temporary password requires its expiration and vice versa");
+                }
+
+                if (temporaryPasswordExpiresAt != null
+                                && !temporaryPasswordExpiresAt.isAfter(createdAt)) {
+                        throw new IllegalArgumentException(
+                                        "Temporary password expiration must be after creation date");
+                }
+        }
+
         private static void validateVersion(long version) {
                 if (version < 1) {
                         throw new IllegalArgumentException(
@@ -133,6 +165,9 @@ public class UserCredentials {
                                 0,
                                 null,
                                 now,
+                                null,
+                                null,
+                                false,
                                 now,
                                 1L);
 
@@ -177,6 +212,9 @@ public class UserCredentials {
                                 0,
                                 null,
                                 now,
+                                null,
+                                null,
+                                false,
                                 now,
                                 1L);
 
@@ -242,6 +280,31 @@ public class UserCredentials {
 
         public Instant getPasswordChangedAt() {
                 return passwordChangedAt;
+        }
+
+        public PasswordHash getTemporaryPasswordHash() {
+                return temporaryPasswordHash;
+        }
+
+        public Instant getTemporaryPasswordExpiresAt() {
+                return temporaryPasswordExpiresAt;
+        }
+
+        /**
+         * Whether the user signed in with a temporary password and must choose
+         * a new one before doing anything else.
+         */
+        public boolean isPasswordChangeRequired() {
+                return passwordChangeRequired;
+        }
+
+        public boolean hasValidTemporaryPassword(Instant now) {
+                Objects.requireNonNull(
+                                now,
+                                "Current date is required");
+
+                return this.temporaryPasswordHash != null
+                                && now.isBefore(this.temporaryPasswordExpiresAt);
         }
 
         public long getVersion() {
@@ -373,6 +436,9 @@ public class UserCredentials {
 
                 this.passwordHash = newPasswordHash;
                 this.passwordChangedAt = now;
+                this.temporaryPasswordHash = null;
+                this.temporaryPasswordExpiresAt = null;
+                this.passwordChangeRequired = false;
                 this.version++;
 
                 registerEvent(
@@ -383,6 +449,77 @@ public class UserCredentials {
                                                 now,
                                                 performedBy,
                                                 reason.strip()));
+        }
+
+        /**
+         * Issues a temporary password for a user who forgot theirs, replacing
+         * any temporary password issued before. The current password keeps
+         * working: whoever requests a reset cannot lock the owner out. The
+         * request is anonymous, so the event carries no performer.
+         */
+        public void issueTemporaryPassword(
+                        PasswordHash temporaryPasswordHash,
+                        Instant expiresAt,
+                        Instant now) {
+                Objects.requireNonNull(
+                                temporaryPasswordHash,
+                                "Temporary password hash is required");
+
+                Objects.requireNonNull(
+                                expiresAt,
+                                "Temporary password expiration is required");
+
+                Objects.requireNonNull(
+                                now,
+                                "Current date is required");
+
+                if (!expiresAt.isAfter(now)) {
+                        throw new IllegalArgumentException(
+                                        "Temporary password expiration must be in the future");
+                }
+
+                this.temporaryPasswordHash = temporaryPasswordHash;
+                this.temporaryPasswordExpiresAt = expiresAt;
+                this.version++;
+
+                registerEvent(
+                                new TemporaryPasswordIssued(
+                                                UUID.randomUUID(),
+                                                this.userId.value(),
+                                                this.version,
+                                                now,
+                                                expiresAt));
+        }
+
+        /**
+         * Makes the temporary password the password, after the user signed in
+         * with it, and requires them to change it. Advancing the password
+         * change date invalidates every session created before.
+         */
+        public void activateTemporaryPassword(Instant now) {
+                if (!hasValidTemporaryPassword(now)) {
+                        throw new IllegalStateException(
+                                        "No valid temporary password to activate");
+                }
+
+                if (now.isBefore(this.passwordChangedAt)) {
+                        throw new IllegalArgumentException(
+                                        "Password change date cannot be in the past");
+                }
+
+                this.passwordHash = this.temporaryPasswordHash;
+                this.passwordChangedAt = now;
+                this.temporaryPasswordHash = null;
+                this.temporaryPasswordExpiresAt = null;
+                this.passwordChangeRequired = true;
+                this.version++;
+
+                registerEvent(
+                                new TemporaryPasswordActivated(
+                                                UUID.randomUUID(),
+                                                this.userId.value(),
+                                                this.version,
+                                                now));
         }
 
         public void registerFailedAttempt(
@@ -517,6 +654,9 @@ public class UserCredentials {
                         int failedAttempts,
                         Instant lockedUntil,
                         Instant passwordChangedAt,
+                        PasswordHash temporaryPasswordHash,
+                        Instant temporaryPasswordExpiresAt,
+                        boolean passwordChangeRequired,
                         Instant createdAt,
                         long version) {
                 return new UserCredentials(
@@ -526,6 +666,9 @@ public class UserCredentials {
                                 failedAttempts,
                                 lockedUntil,
                                 passwordChangedAt,
+                                temporaryPasswordHash,
+                                temporaryPasswordExpiresAt,
+                                passwordChangeRequired,
                                 createdAt,
                                 version);
         }

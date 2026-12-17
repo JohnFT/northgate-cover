@@ -2,8 +2,8 @@ package com.northgate.insurance.identity.internal.adapter.in.security;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
+import com.northgate.insurance.identity.internal.adapter.in.security.authentication.NorthgateAuthenticationToken;
 import com.northgate.insurance.identity.internal.application.ports.CurrentSessionProviderInterface;
 import com.northgate.insurance.identity.internal.domain.valueobjects.SessionId;
 import com.northgate.insurance.shared.exceptions.BusinessException;
@@ -19,23 +19,15 @@ public class CurrentSessionProvider
                 .getContext()
                 .getAuthentication();
 
-        if (!(authentication instanceof JwtAuthenticationToken token)
+        // The JWT converter authenticates requests as a
+        // NorthgateAuthenticationToken, whose session was validated against
+        // the write model.
+        if (!(authentication instanceof NorthgateAuthenticationToken token)
                 || !authentication.isAuthenticated()) {
             throw authenticationFailed();
         }
 
-        String sessionId = token.getToken()
-                .getClaimAsString("sid");
-
-        if (sessionId == null || sessionId.isBlank()) {
-            throw authenticationFailed();
-        }
-
-        try {
-            return SessionId.of(sessionId);
-        } catch (IllegalArgumentException exception) {
-            throw authenticationFailed();
-        }
+        return token.getSessionId();
     }
 
     private BusinessException authenticationFailed() {

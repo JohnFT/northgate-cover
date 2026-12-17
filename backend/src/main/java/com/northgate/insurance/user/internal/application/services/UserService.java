@@ -38,10 +38,37 @@ public class UserService implements UserServiceInterface {
                 .map(this::toUserInformation);
     }
 
+    @Override
+    public Optional<UserInformation> findByUsernameOrEmail(String login) {
+        if (login == null || login.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Login is required");
+        }
+
+        var byUsername = this.repository.findByUsername(login.strip());
+
+        if (byUsername.isPresent()) {
+            return byUsername.map(this::toUserInformation);
+        }
+
+        String email;
+
+        try {
+            email = User.normalizeEmail(login);
+        } catch (IllegalArgumentException notAnEmail) {
+            return Optional.empty();
+        }
+
+        return this.repository
+                .findByEmail(email)
+                .map(this::toUserInformation);
+    }
+
     private UserInformation toUserInformation(User user) {
         return new UserInformation(
                 user.getId(),
                 user.getUsername(),
+                user.getEmail(),
                 user.getFirstName(),
                 user.getLastName(),
                 user.isActive());

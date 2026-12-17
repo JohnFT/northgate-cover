@@ -10,6 +10,7 @@ public class UserMapper {
         return User.rehydrate(
                 new UserId(entity.getId()),
                 entity.getUsername(),
+                entity.getEmail(),
                 entity.getFirstName(),
                 entity.getLastName(),
                 entity.getIdNumber(),
@@ -22,6 +23,7 @@ public class UserMapper {
         return new UserEntity(
                 user.getId().value(),
                 user.getUsername(),
+                user.getEmail(),
                 user.getFirstName(),
                 user.getLastName(),
                 user.getIdNumber(),

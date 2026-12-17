@@ -13,6 +13,8 @@ import com.northgate.insurance.identity.internal.domain.events.RoleAssigned;
 import com.northgate.insurance.identity.internal.domain.events.RoleRevoked;
 import com.northgate.insurance.identity.internal.domain.events.SessionCreated;
 import com.northgate.insurance.identity.internal.domain.events.SessionRevoked;
+import com.northgate.insurance.identity.internal.domain.events.TemporaryPasswordActivated;
+import com.northgate.insurance.identity.internal.domain.events.TemporaryPasswordIssued;
 import com.northgate.insurance.identity.internal.domain.events.UserCredentialsCreated;
 import com.northgate.insurance.shared.interfaces.DomainEventInterface;
 import com.northgate.insurance.shared.messaging.EventContext;
@@ -34,6 +36,8 @@ public class IdentityIntegrationEventMapper
             case RoleAssigned e -> Optional.empty();
             case RoleRevoked e -> Optional.empty();
             case PasswordChanged e -> Optional.empty();
+            case TemporaryPasswordIssued e -> Optional.empty();
+            case TemporaryPasswordActivated e -> Optional.empty();
             case AuthenticationFailed e -> Optional.empty();
             case CredentialsLocked e -> Optional.empty();
             case AuthenticationStateReset e -> Optional.empty();

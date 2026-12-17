@@ -27,6 +27,7 @@ northgate:
     bootstrap:
       enabled: ${ADMIN_BOOTSTRAP_ENABLED:false}
       username: ${ADMIN_BOOTSTRAP_USERNAME:}
+      email: ${ADMIN_BOOTSTRAP_EMAIL:}
       password: ${ADMIN_BOOTSTRAP_PASSWORD:}
       first-name: ${ADMIN_BOOTSTRAP_FIRST_NAME:}
       last-name: ${ADMIN_BOOTSTRAP_LAST_NAME:}
@@ -39,6 +40,14 @@ northgate:
 
     locking:
       user-lock-timeout: 5s
+
+    # Forgotten passwords: the BFF generates a temporary password, calls
+    # POST /api/auth/temporary-password with this shared key and emails it.
+    # Blank key = the endpoint refuses every call.
+    password-reset:
+      service-key: ${BFF_SERVICE_KEY:}
+      temporary-password-ttl: 30m
+      reissue-interval: 1m
 
     cookie:
       name: northgate_refresh

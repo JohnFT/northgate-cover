@@ -10,4 +10,10 @@ public interface UserServiceInterface {
     Optional<UserInformation> findById(UserId userId);
 
     Optional<UserInformation> findByUsername(String username);
+
+    /**
+     * Resolves what a user types to sign in: their username or, failing
+     * that, their email address (case-insensitive).
+     */
+    Optional<UserInformation> findByUsernameOrEmail(String login);
 }

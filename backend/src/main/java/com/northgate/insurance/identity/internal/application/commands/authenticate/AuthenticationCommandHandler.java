@@ -28,8 +28,17 @@ import com.northgate.insurance.user.api.models.UserId;
 import com.northgate.insurance.user.api.models.UserInformation;
 
 /**
- * Authenticates a user by username and password and, on success, creates an
- * authentication session.
+ * Authenticates a user by username or email and password and, on success,
+ * creates an authentication session.
+ *
+ * <p>
+ * <b>Temporary password.</b> When the password does not match and the user has
+ * an unexpired temporary password (issued for a forgotten password), the
+ * submitted password is checked against it too. A match makes it the password,
+ * requires the user to change it and revokes every other session, in the same
+ * transaction. The current password keeps working until then, so whoever
+ * requests a reset cannot lock the owner out. This second check costs one more
+ * hash verification only for users with a pending temporary password.
  *
  * <p>
  * <b>Transaction boundary.</b> The username is first resolved to a user
@@ -170,10 +179,11 @@ public class AuthenticationCommandHandler {
                     "Authentication must not run inside an existing transaction");
         }
 
-        // 1. Resolve the username; identifiers and usernames are immutable,
-        // so this lookup needs neither the lock nor a transaction
+        // 1. Resolve the username or email; identifiers, usernames and
+        // emails are immutable, so this lookup needs neither the lock nor a
+        // transaction
         Optional<UserId> userId = this.userService
-                .findByUsername(command.username())
+                .findByUsernameOrEmail(command.username())
                 .map(UserInformation::id);
 
         if (userId.isEmpty()) {
@@ -232,8 +242,14 @@ public class AuthenticationCommandHandler {
                 command.password(),
                 credentials.getPasswordHash());
 
+        boolean temporaryPasswordMatches = !passwordMatches
+                && credentials.hasValidTemporaryPassword(now)
+                && this.passwordEncoder.matches(
+                        command.password(),
+                        credentials.getTemporaryPasswordHash());
+
         // 7. Handle failed authentication
-        if (!passwordMatches) {
+        if (!passwordMatches && !temporaryPasswordMatches) {
 
             credentials.registerFailedAttempt(
                     this.policyProvider.getPolicy(),
@@ -257,10 +273,25 @@ public class AuthenticationCommandHandler {
         // 8. Handle successful authentication
         long previousVersion = credentials.getVersion();
 
+        if (temporaryPasswordMatches) {
+            credentials.activateTemporaryPassword(now);
+        }
+
         credentials.registerSuccessfulAuthentication(now);
 
         if (credentials.getVersion() != previousVersion) {
             persistChanges(credentials, context);
+        }
+
+        // The password changed: sessions opened with the previous one end
+        if (temporaryPasswordMatches) {
+
+            this.sessionRevocationService.revokeAllForSecurityEvent(
+                    userId,
+                    userId,
+                    SessionRevocationReason.PASSWORD_CHANGED,
+                    now,
+                    context);
         }
 
         // 9. Create the session and its tokens
