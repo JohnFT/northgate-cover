@@ -1,4 +1,4 @@
-package com.northgate.insurance.rating.internal.domain.services;
+package com.northgate.insurance.rating.internal.application.services;
 
 import java.util.Objects;
 
@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.northgate.insurance.rating.api.interfaces.MarketConfigurationProviderInterface;
 import com.northgate.insurance.rating.internal.application.exceptions.MarketConfigurationConflictException;
 import com.northgate.insurance.rating.internal.application.ports.MarketConfigurationRepositoryInterface;
+import com.northgate.insurance.rating.internal.domain.services.MarketConfigurationComparator;
 
 public class MarketConfigurationInitializer {
 

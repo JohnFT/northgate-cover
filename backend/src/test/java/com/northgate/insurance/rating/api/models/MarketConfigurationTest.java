@@ -34,7 +34,7 @@ class MarketConfigurationTest {
         private MarketConfiguration createConfiguration(
                         Map<BusinessType, BigDecimal> rates) {
                 return new MarketConfiguration(
-                                "EXERCISE_EUR",
+                                new MarketConfigurationId("EXERCISE_EUR", 1),
                                 1,
                                 Currency.getInstance("EUR"),
                                 new BigDecimal("10000"),
@@ -48,7 +48,8 @@ class MarketConfigurationTest {
 
         @Test
         void shouldCreateMarketConfiguration() {
-                assertEquals("EXERCISE_EUR", configuration.marketId());
+                assertEquals("EXERCISE_EUR", configuration.id().marketId());
+                assertEquals(1, configuration.id().version());
                 assertEquals(1, configuration.version());
                 assertEquals(
                                 Currency.getInstance("EUR"),

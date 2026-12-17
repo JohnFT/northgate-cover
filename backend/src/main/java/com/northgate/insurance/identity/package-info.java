@@ -4,5 +4,6 @@
                 "shared::interfaces",
                 "shared::audit",
                 "shared::messaging",
-                "shared::events" })
+                "shared::events",
+                "shared::exceptions" })
 package com.northgate.insurance.identity;

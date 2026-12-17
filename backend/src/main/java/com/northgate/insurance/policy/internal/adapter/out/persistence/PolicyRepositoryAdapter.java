@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,13 +27,18 @@ import com.northgate.insurance.policy.internal.domain.entities.CancellationReque
 import com.northgate.insurance.policy.internal.domain.entities.PolicyVersion;
 import com.northgate.insurance.policy.internal.domain.valuobjects.PolicyId;
 import com.northgate.insurance.policy.internal.domain.valuobjects.PolicyNumber;
+import com.northgate.insurance.shared.exceptions.BusinessException;
 import com.northgate.insurance.shared.exceptions.ConcurrentModificationException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceException;
 
 public class PolicyRepositoryAdapter
         implements PolicyRepositoryInterface {
+
+    private static final String QUOTE_UNIQUE_CONSTRAINT = "uq_policies_quote_id";
 
     private final PolicyJpaRepository policyRepository;
 
@@ -168,9 +174,28 @@ public class PolicyRepositoryAdapter
 
         PolicyEntity entity = policyMapper.toEntity(policy);
 
-        entityManager.persist(entity);
+        try {
 
-        entityManager.flush();
+            entityManager.persist(entity);
+
+            entityManager.flush();
+
+        } catch (PersistenceException exception) {
+
+            // Only the quote_id uniqueness constraint means "already issued".
+            // Any other integrity violation propagates unchanged. Either way
+            // the exception aborts the issuance transaction, which rolls back
+            // the policy, ledger movements, quote changes, audit and Outbox rows.
+            if (isQuoteUniquenessViolation(exception)) {
+
+                throw new BusinessException(
+                        ErrorCode.POLICY_ALREADY_EXISTS,
+                        "A policy has already been issued for this quotation",
+                        exception);
+            }
+
+            throw exception;
+        }
 
         for (PolicyVersion version : policy.getVersions()) {
 
@@ -189,6 +214,21 @@ public class PolicyRepositoryAdapter
         }
 
         entityManager.flush();
+    }
+
+    private static boolean isQuoteUniquenessViolation(
+            PersistenceException exception) {
+
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+
+            if (cause instanceof ConstraintViolationException violation) {
+
+                return QUOTE_UNIQUE_CONSTRAINT.equalsIgnoreCase(
+                        violation.getConstraintName());
+            }
+        }
+
+        return false;
     }
 
     private void updateExistingPolicy(Policy policy) {

@@ -21,6 +21,8 @@ import com.northgate.insurance.identity.internal.domain.events.RoleRevoked;
 import com.northgate.insurance.identity.internal.domain.events.UserCredentialsCreated;
 import com.northgate.insurance.identity.internal.domain.valueobjects.AuthenticationPolicy;
 import com.northgate.insurance.identity.internal.domain.valueobjects.PasswordHash;
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 import com.northgate.insurance.shared.interfaces.DomainEventInterface;
 import com.northgate.insurance.user.api.models.UserId;
 
@@ -244,7 +246,8 @@ public class UserCredentials {
                 Objects.requireNonNull(role, "Role is required");
 
                 if (hasRole(role)) {
-                        throw new IllegalStateException(
+                        throw new BusinessException(
+                                        ErrorCode.ROLE_ALREADY_ASSIGNED,
                                         "Role is already assigned: " + role.name());
                 }
 
@@ -273,7 +276,8 @@ public class UserCredentials {
                 Objects.requireNonNull(role, "Role is required");
 
                 if (!hasRole(role)) {
-                        throw new IllegalStateException(
+                        throw new BusinessException(
+                                        ErrorCode.ROLE_NOT_ASSIGNED,
                                         "Role is not assigned: " + role.name());
                 }
 
@@ -430,7 +434,8 @@ public class UserCredentials {
                 validateAuditInformation(performedBy, reason, now);
 
                 if (!isLocked(now)) {
-                        throw new IllegalStateException(
+                        throw new BusinessException(
+                                        ErrorCode.CREDENTIALS_NOT_LOCKED,
                                         "User credentials are not locked");
                 }
 

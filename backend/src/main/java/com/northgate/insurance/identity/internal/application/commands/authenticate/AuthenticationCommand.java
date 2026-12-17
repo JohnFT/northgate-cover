@@ -1,19 +1,22 @@
 package com.northgate.insurance.identity.internal.application.commands.authenticate;
 
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
+
 public record AuthenticationCommand(
         String username,
         String password) {
 
     public AuthenticationCommand {
 
-        if (username == null || username.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Username is required");
-        }
+        // Malformed login attempts are reported exactly like any other
+        // rejected attempt so that no detail about the account leaks.
+        if (username == null || username.isBlank()
+                || password == null || password.isEmpty()) {
 
-        if (password == null || password.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Password is required");
+            throw new BusinessException(
+                    ErrorCode.AUTHENTICATION_FAILED,
+                    "Authentication failed");
         }
 
         username = username.strip();

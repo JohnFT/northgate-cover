@@ -3,6 +3,8 @@ package com.northgate.insurance.quotation.internal.domain.service;
 import com.northgate.insurance.quotation.internal.domain.enums.ReviewStatus;
 import com.northgate.insurance.rating.api.models.InsuredValue;
 import com.northgate.insurance.rating.api.models.MarketConfiguration;
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 
 public class QuoteReviewService {
     public ReviewStatus evaluate(InsuredValue insuredValue, MarketConfiguration marketConfiguration) {
@@ -11,7 +13,9 @@ public class QuoteReviewService {
         }
 
         if (!marketConfiguration.currency().equals(insuredValue.currency())) {
-            throw new IllegalArgumentException("Invalid currency for market");
+            throw new BusinessException(
+                    ErrorCode.INVALID_CURRENCY,
+                    "Insured value currency does not match market currency");
         }
 
         boolean requiredReviews = insuredValue.amount().compareTo(marketConfiguration.manualReviewThreshold()) > 0;

@@ -20,6 +20,8 @@ import com.northgate.insurance.ledger.internal.application.ports.PremiumMovement
 import com.northgate.insurance.ledger.internal.domain.entities.PremiumMovement;
 import com.northgate.insurance.ledger.internal.domain.valueobjects.MovementId;
 import com.northgate.insurance.shared.Money;
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 
 public class LedgerService implements LedgerServiceInterface {
 
@@ -175,7 +177,8 @@ public class LedgerService implements LedgerServiceInterface {
                         .equals(movement.amount().currency()));
 
         if (inconsistentCurrency) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_PREMIUM_MOVEMENT,
                     "Movement currency must match policy currency");
         }
     }
@@ -211,7 +214,8 @@ public class LedgerService implements LedgerServiceInterface {
         };
 
         if (duplicated) {
-            throw new IllegalStateException(
+            throw new BusinessException(
+                    ErrorCode.PREMIUM_MOVEMENT_ALREADY_EXISTS,
                     "Financial movement already registered: "
                             + movement.type());
         }
@@ -229,28 +233,33 @@ public class LedgerService implements LedgerServiceInterface {
                 .filter(existing -> existing.id().equals(
                         movement.relatedMovementId()))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.PREMIUM_MOVEMENT_NOT_FOUND,
                         "Related movement not found"));
 
         if (!related.policyId().equals(movement.policyId())) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Related movement belongs to another policy");
         }
 
         if (!related.amount().currency()
                 .equals(movement.amount().currency())) {
 
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Related movement currency mismatch");
         }
 
         if (related.aggregateVersion() >= movement.aggregateVersion()) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Related movement must belong to an earlier operation");
         }
 
         if (movement.createdAt().isBefore(related.createdAt())) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Movement cannot precede its related movement");
         }
 
@@ -272,7 +281,8 @@ public class LedgerService implements LedgerServiceInterface {
             PremiumMovement original) {
 
         if (original.type() != MovementType.CANCELLATION) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Reversal must reference a cancellation movement");
         }
 
@@ -280,21 +290,24 @@ public class LedgerService implements LedgerServiceInterface {
                 reversal.cancellationId(),
                 original.cancellationId())) {
 
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Cancellation reference mismatch");
         }
 
         if (!reversal.effectiveDate()
                 .equals(original.effectiveDate())) {
 
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Cancellation effective date mismatch");
         }
 
         if (!reversal.amount().equals(
                 original.amount().negate())) {
 
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_PREMIUM_MOVEMENT,
                     "Reversal must compensate the original amount");
         }
     }
@@ -304,7 +317,8 @@ public class LedgerService implements LedgerServiceInterface {
             PremiumMovement original) {
 
         if (original.type() != MovementType.ENDORSEMENT) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Adjustment must reference an endorsement movement");
         }
 
@@ -312,19 +326,22 @@ public class LedgerService implements LedgerServiceInterface {
                 adjustment.policyVersionNumber(),
                 original.policyVersionNumber())) {
 
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Adjustment policy version mismatch");
         }
 
         if (adjustment.cancellationId() != null) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Adjustment cannot reference a cancellation directly");
         }
 
         if (!adjustment.effectiveDate()
                 .equals(original.effectiveDate())) {
 
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Adjustment effective date mismatch");
         }
 
@@ -337,12 +354,14 @@ public class LedgerService implements LedgerServiceInterface {
         if (movement.type() == MovementType.ISSUE) {
 
             if (!history.isEmpty()) {
-                throw new IllegalStateException(
+                throw new BusinessException(
+                        ErrorCode.INVALID_PREMIUM_MOVEMENT,
                         "Issuance must be the first financial movement");
             }
 
             if (movement.aggregateVersion() != 1) {
-                throw new IllegalArgumentException(
+                throw new BusinessException(
+                        ErrorCode.INVALID_PREMIUM_MOVEMENT,
                         "Issuance aggregate version must be one");
             }
 
@@ -352,12 +371,14 @@ public class LedgerService implements LedgerServiceInterface {
                     .anyMatch(existing -> existing.type() == MovementType.ISSUE);
 
             if (!issued) {
-                throw new IllegalStateException(
+                throw new BusinessException(
+                        ErrorCode.INVALID_PREMIUM_MOVEMENT,
                         "Policy issuance movement is required");
             }
 
             if (movement.aggregateVersion() <= 1) {
-                throw new IllegalArgumentException(
+                throw new BusinessException(
+                        ErrorCode.INVALID_PREMIUM_MOVEMENT,
                         "Invalid financial operation version");
             }
         }

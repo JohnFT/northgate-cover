@@ -13,8 +13,8 @@ import com.northgate.insurance.rating.internal.adapter.out.persistence.MarketCon
 import com.northgate.insurance.rating.internal.adapter.out.persistence.entities.MarketConfigurationJpaRepository;
 import com.northgate.insurance.rating.internal.adapter.out.persistence.mappers.MarketConfigurationMapper;
 import com.northgate.insurance.rating.internal.application.ports.MarketConfigurationRepositoryInterface;
+import com.northgate.insurance.rating.internal.application.services.MarketConfigurationInitializer;
 import com.northgate.insurance.rating.internal.domain.services.MarketConfigurationComparator;
-import com.northgate.insurance.rating.internal.domain.services.MarketConfigurationInitializer;
 import com.northgate.insurance.rating.internal.domain.services.RatingService;
 
 import jakarta.persistence.EntityManager;
@@ -30,8 +30,10 @@ public class RatingConfiguration {
     }
 
     @Bean
-    RatingService ratingService(MarketConfigurationProvider provider) {
-        return new RatingService(provider.getConfiguration());
+    RatingService ratingService(
+            MarketConfigurationProviderInterface provider) {
+
+        return new RatingService(provider);
     }
 
     @Bean

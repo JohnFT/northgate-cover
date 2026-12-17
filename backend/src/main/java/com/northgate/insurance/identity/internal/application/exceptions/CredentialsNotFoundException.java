@@ -1,9 +1,15 @@
 package com.northgate.insurance.identity.internal.application.exceptions;
 
-public class CredentialsNotFoundException extends RuntimeException {
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
+
+public class CredentialsNotFoundException
+        extends BusinessException {
 
     public CredentialsNotFoundException() {
-        super("User credentials not found");
-    }
 
+        super(
+                ErrorCode.CREDENTIALS_NOT_FOUND,
+                "User credentials not found");
+    }
 }

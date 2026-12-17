@@ -16,6 +16,8 @@ import com.northgate.insurance.ledger.api.models.RegisterMovementRequest;
 import com.northgate.insurance.policy.internal.domain.aggregates.Policy;
 import com.northgate.insurance.policy.internal.domain.models.ExpectedEndorsementPremium;
 import com.northgate.insurance.shared.Money;
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 import com.northgate.insurance.user.api.models.UserId;
 
 public class PremiumReconciliationService {
@@ -121,7 +123,8 @@ public class PremiumReconciliationService {
                     expected.policyVersionNumber());
 
             if (originalMovement == null) {
-                throw new IllegalStateException(
+                throw new BusinessException(
+                        ErrorCode.PREMIUM_RECONCILIATION_FAILED,
                         "Original endorsement movement not found "
                                 + "for policy version: "
                                 + expected.policyVersionNumber());

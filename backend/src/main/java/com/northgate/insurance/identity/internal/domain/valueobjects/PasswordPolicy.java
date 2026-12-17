@@ -1,6 +1,9 @@
 
 package com.northgate.insurance.identity.internal.domain.valueobjects;
 
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
+
 public record PasswordPolicy(
         int minimumLength,
         int maximumLength) {
@@ -18,7 +21,8 @@ public record PasswordPolicy(
 
     public void validate(String rawPassword) {
         if (rawPassword == null || rawPassword.isBlank()) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.PASSWORD_POLICY_VIOLATION,
                     "Password is required");
         }
 
@@ -27,13 +31,15 @@ public record PasswordPolicy(
                 rawPassword.length());
 
         if (length < minimumLength) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.PASSWORD_POLICY_VIOLATION,
                     "Password must contain at least "
                             + minimumLength + " characters");
         }
 
         if (length > maximumLength) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.PASSWORD_POLICY_VIOLATION,
                     "Password cannot exceed "
                             + maximumLength + " characters");
         }

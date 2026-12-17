@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import java.math.BigDecimal;
 import java.util.Currency;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -14,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import com.northgate.insurance.rating.api.interfaces.MarketConfigurationProviderInterface;
 import com.northgate.insurance.rating.api.models.BusinessType;
 import com.northgate.insurance.rating.api.models.MarketConfiguration;
+import com.northgate.insurance.rating.api.models.MarketConfigurationId;
+import com.northgate.insurance.rating.internal.application.ports.MarketConfigurationRepositoryInterface;
 
 @DisplayName("Market Configuration Provider")
 class MarketConfigurationProviderTest {
@@ -24,7 +27,7 @@ class MarketConfigurationProviderTest {
     @BeforeEach
     void setUp() {
         configuration = new MarketConfiguration(
-                "EXERCISE_EUR",
+                new MarketConfigurationId("EXERCISE_EUR", 1),
                 1,
                 Currency.getInstance("EUR"),
                 new BigDecimal("10000"),
@@ -47,7 +50,26 @@ class MarketConfigurationProviderTest {
                         new BigDecimal("4.50")));
 
         provider = new MarketConfigurationProvider(
-                configuration);
+                configuration,
+                new UnusedMarketConfigurationRepository());
+    }
+
+    /**
+     * The current configuration is served from memory; these tests never
+     * read historical configurations from the repository.
+     */
+    private static final class UnusedMarketConfigurationRepository
+            implements MarketConfigurationRepositoryInterface {
+
+        @Override
+        public Optional<MarketConfiguration> findById(MarketConfigurationId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void append(MarketConfiguration configuration) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     @Test

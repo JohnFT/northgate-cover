@@ -6,6 +6,8 @@ import com.northgate.insurance.rating.api.interfaces.MarketConfigurationProvider
 import com.northgate.insurance.rating.api.models.MarketConfiguration;
 import com.northgate.insurance.rating.api.models.MarketConfigurationId;
 import com.northgate.insurance.rating.internal.application.ports.MarketConfigurationRepositoryInterface;
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 
 public class MarketConfigurationProvider implements MarketConfigurationProviderInterface {
 
@@ -24,11 +26,13 @@ public class MarketConfigurationProvider implements MarketConfigurationProviderI
     }
 
     @Override
-    public MarketConfiguration getConfiguration(MarketConfigurationId id) {
-        Objects.requireNonNull(id);
+    public MarketConfiguration getConfiguration(
+            MarketConfigurationId id) {
 
-        return repository.findById(id)
-                .orElseThrow(() -> new IllegalStateException(
+        return repository
+                .findById(id)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.MARKET_CONFIGURATION_NOT_FOUND,
                         "Market configuration not found: " + id));
     }
 }

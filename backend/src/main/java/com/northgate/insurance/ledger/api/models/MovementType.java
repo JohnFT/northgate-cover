@@ -3,6 +3,8 @@ package com.northgate.insurance.ledger.api.models;
 import java.util.Objects;
 
 import com.northgate.insurance.shared.Money;
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 
 public enum MovementType {
 
@@ -34,7 +36,8 @@ public enum MovementType {
     public void validateAmount(Money amount) {
 
         if (!allowsAmount(amount)) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_PREMIUM_MOVEMENT,
                     "Invalid amount for movement type: " + this);
         }
     }

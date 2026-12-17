@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 import com.northgate.insurance.shared.interfaces.DomainEventInterface;
 import com.northgate.insurance.user.api.models.UserId;
 import com.northgate.insurance.user.internal.domain.enums.UserStatus;
@@ -220,7 +222,8 @@ public class User {
             Instant now) {
         validateAuditInformation(performedBy, reason, now);
         if (isActive()) {
-            throw new IllegalStateException(
+            throw new BusinessException(
+                    ErrorCode.USER_ALREADY_ACTIVE,
                     "User is already active");
         }
 
@@ -243,7 +246,8 @@ public class User {
             Instant now) {
         validateAuditInformation(performedBy, reason, now);
         if (isInactive()) {
-            throw new IllegalStateException(
+            throw new BusinessException(
+                    ErrorCode.USER_ALREADY_INACTIVE,
                     "User is already inactive");
         }
 

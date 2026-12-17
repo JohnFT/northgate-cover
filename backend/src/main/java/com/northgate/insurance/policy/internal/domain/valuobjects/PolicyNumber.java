@@ -5,7 +5,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 public record PolicyNumber(String value) {
-    private static final Pattern FORMAT = Pattern.compile("^PLO_[0_9]{4}-[0-9]{6,}$");
+    private static final Pattern FORMAT = Pattern.compile("^POL-[1-9][0-9]{3}-[0-9]{6,}$");
     private static final long MAX_SEQUENCE = 9_999_999_999L;
 
     public PolicyNumber {

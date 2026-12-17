@@ -1,8 +1,15 @@
 package com.northgate.insurance.identity.internal.application.exceptions;
 
-public class UserInactiveException extends RuntimeException {
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
+
+public class UserInactiveException
+        extends BusinessException {
 
     public UserInactiveException() {
-        super("User is inactive");
+
+        super(
+                ErrorCode.USER_INACTIVE,
+                "User is inactive");
     }
 }

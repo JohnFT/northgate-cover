@@ -1,9 +1,15 @@
 package com.northgate.insurance.identity.internal.application.exceptions;
 
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
+
 public class PasswordReuseException
-        extends RuntimeException {
+        extends BusinessException {
 
     public PasswordReuseException() {
-        super("New password must be different from the current password");
+
+        super(
+                ErrorCode.PASSWORD_REUSE_NOT_ALLOWED,
+                "New password must be different from the current password");
     }
 }

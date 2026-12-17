@@ -1,9 +1,12 @@
 package com.northgate.insurance.policy.internal.adapter.configuration;
 
+import java.time.Clock;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.northgate.insurance.identity.api.interfaces.AuthorizationServiceInterface;
 import com.northgate.insurance.ledger.api.interfaces.LedgerServiceInterface;
 import com.northgate.insurance.policy.internal.adapter.out.persistence.PolicyNumberGeneratorAdapter;
 import com.northgate.insurance.policy.internal.adapter.out.persistence.PolicyRepositoryAdapter;
@@ -13,6 +16,11 @@ import com.northgate.insurance.policy.internal.adapter.out.persistence.mappers.P
 import com.northgate.insurance.policy.internal.adapter.out.persistence.repositories.CancellationRequestJpaRepository;
 import com.northgate.insurance.policy.internal.adapter.out.persistence.repositories.PolicyJpaRepository;
 import com.northgate.insurance.policy.internal.adapter.out.persistence.repositories.PolicyVersionJpaRepository;
+import com.northgate.insurance.policy.internal.application.commands.cancel.CancelPolicyCommandHandler;
+import com.northgate.insurance.policy.internal.application.commands.endorse.EndorsePolicyCommandHandler;
+import com.northgate.insurance.policy.internal.application.commands.withdraw.WithdrawCancellationCommandHandler;
+import com.northgate.insurance.policy.internal.application.events.PolicyAuditEventMapper;
+import com.northgate.insurance.policy.internal.application.events.PolicyIntegrationEventMapper;
 import com.northgate.insurance.policy.internal.application.ports.PolicyNumberGeneratorInterface;
 import com.northgate.insurance.policy.internal.application.ports.PolicyRepositoryInterface;
 import com.northgate.insurance.policy.internal.application.services.PremiumMovementService;
@@ -20,6 +28,9 @@ import com.northgate.insurance.policy.internal.domain.services.PremiumReconcilia
 import com.northgate.insurance.policy.internal.domain.services.PremiumTimelineService;
 import com.northgate.insurance.policy.internal.domain.services.ProrationService;
 import com.northgate.insurance.rating.api.interfaces.MarketConfigurationProviderInterface;
+import com.northgate.insurance.rating.api.interfaces.RatingServiceInterface;
+import com.northgate.insurance.shared.events.EventProcessorInterface;
+import com.northgate.insurance.shared.messaging.JsonSerializerInterface;
 
 import jakarta.persistence.EntityManager;
 
@@ -118,5 +129,93 @@ class PolicyConfiguration {
 
         return new PolicyNumberGeneratorAdapter(
                 jdbcTemplate);
+    }
+
+    @Bean
+    PolicyAuditEventMapper policyAuditEventMapper() {
+
+        return new PolicyAuditEventMapper();
+    }
+
+    @Bean
+    PolicyIntegrationEventMapper policyIntegrationEventMapper(
+            JsonSerializerInterface jsonSerializer) {
+
+        return new PolicyIntegrationEventMapper(
+                jsonSerializer);
+    }
+
+    @Bean
+    EndorsePolicyCommandHandler endorsePolicyCommandHandler(
+            AuthorizationServiceInterface authorizationService,
+            PolicyRepositoryInterface policyRepository,
+            RatingServiceInterface ratingService,
+            PremiumMovementService premiumMovementService,
+            PremiumReconciliationService premiumReconciliationService,
+            LedgerServiceInterface ledgerService,
+            EventProcessorInterface eventProcessor,
+            PolicyAuditEventMapper auditEventMapper,
+            PolicyIntegrationEventMapper integrationEventMapper,
+            Clock clock) {
+
+        return new EndorsePolicyCommandHandler(
+                authorizationService,
+                policyRepository,
+                ratingService,
+                premiumMovementService,
+                premiumReconciliationService,
+                ledgerService,
+                eventProcessor,
+                auditEventMapper,
+                integrationEventMapper,
+                clock);
+    }
+
+    @Bean
+    CancelPolicyCommandHandler cancelPolicyCommandHandler(
+            AuthorizationServiceInterface authorizationService,
+            PolicyRepositoryInterface policyRepository,
+            PremiumMovementService premiumMovementService,
+            PremiumReconciliationService premiumReconciliationService,
+            LedgerServiceInterface ledgerService,
+            EventProcessorInterface eventProcessor,
+            PolicyAuditEventMapper auditEventMapper,
+            PolicyIntegrationEventMapper integrationEventMapper,
+            Clock clock) {
+
+        return new CancelPolicyCommandHandler(
+                authorizationService,
+                policyRepository,
+                premiumMovementService,
+                premiumReconciliationService,
+                ledgerService,
+                eventProcessor,
+                auditEventMapper,
+                integrationEventMapper,
+                clock);
+    }
+
+    @Bean
+    WithdrawCancellationCommandHandler withdrawCancellationCommandHandler(
+            AuthorizationServiceInterface authorizationService,
+            PolicyRepositoryInterface policyRepository,
+            PremiumMovementService premiumMovementService,
+            PremiumReconciliationService premiumReconciliationService,
+            LedgerServiceInterface ledgerService,
+            EventProcessorInterface eventProcessor,
+            PolicyAuditEventMapper auditEventMapper,
+            PolicyIntegrationEventMapper integrationEventMapper,
+            Clock clock) {
+
+        return new WithdrawCancellationCommandHandler(
+                authorizationService,
+                policyRepository,
+                premiumMovementService,
+                premiumReconciliationService,
+                ledgerService,
+                eventProcessor,
+                auditEventMapper,
+                integrationEventMapper,
+                clock);
     }
 }

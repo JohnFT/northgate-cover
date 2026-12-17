@@ -1,16 +1,22 @@
 package com.northgate.insurance.shared.exceptions;
 
-public class ConcurrentModificationException extends RuntimeException {
+public class ConcurrentModificationException
+        extends BusinessException {
+
     public ConcurrentModificationException(String message) {
-        super(message);
+
+        super(
+                ErrorCode.CONCURRENT_MODIFICATION,
+                message);
     }
 
-    public ConcurrentModificationException(String aggregateType,
-            String aggregateId) {
+    public ConcurrentModificationException(
+            String message,
+            Throwable cause) {
+
         super(
-                "Concurrent modification detected for "
-                        + aggregateType
-                        + " with ID "
-                        + aggregateId);
+                ErrorCode.CONCURRENT_MODIFICATION,
+                message,
+                cause);
     }
 }

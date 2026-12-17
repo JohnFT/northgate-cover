@@ -14,6 +14,8 @@ import com.northgate.insurance.policy.internal.domain.entities.PolicyVersion;
 import com.northgate.insurance.policy.internal.domain.models.ExpectedEndorsementPremium;
 import com.northgate.insurance.policy.internal.domain.services.PremiumTimelineService;
 import com.northgate.insurance.shared.Money;
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 import com.northgate.insurance.user.api.models.UserId;
 
 public class PremiumMovementService {
@@ -63,7 +65,8 @@ public class PremiumMovementService {
                 .stream()
                 .filter(expected -> expected.policyVersionNumber() == versionNumber)
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException(
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.PREMIUM_RECONCILIATION_FAILED,
                         "Expected endorsement not found for version: "
                                 + versionNumber));
     }
@@ -81,7 +84,8 @@ public class PremiumMovementService {
 
         if (expected.excludedByCancellation()) {
 
-            throw new IllegalStateException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_PREMIUM_MOVEMENT,
                     "Cannot register an endorsement "
                             + "excluded by cancellation");
         }
@@ -141,9 +145,10 @@ public class PremiumMovementService {
                 .filter(movement -> cancellation.getId().value()
                         .equals(movement.cancellationId()))
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException(
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.PREMIUM_MOVEMENT_NOT_FOUND,
                         "Original cancellation movement not found: "
-                                + cancellation.getId()));
+                                + cancellation.getId().value()));
     }
 
     public MovementInformation registerCancellationReversal(

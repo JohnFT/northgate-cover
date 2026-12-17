@@ -5,7 +5,7 @@ import java.time.Instant;
 
 import org.springframework.transaction.annotation.Transactional;
 
-import com.northgate.insurance.identity.internal.application.exceptions.AuthorizationDeniedException;
+import com.northgate.insurance.identity.internal.application.exceptions.CredentialsLockedException;
 import com.northgate.insurance.identity.internal.application.exceptions.CredentialsNotFoundException;
 import com.northgate.insurance.identity.internal.application.exceptions.InvalidCurrentPasswordException;
 import com.northgate.insurance.identity.internal.application.exceptions.PasswordReuseException;
@@ -76,7 +76,7 @@ public class ChangePasswordCommandHandler {
 
                 // 3. Validate credentials state
                 if (credentials.isLocked(now)) {
-                        throw new AuthorizationDeniedException();
+                        throw new CredentialsLockedException();
                 }
 
                 // 4. Verify current password

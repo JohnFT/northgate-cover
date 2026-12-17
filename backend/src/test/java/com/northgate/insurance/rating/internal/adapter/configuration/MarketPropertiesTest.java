@@ -53,7 +53,10 @@ class MarketPropertiesTest {
 
         assertAll(
                 () -> assertEquals(
-                        properties.marketId(), result.marketId()),
+                        properties.marketId(), result.id().marketId()),
+
+                () -> assertEquals(
+                        properties.version(), result.id().version()),
 
                 () -> assertEquals(
                         properties.version(), result.version()),

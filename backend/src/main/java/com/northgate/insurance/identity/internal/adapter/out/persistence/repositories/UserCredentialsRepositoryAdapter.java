@@ -54,8 +54,7 @@ public class UserCredentialsRepositoryAdapter
         if (entity.getVersion() != credentials.getOriginalVersion()) {
 
             throw new ConcurrentModificationException(
-                    "UserCredentials",
-                    credentials.getUserId().toString());
+                    "UserCredentials: " + credentials.getUserId().toString());
         }
 
         mapper.updateEntity(credentials, entity);

@@ -14,6 +14,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.northgate.insurance.shared.Money;
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 
 @DisplayName("Insured Value")
 class InsuredValueTest {
@@ -47,7 +49,7 @@ class InsuredValueTest {
     @Test
     void shouldRejectNullMoney() {
         assertThrows(
-                IllegalArgumentException.class,
+                NullPointerException.class,
                 () -> new InsuredValue(null));
     }
 
@@ -59,11 +61,15 @@ class InsuredValueTest {
             "-10000"
     })
     void shouldRejectNonPositiveAmount(String amount) {
-        assertThrows(
-                IllegalArgumentException.class,
+        var exception = assertThrows(
+                BusinessException.class,
                 () -> InsuredValue.of(
                         new BigDecimal(amount),
                         EUR));
+
+        assertEquals(
+                ErrorCode.INVALID_INSURED_VALUE,
+                exception.getCode());
     }
 
     @Test

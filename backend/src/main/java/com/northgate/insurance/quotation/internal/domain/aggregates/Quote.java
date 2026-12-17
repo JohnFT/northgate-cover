@@ -20,6 +20,8 @@ import com.northgate.insurance.quotation.internal.domain.valueobject.QuoteValidi
 import com.northgate.insurance.rating.api.models.InsuredValue;
 import com.northgate.insurance.rating.api.models.MarketConfiguration;
 import com.northgate.insurance.shared.Money;
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 import com.northgate.insurance.shared.interfaces.DomainEventInterface;
 import com.northgate.insurance.user.api.models.UserId;
 
@@ -195,7 +197,8 @@ public class Quote {
 
     private static void validateStartDate(LocalDate startDate, LocalDate today) {
         if (startDate.isBefore(today) || startDate.isAfter(today.plusDays(60))) {
-            throw new IllegalArgumentException("Start date must be between today and next 60 days");
+            throw new BusinessException(ErrorCode.INVALID_START_DATE,
+                    "Start date must be between today and next 60 days");
         }
     }
 
@@ -225,7 +228,7 @@ public class Quote {
     }
 
     private static void validatePremium(Money annualPremium, MarketConfiguration configuration) {
-        if (!annualPremium.isNegative() || annualPremium.amount().compareTo(configuration.minimumPremium()) < 0) {
+        if (!annualPremium.isPositive() || annualPremium.amount().compareTo(configuration.minimumPremium()) < 0) {
 
             throw new IllegalArgumentException(
                     "Annual premium is below the minimum allowed");
@@ -353,15 +356,26 @@ public class Quote {
         Objects.requireNonNull(now);
 
         if (isIssued(now)) {
-            throw new IllegalArgumentException("Quote has already been issued");
+            throw new BusinessException(
+                    ErrorCode.QUOTE_ALREADY_ISSUED,
+                    "Quote has already been issued");
+        }
+
+        if (validity.isExpired(now)) {
+            throw new BusinessException(
+                    ErrorCode.QUOTE_EXPIRED,
+                    "Quote has expired");
         }
 
         if (!validity.isValid(now)) {
-            throw new IllegalArgumentException("Quote is not valid at the current time");
+            throw new IllegalStateException(
+                    "Quote is not valid at the current instant");
         }
 
         if (reviewStatus != ReviewStatus.PENDING) {
-            throw new IllegalArgumentException("Quote is not pending manul review");
+            throw new BusinessException(
+                    ErrorCode.QUOTE_REVIEW_NOT_PENDING,
+                    "Quote is not pending manual review");
         }
     }
 
@@ -395,23 +409,38 @@ public class Quote {
         Objects.requireNonNull(today);
 
         if (isIssued(now)) {
-            throw new IllegalStateException(
+            throw new BusinessException(
+                    ErrorCode.QUOTE_ALREADY_ISSUED,
                     "Quote has already been issued");
+        }
+
+        if (validity.isExpired(now)) {
+            throw new BusinessException(
+                    ErrorCode.QUOTE_EXPIRED,
+                    "Quote has expired");
         }
 
         if (!validity.isValid(now)) {
             throw new IllegalStateException(
-                    "Quote is not valid at the current time");
+                    "Quote is not valid at the current instant");
+        }
+
+        if (reviewStatus == ReviewStatus.REJECTED) {
+            throw new BusinessException(
+                    ErrorCode.QUOTE_REJECTED,
+                    "Quote was rejected during manual review");
         }
 
         if (!reviewStatus.allowsIssuance()) {
-            throw new IllegalStateException(
-                    "Quote review does not allow issuance");
+            throw new BusinessException(
+                    ErrorCode.QUOTE_REVIEW_REQUIRED,
+                    "Quote requires manual approval before issuance");
         }
 
         if (startDate.isBefore(today)) {
-            throw new IllegalStateException(
-                    "Policy start date cannot be in the past");
+            throw new BusinessException(
+                    ErrorCode.POLICY_START_DATE_IN_PAST,
+                    "Policy cannot be issued with a start date in the past");
         }
 
     }

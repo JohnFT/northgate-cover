@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -26,6 +27,8 @@ import com.northgate.insurance.policy.internal.domain.valuobjects.PolicyTerm;
 import com.northgate.insurance.rating.api.models.InsuredValue;
 import com.northgate.insurance.rating.api.models.MarketConfiguration;
 import com.northgate.insurance.shared.Money;
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 import com.northgate.insurance.shared.interfaces.DomainEventInterface;
 import com.northgate.insurance.user.api.models.UserId;
 
@@ -174,8 +177,9 @@ public class Policy {
             LocalDate today) {
 
         if (startDate.isBefore(today)) {
-            throw new IllegalArgumentException(
-                    "Policy start date cannot be in the past");
+            throw new BusinessException(
+                    ErrorCode.POLICY_START_DATE_IN_PAST,
+                    "Policy cannot be issued with a start date in the past");
         }
     }
 
@@ -338,17 +342,20 @@ public class Policy {
         Objects.requireNonNull(now);
         Objects.requireNonNull(performedBy);
 
-        validateEndorsement(today, effectiveDate);
+        validateEndorsement(effectiveDate, today);
+        validateEndorsedInsuredValue(newInsuredValue);
         validateFinancialInformation(newInsuredValue, newAnnualPremium, marketConfiguration);
 
         PolicyVersion previousVersion = getVersionAt(effectiveDate)
-                .orElseThrow(() -> new IllegalArgumentException("Applicable policy version not found"));
+                .orElseThrow(() -> new IllegalStateException(
+                        "No policy version found for effective date"));
 
         if (previousVersion.insuredValue().amount()
                 .compareTo(newInsuredValue.amount()) == 0) {
 
-            throw new IllegalArgumentException(
-                    "New insured value must be different");
+            throw new BusinessException(
+                    ErrorCode.INSURED_VALUE_UNCHANGED,
+                    "The new insured value must differ from the existing insured value");
         }
 
         PolicyVersion newVersion = new PolicyVersion(
@@ -385,23 +392,100 @@ public class Policy {
 
     }
 
-    private void validateEndorsement(
-            LocalDate today,
-            LocalDate effectiveDate) {
+    /**
+     * Verifies that the policy accepts an endorsement effective on the given
+     * date. Exposed so that application services can reject ineligible
+     * requests before rating the new insured value.
+     */
+    public void validateEndorsement(
+            LocalDate effectiveDate,
+            LocalDate today) {
+
+        Objects.requireNonNull(effectiveDate);
+        Objects.requireNonNull(today);
+
+        rejectOutstandingCancellation(today);
+
         if (!getStatus(today).allowsEndorsement()) {
-            throw new IllegalStateException(
+            throw new BusinessException(
+                    ErrorCode.POLICY_NOT_ACTIVE,
                     "Only active policies can be endorsed");
         }
 
+        validateEffectiveDate(
+                effectiveDate,
+                today,
+                "Endorsement");
+    }
+
+    private void validateEndorsedInsuredValue(
+            InsuredValue insuredValue) {
+
+        Objects.requireNonNull(insuredValue);
+
+        if (!insuredValue.currency().equals(
+                marketConfiguration.currency())) {
+
+            throw new BusinessException(
+                    ErrorCode.INVALID_CURRENCY,
+                    "Insured value currency does not match the policy currency");
+        }
+
+        if (insuredValue.amount().compareTo(
+                marketConfiguration.minimumInsuredValue()) < 0
+                || insuredValue.amount().compareTo(
+                        marketConfiguration.maximumInsuredValue()) > 0) {
+
+            throw new BusinessException(
+                    ErrorCode.INVALID_INSURED_VALUE,
+                    "Insured value is outside market limits",
+                    Map.of(
+                            "minimum", marketConfiguration.minimumInsuredValue(),
+                            "maximum", marketConfiguration.maximumInsuredValue(),
+                            "currency", marketConfiguration.currency().getCurrencyCode()));
+        }
+    }
+
+    private void validateEffectiveDate(
+            LocalDate effectiveDate,
+            LocalDate today,
+            String operation) {
+
         if (effectiveDate.isBefore(today)) {
-            throw new IllegalArgumentException(
-                    "Endorsement cannot be retroactive");
+            throw new BusinessException(
+                    ErrorCode.INVALID_EFFECTIVE_DATE,
+                    operation + " effective date cannot be in the past");
         }
 
         if (!policyTerm.contains(effectiveDate)) {
-            throw new IllegalArgumentException(
-                    "Endorsement effective date is outside policy term");
+            throw new BusinessException(
+                    ErrorCode.INVALID_EFFECTIVE_DATE,
+                    operation + " effective date must be within the policy term");
         }
+    }
+
+    /**
+     * Specific cancellation errors take precedence over the generic
+     * POLICY_NOT_ACTIVE error so that clients learn why the policy is
+     * no longer modifiable.
+     */
+    private void rejectOutstandingCancellation(LocalDate today) {
+
+        var outstanding = findOutstandingCancellation();
+
+        if (outstanding.isEmpty()) {
+            return;
+        }
+
+        if (outstanding.get().isEffective(today)) {
+            throw new BusinessException(
+                    ErrorCode.CANCELLATION_ALREADY_EFFECTIVE,
+                    "Policy has been cancelled");
+        }
+
+        throw new BusinessException(
+                ErrorCode.CANCELLATION_ALREADY_SCHEDULED,
+                "Policy already has a scheduled cancellation");
     }
 
     public CancellationRequest cancel(
@@ -442,20 +526,18 @@ public class Policy {
             LocalDate today,
             LocalDate effectiveDate) {
 
+        rejectOutstandingCancellation(today);
+
         if (!getStatus(today).allowsCancellation()) {
-            throw new IllegalStateException(
+            throw new BusinessException(
+                    ErrorCode.POLICY_NOT_ACTIVE,
                     "Only active policies can be cancelled");
         }
 
-        if (effectiveDate.isBefore(today)) {
-            throw new IllegalArgumentException(
-                    "Cancellation cannot be retroactive");
-        }
-
-        if (!policyTerm.contains(effectiveDate)) {
-            throw new IllegalArgumentException(
-                    "Cancellation effective date is outside policy term");
-        }
+        validateEffectiveDate(
+                effectiveDate,
+                today,
+                "Cancellation");
     }
 
     public CancellationRequest withdrawCancellation(
@@ -468,11 +550,12 @@ public class Policy {
         Objects.requireNonNull(today);
         Objects.requireNonNull(now);
 
-        validateCancellationWithdrawal(today);
-
         CancellationRequest cancellation = findOutstandingCancellation()
-                .orElseThrow(() -> new IllegalStateException(
-                        "Cancellation request not found"));
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.CANCELLATION_NOT_SCHEDULED,
+                        "Policy has no scheduled cancellation"));
+
+        validateCancellationWithdrawal(cancellation, today);
 
         long nextAggregateVersion = Math.incrementExact(version);
 
@@ -497,11 +580,21 @@ public class Policy {
         return cancellation.copy();
     }
 
-    private void validateCancellationWithdrawal(LocalDate today) {
+    private void validateCancellationWithdrawal(
+            CancellationRequest cancellation,
+            LocalDate today) {
+
+        // A cancellation can only be withdrawn strictly before its effective date.
+        if (cancellation.isEffective(today)) {
+            throw new BusinessException(
+                    ErrorCode.CANCELLATION_ALREADY_EFFECTIVE,
+                    "Cancellation cannot be withdrawn on or after its effective date");
+        }
 
         if (!getStatus(today).allowsCancellationWithdrawal()) {
-            throw new IllegalStateException(
-                    "Only scheduled cancellations can be withdrawn");
+            throw new BusinessException(
+                    ErrorCode.POLICY_NOT_ACTIVE,
+                    "Only scheduled cancellations of in-force policies can be withdrawn");
         }
     }
 

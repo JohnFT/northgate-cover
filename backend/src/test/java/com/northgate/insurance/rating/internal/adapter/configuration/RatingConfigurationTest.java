@@ -46,7 +46,7 @@ class RatingConfigurationTest {
         assertAll(
             () -> assertEquals(
                 "EXERCISE_EUR",
-                configuration.marketId()),
+                configuration.id().marketId()),
 
             () -> assertEquals(
                 1,

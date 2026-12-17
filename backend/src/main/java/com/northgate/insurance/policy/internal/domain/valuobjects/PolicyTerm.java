@@ -35,7 +35,7 @@ public record PolicyTerm(LocalDate startDate, LocalDate endDate) {
 
     public boolean isPending(LocalDate date) {
         Objects.requireNonNull(date);
-        return date.isBefore(endDate);
+        return date.isBefore(startDate);
     }
 
     public long totalDays() {

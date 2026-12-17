@@ -8,6 +8,8 @@ import java.util.UUID;
 import com.northgate.insurance.ledger.api.models.MovementType;
 import com.northgate.insurance.ledger.internal.domain.valueobjects.MovementId;
 import com.northgate.insurance.shared.Money;
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 import com.northgate.insurance.user.api.models.UserId;
 
 public record PremiumMovement(
@@ -51,7 +53,8 @@ public record PremiumMovement(
                 && (policyVersionNumber < 1
                         || policyVersionNumber > aggregateVersion)) {
 
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_PREMIUM_MOVEMENT,
                     "Invalid policy version number");
         }
 
@@ -64,7 +67,8 @@ public record PremiumMovement(
                 relatedMovementId);
 
         if (id.equals(relatedMovementId)) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Movement cannot reference itself");
         }
     }
@@ -78,14 +82,16 @@ public record PremiumMovement(
         if (type.requiresRelatedMovement()
                 && relatedMovementId == null) {
 
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Related movement is required");
         }
 
         if (!type.requiresRelatedMovement()
                 && relatedMovementId != null) {
 
-            throw new IllegalArgumentException(
+            throw new BusinessException(
+                    ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Related movement is not allowed");
         }
 
@@ -95,7 +101,8 @@ public record PremiumMovement(
                 if (!Long.valueOf(1L).equals(policyVersionNumber)
                         || cancellationId != null) {
 
-                    throw new IllegalArgumentException(
+                    throw new BusinessException(
+                            ErrorCode.INVALID_MOVEMENT_REFERENCE,
                             "Invalid issuance references");
                 }
             }
@@ -106,7 +113,8 @@ public record PremiumMovement(
                         || policyVersionNumber < 2
                         || cancellationId != null) {
 
-                    throw new IllegalArgumentException(
+                    throw new BusinessException(
+                            ErrorCode.INVALID_MOVEMENT_REFERENCE,
                             "Invalid endorsement references");
                 }
             }
@@ -116,7 +124,8 @@ public record PremiumMovement(
                 if (cancellationId == null
                         || policyVersionNumber != null) {
 
-                    throw new IllegalArgumentException(
+                    throw new BusinessException(
+                            ErrorCode.INVALID_MOVEMENT_REFERENCE,
                             "Invalid cancellation references");
                 }
             }

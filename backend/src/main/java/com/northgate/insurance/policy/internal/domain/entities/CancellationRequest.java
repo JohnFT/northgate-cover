@@ -6,6 +6,8 @@ import java.util.Objects;
 
 import com.northgate.insurance.policy.internal.domain.models.CancellationStatus;
 import com.northgate.insurance.policy.internal.domain.valuobjects.CancellationId;
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 import com.northgate.insurance.user.api.models.UserId;
 
 public final class CancellationRequest {
@@ -45,8 +47,9 @@ public final class CancellationRequest {
         Objects.requireNonNull(today);
 
         if (effectiveDate.isBefore(today)) {
-            throw new IllegalArgumentException(
-                    "Cancellation cannot be retroactive");
+            throw new BusinessException(
+                    ErrorCode.INVALID_EFFECTIVE_DATE,
+                    "Cancellation effective date cannot be in the past");
         }
         return new CancellationRequest(
                 CancellationId.generate(),
@@ -67,9 +70,19 @@ public final class CancellationRequest {
 
         String validatedReason = validateReason(reason);
 
-        if (!getStatus(today).allowsWithdrawal()) {
-            throw new IllegalStateException(
-                    "Cancellation cannot be withdrawn");
+        switch (getStatus(today)) {
+
+            case SCHEDULED -> {
+                // Withdrawal allowed strictly before the effective date.
+            }
+
+            case EFFECTIVE -> throw new BusinessException(
+                    ErrorCode.CANCELLATION_ALREADY_EFFECTIVE,
+                    "Cancellation cannot be withdrawn on or after its effective date");
+
+            case WITHDRAWN -> throw new BusinessException(
+                    ErrorCode.CANCELLATION_NOT_SCHEDULED,
+                    "Cancellation has already been withdrawn");
         }
 
         if (now.isBefore(requestedAt)) {

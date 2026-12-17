@@ -16,12 +16,16 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.northgate.insurance.rating.api.interfaces.MarketConfigurationProviderInterface;
 import com.northgate.insurance.rating.api.interfaces.RatingServiceInterface;
 import com.northgate.insurance.rating.api.models.BusinessType;
 import com.northgate.insurance.rating.api.models.InsuredValue;
 import com.northgate.insurance.rating.api.models.MarketConfiguration;
+import com.northgate.insurance.rating.api.models.MarketConfigurationId;
 import com.northgate.insurance.rating.internal.domain.services.RatingService;
 import com.northgate.insurance.shared.Money;
+import com.northgate.insurance.shared.exceptions.BusinessException;
+import com.northgate.insurance.shared.exceptions.ErrorCode;
 
 @DisplayName("Rating Service")
 class RatingServiceTest {
@@ -33,7 +37,7 @@ class RatingServiceTest {
     @BeforeEach
     void setUp() {
         MarketConfiguration configuration = new MarketConfiguration(
-                "EXERCISE_EUR",
+                new MarketConfigurationId("EXERCISE_EUR", 1),
                 1,
                 EUR,
                 new BigDecimal("10000"),
@@ -55,7 +59,23 @@ class RatingServiceTest {
                         BusinessType.WORKSHOP,
                         new BigDecimal("4.50")));
 
-        ratingService = new RatingService(configuration);
+        ratingService = new RatingService(
+                new FixedMarketConfigurationProvider(configuration));
+    }
+
+    private record FixedMarketConfigurationProvider(
+            MarketConfiguration configuration)
+            implements MarketConfigurationProviderInterface {
+
+        @Override
+        public MarketConfiguration getConfiguration() {
+            return configuration;
+        }
+
+        @Override
+        public MarketConfiguration getConfiguration(MarketConfigurationId id) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     private InsuredValue insuredValue(String amount) {
@@ -183,17 +203,21 @@ class RatingServiceTest {
         })
         void shouldRejectInsuredValueOutsideRange(
                 String amount) {
-            assertThrows(
-                    IllegalArgumentException.class,
+            var exception = assertThrows(
+                    BusinessException.class,
                     () -> ratingService.calculatePremium(
                             BusinessType.OFFICE,
                             insuredValue(amount)));
+
+            assertEquals(
+                    ErrorCode.INVALID_INSURED_VALUE,
+                    exception.getCode());
         }
 
         @Test
         void shouldRejectNullInsuredValue() {
             assertThrows(
-                    IllegalArgumentException.class,
+                    NullPointerException.class,
                     () -> ratingService.calculatePremium(
                             BusinessType.OFFICE,
                             null));
@@ -205,11 +229,15 @@ class RatingServiceTest {
                     new BigDecimal("300000"),
                     Currency.getInstance("USD"));
 
-            assertThrows(
-                    IllegalArgumentException.class,
+            var exception = assertThrows(
+                    BusinessException.class,
                     () -> ratingService.calculatePremium(
                             BusinessType.OFFICE,
                             value));
+
+            assertEquals(
+                    ErrorCode.INVALID_CURRENCY,
+                    exception.getCode());
         }
     }
 
