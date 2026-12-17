@@ -245,6 +245,12 @@ springdoc:
     persist-authorization: false
     display-request-duration: true
     try-it-out-enabled: false
+    # Copies the readable XSRF-TOKEN cookie into X-XSRF-TOKEN on same-origin
+    # requests, so login, refresh and logout work from Swagger UI.
+    csrf:
+      enabled: true
+      cookie-name: XSRF-TOKEN
+      header-name: X-XSRF-TOKEN
   default-produces-media-type: application/json
   paths-to-match: /api/**
   show-actuator: false

@@ -422,11 +422,18 @@ Both are disabled by default. Enable them locally with `OPENAPI_ENABLED=true` an
 
 | URL | Content |
 |---|---|
-| `/swagger-ui/index.html` (and `/swagger-ui.html` redirect) | Swagger UI (read-only: "Try it out" is disabled, and authorization is not persisted) |
+| `/swagger-ui/index.html` (and `/swagger-ui.html` redirect) | Swagger UI ("Try it out" must be clicked per operation; authorization is kept in memory only, never persisted) |
 | `/v3/api-docs` | OpenAPI 3 JSON |
 | `/v3/api-docs.yaml` | OpenAPI 3 YAML |
 
 When disabled, these URLs return 404. Do not enable them in production without access control.
+
+**Signing in from Swagger UI.** The page fetches the CSRF cookie when it loads, and Swagger UI copies it into
+`X-XSRF-TOKEN` (`springdoc.swagger-ui.csrf.enabled`). Open **Authentication → POST /api/auth/login**, click
+*Try it out*, enter `{"username": "...", "password": "..."}` and execute. The returned `accessToken` is set
+as the `bearerAuth` authorization automatically, and so is the token from `/api/auth/refresh`. It lasts 15
+minutes and is lost on page reload. After logout the page fetches a new CSRF cookie. See
+`SwaggerUiLoginConfiguration`.
 
 ### Export
 

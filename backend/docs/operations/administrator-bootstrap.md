@@ -55,3 +55,48 @@ repository.
   together or not at all.
 - Logs and error messages never contain the configured username,
   identification number, password or password hash.
+
+## Frequently asked questions
+
+### Is there a default `root` / `root` account?
+
+No. The application ships with **no default user or password**. A fixed
+default would be a known credential in every environment. The first account
+exists only after you run the bootstrap above with your own values.
+
+A password such as `root` is also rejected: the password policy requires
+**15 to 128 characters** (`northgate.identity.password.*`). With a shorter
+password, startup fails with a policy violation and nothing is written.
+
+### Do I need the bootstrap on every start?
+
+No, **only once per database**. The administrator is stored in PostgreSQL. In
+local development, the `postgres_data` Docker volume keeps it across restarts
+of the container and of the application. Run the bootstrap again only when the
+database is new or empty, for example after `docker compose down -v`.
+
+### How do I create other users (AGENT, RISK_ANALYST)?
+
+**There is currently no API for this.** The backend has no endpoint for user
+registration, user management or role assignment (see
+`docs/frontend-handoff.md`, section 15). The bootstrap creates exactly one
+`ADMIN` account, and the ADMIN role has every permission. Creating more users
+requires new backend functionality.
+
+### Local development example
+
+Set these values for the first start only, then remove them (procedure step 4):
+
+```bash
+cd backend
+set -a; source ../.env; set +a
+export ADMIN_BOOTSTRAP_ENABLED=true \
+       ADMIN_BOOTSTRAP_USERNAME=admin \
+       ADMIN_BOOTSTRAP_PASSWORD='choose-a-local-password-of-15+-chars' \
+       ADMIN_BOOTSTRAP_FIRST_NAME=Local \
+       ADMIN_BOOTSTRAP_LAST_NAME=Admin \
+       ADMIN_BOOTSTRAP_ID_NUMBER=00000001
+./gradlew bootRun
+```
+
+Then sign in with `admin` and that password (`POST /api/auth/login`).

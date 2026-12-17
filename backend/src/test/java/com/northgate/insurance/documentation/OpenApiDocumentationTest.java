@@ -119,6 +119,17 @@ class OpenApiDocumentationTest extends MessagingIntegrationTest {
         assertThat(swaggerConfig.path("operationsSorter").asString()).isEqualTo("method");
         assertThat(swaggerConfig.path("tagsSorter").asString()).isEqualTo("alpha");
 
+        // Sign-in from Swagger UI: CSRF cookie fetched and copied into the
+        // header, access token from login/refresh set as bearer authorization
+        var initializer = api.get(null, "/swagger-ui/swagger-initializer.js");
+        assertThat(initializer.getStatus()).isEqualTo(200);
+        assertThat(initializer.getContentAsString())
+                .contains("fetch('/api/auth/csrf'")
+                .contains("requestInterceptor")
+                .contains("X-XSRF-TOKEN")
+                .contains("responseInterceptor")
+                .contains("preauthorizeApiKey('bearerAuth', body.accessToken)");
+
         // Documentation access never opens the API itself
         assertThat(api.get(null, "/api/quotes").getStatus()).isEqualTo(401);
         assertThat(api.get(null, "/v3/api-docs/../../api/quotes").getStatus()).isNotEqualTo(200);
