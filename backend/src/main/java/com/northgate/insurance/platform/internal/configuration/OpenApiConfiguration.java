@@ -199,6 +199,9 @@ public class OpenApiConfiguration {
             return;
         }
         requireProperties(schema.getItems(), openApi, visited);
+        if (schema.getOneOf() != null) {
+            ((List<Schema>) schema.getOneOf()).forEach(member -> requireProperties(member, openApi, visited));
+        }
         if (schema.getProperties() != null) {
             Map<String, Schema> properties = schema.getProperties();
             properties.replaceAll((name, property) -> nullableReference(property));

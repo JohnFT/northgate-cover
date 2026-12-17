@@ -2149,7 +2149,8 @@
             "type" : [ "string", "null" ],
             "format" : "uuid"
           }
-        }
+        },
+        "required" : [ "cancellationId", "effectiveDate", "reason", "requestedAt", "requestedBy", "status", "withdrawalReason", "withdrawnAt", "withdrawnBy" ]
       },
       "PolicyDetails" : {
         "type" : "object",

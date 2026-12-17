@@ -744,27 +744,27 @@ export interface components {
         /** @description Latest cancellation request */
         PolicyCancellation: {
             /** Format: uuid */
-            cancellationId?: string;
+            cancellationId: string;
             /**
              * Format: date
              * @example 2027-09-01
              */
-            effectiveDate?: string;
-            reason?: string;
+            effectiveDate: string;
+            reason: string;
             /** Format: date-time */
-            requestedAt?: string;
+            requestedAt: string;
             /** Format: uuid */
-            requestedBy?: string;
+            requestedBy: string;
             /**
              * @description SCHEDULED or WITHDRAWN as stored; EFFECTIVE derived from the effective date
              * @enum {string}
              */
-            status?: "SCHEDULED" | "EFFECTIVE" | "WITHDRAWN";
-            withdrawalReason?: string | null;
+            status: "SCHEDULED" | "EFFECTIVE" | "WITHDRAWN";
+            withdrawalReason: string | null;
             /** Format: date-time */
-            withdrawnAt?: string | null;
+            withdrawnAt: string | null;
             /** Format: uuid */
-            withdrawnBy?: string | null;
+            withdrawnBy: string | null;
         };
         /** @description Policy with its complete version history and latest cancellation. Premium movements are served by GET /api/policies/{id}/movements (paginated). */
         PolicyDetails: {
