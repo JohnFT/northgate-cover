@@ -28,8 +28,11 @@ export const authOpenApi: OpenApiModuleDocs = {
         tags: ['Authentication'],
         summary: 'Log in',
         description:
-          'Authenticates against the backend and sets the HttpOnly session cookie. Failures are a generic 401 ' +
-          '(unknown user, wrong password or locked credentials). Limited to 10 attempts per minute per client.',
+          'Authenticates with the username or the email against the backend and sets the HttpOnly session cookie. ' +
+          'Failures are a generic 401 (unknown user, wrong password or locked credentials). Limited to 10 attempts ' +
+          'per minute per client. A temporary password from /forgot-password works too: then ' +
+          '`user.passwordChangeRequired` is true and every other call answers 403 PASSWORD_CHANGE_REQUIRED until ' +
+          'the password is changed.',
         parameters: [csrfHeader, correlationHeader],
         requestBody: {
           required: true,
@@ -93,6 +96,31 @@ export const authOpenApi: OpenApiModuleDocs = {
         },
       },
     },
+    '/api/auth/forgot-password': {
+      post: {
+        tags: ['Authentication'],
+        summary: 'Forgotten password',
+        description:
+          'If the username or email names an active account with an email address, emails it a temporary ' +
+          'password valid for 30 minutes (at most one per minute per account). The current password keeps ' +
+          'working; signing in with the temporary one requires changing it right away. Always 202, whether ' +
+          'or not the account exists. Limited per client like login.',
+        parameters: [csrfHeader, correlationHeader],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ForgotPasswordRequest' } },
+          },
+        },
+        responses: {
+          '202': { description: 'Accepted; an email is sent if the account exists' },
+          '400': problemResponse('VALIDATION_ERROR'),
+          '403': problemResponse('CSRF_REJECTED'),
+          '429': problemResponse('TOO_MANY_REQUESTS'),
+          '503': problemResponse('BACKEND_UNAVAILABLE'),
+        },
+      },
+    },
     '/api/auth/session': {
       get: {
         tags: ['Authentication'],
@@ -118,8 +146,15 @@ export const authOpenApi: OpenApiModuleDocs = {
       type: 'object',
       required: ['username', 'password'],
       properties: {
-        username: { type: 'string', maxLength: 100 },
+        username: { type: 'string', maxLength: 254, description: 'Username or email' },
         password: { type: 'string', maxLength: 128, format: 'password' },
+      },
+    },
+    ForgotPasswordRequest: {
+      type: 'object',
+      required: ['login'],
+      properties: {
+        login: { type: 'string', maxLength: 254, description: 'Username or email' },
       },
     },
     ChangePasswordRequest: {
@@ -132,10 +167,21 @@ export const authOpenApi: OpenApiModuleDocs = {
     },
     CurrentUser: {
       type: 'object',
-      required: ['userId', 'username', 'firstName', 'lastName', 'fullName', 'roles', 'permissions'],
+      required: [
+        'userId',
+        'username',
+        'email',
+        'firstName',
+        'lastName',
+        'fullName',
+        'roles',
+        'permissions',
+        'passwordChangeRequired',
+      ],
       properties: {
         userId: { type: 'string', format: 'uuid' },
         username: { type: 'string' },
+        email: { type: ['string', 'null'], format: 'email' },
         firstName: { type: 'string' },
         lastName: { type: 'string' },
         fullName: { type: 'string' },
@@ -144,6 +190,10 @@ export const authOpenApi: OpenApiModuleDocs = {
           type: 'array',
           items: { type: 'string' },
           example: ['QUOTE_READ', 'QUOTE_CREATE'],
+        },
+        passwordChangeRequired: {
+          type: 'boolean',
+          description: 'Signed in with a temporary password: send the user to change it',
         },
       },
     },

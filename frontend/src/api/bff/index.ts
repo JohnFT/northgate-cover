@@ -5,6 +5,7 @@ import { createAuthModule } from './auth';
 import { loadBffConfig, type BffConfig } from './core/config';
 import { swaggerRoutes } from './core/docs';
 import { HttpClient } from './core/http-client';
+import { consoleMailer, createSmtpMailer, type Mailer } from './core/mailer';
 import { correlationId, errorHandler, noStore, notFound } from './core/middlewares';
 import { RedisConnection } from './core/redis';
 import { createOperationsModule } from './operations';
@@ -29,13 +30,16 @@ export interface Bff {
  * The BFF (ADR 0005). Shared infrastructure first, then each module (its
  * index.ts is its composition root), then the /api router.
  */
-export function createBff(config: BffConfig): Bff {
+export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}): Bff {
   // Infrastructure
   const backend = new HttpClient(config.services.northgate);
   const redis = config.services.redis.url ? new RedisConnection(config.services.redis.url) : null;
+  const { smtpUrl, from } = config.services.mail;
+  const mailer =
+    overrides.mailer ?? (smtpUrl ? createSmtpMailer({ smtpUrl, from }) : consoleMailer);
 
   // Modules
-  const auth = createAuthModule({ config, backend, redis });
+  const auth = createAuthModule({ config, backend, redis, mailer });
   const quotes = createQuotesModule({ backend });
   const policies = createPoliciesModule({ backend });
   const operations = createOperationsModule({ backend });

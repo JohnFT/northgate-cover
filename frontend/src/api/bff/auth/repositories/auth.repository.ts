@@ -1,5 +1,6 @@
 import type { components } from '../../core/backend-api';
 import { HttpClient, setCookieValue } from '../../core/http-client';
+import { BffError } from '../../shared/errors';
 import type { ChangePasswordRequest, CurrentUser } from '@shared/contracts/session.contract';
 
 /** Tokens the backend issued on login or refresh. */
@@ -11,13 +12,24 @@ export interface IssuedTokens {
   readonly refreshToken: string;
 }
 
+/** Where to send a temporary password the backend just stored. */
+export interface TemporaryPasswordRecipient {
+  readonly email: string;
+  readonly firstName: string;
+  readonly expiresAt: number;
+}
+
 /**
  * The backend's /api/auth. It behaves like the browser the backend expects:
  * CSRF cookie + X-XSRF-TOKEN header, and the refresh cookie on refresh and
  * logout. Backend DTOs stay in this file.
  */
 export class AuthRepository {
-  constructor(private readonly http: HttpClient) {}
+  constructor(
+    private readonly http: HttpClient,
+    /** BFF_SERVICE_KEY, for the endpoints only the BFF may call. */
+    private readonly serviceKey?: string,
+  ) {}
 
   async login(username: string, password: string, correlationId: string): Promise<IssuedTokens> {
     const response = await this.authPost('/api/auth/login', correlationId, {
@@ -52,6 +64,34 @@ export class AuthRepository {
       body,
       headers: { Authorization: `Bearer ${accessToken}` },
     });
+  }
+
+  /**
+   * Stores a temporary password for whoever `login` names (BFF only: service
+   * key). The recipient, or null when nothing must be sent (unknown user, no
+   * email, or one sent less than a minute ago).
+   */
+  async issueTemporaryPassword(
+    login: string,
+    temporaryPassword: string,
+    correlationId: string,
+  ): Promise<TemporaryPasswordRecipient | null> {
+    if (!this.serviceKey) {
+      throw BffError.backendUnavailable('BFF_SERVICE_KEY is not set');
+    }
+    const body: IssueTemporaryPasswordRequestDto = { login, temporaryPassword };
+    const response = await this.http.send({
+      path: '/api/auth/temporary-password',
+      correlationId,
+      method: 'POST',
+      body,
+      headers: { 'X-Service-Key': this.serviceKey },
+    });
+    if (response.status === 204) {
+      return null;
+    }
+    const dto = (await response.json()) as TemporaryPasswordRecipientDto;
+    return { email: dto.email, firstName: dto.firstName, expiresAt: Date.parse(dto.expiresAt) };
   }
 
   async getCurrentUser(accessToken: string, correlationId: string): Promise<CurrentUser> {
@@ -92,6 +132,8 @@ export class AuthRepository {
 type TokenResponseDto = components['schemas']['RefreshTokenResponse'];
 type CurrentUserDto = components['schemas']['CurrentUserResponse'];
 type ChangePasswordRequestDto = components['schemas']['ChangePasswordRequest'];
+type IssueTemporaryPasswordRequestDto = components['schemas']['IssueTemporaryPasswordRequest'];
+type TemporaryPasswordRecipientDto = components['schemas']['TemporaryPasswordRecipientResponse'];
 
 function toIssuedTokens(dto: TokenResponseDto, refreshToken: string): IssuedTokens {
   return {
@@ -107,10 +149,12 @@ function toCurrentUser(dto: CurrentUserDto): CurrentUser {
   return {
     userId: dto.userId,
     username: dto.username,
+    email: dto.email,
     firstName: dto.firstName,
     lastName: dto.lastName,
     fullName: dto.fullName,
     roles: [...dto.roles],
     permissions: [...dto.permissions],
+    passwordChangeRequired: dto.passwordChangeRequired,
   };
 }
