@@ -15,6 +15,9 @@ export async function startBffServer(config: BffConfig): Promise<RunningBff> {
   const bff = createBff(config);
   const app = express();
   app.use('/api', bff.router);
+  app.get(['/quotes', '/risk-review'], cookieParser(), async (req, res) => {
+    res.json(await bff.pageContext(req));
+  });
   app.get('/page', cookieParser(), (req, res) => {
     bff.ensureCsrfCookie(req, res);
     res.status(200).send('page');

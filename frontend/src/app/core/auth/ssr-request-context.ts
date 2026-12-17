@@ -1,3 +1,4 @@
+import type { Page, QuoteView } from '@shared/contracts/quote.contract';
 import type { CurrentUser } from '@shared/contracts/session.contract';
 
 /**
@@ -6,5 +7,6 @@ import type { CurrentUser } from '@shared/contracts/session.contract';
  * in the rendered HTML through TransferState.
  */
 export interface SsrRequestContext {
+  readonly quotes?: Page<QuoteView> | null;
   readonly user: CurrentUser | null;
 }

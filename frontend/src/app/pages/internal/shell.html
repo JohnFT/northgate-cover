@@ -22,7 +22,9 @@
       <nav>
         @for (link of links; track link.path) {
           @if (link.label.toLowerCase().includes(query()) && allowed(link.permissions)) {
-            <h2>{{ link.group }}</h2>
+            @if (!$index || links[$index - 1].group !== link.group || query()) {
+              <h2>{{ link.group }}</h2>
+            }
             <a
               [routerLink]="link.path"
               routerLinkActive="active"
@@ -67,6 +69,10 @@
         <a routerLink="/">Workspace</a>
         @if (router.url.startsWith('/admin')) {
           / Administration / Users
+        } @else if (router.url.startsWith('/quotes')) {
+          / Quotations
+        } @else if (router.url.startsWith('/risk-review')) {
+          / Risk review
         }
       </header>
       <main><router-outlet /></main>

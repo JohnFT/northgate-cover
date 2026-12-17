@@ -14,11 +14,10 @@ export function ssrHandler(bff: Bff, allowedHosts: readonly string[]): RequestHa
 
   return async (req, res, next) => {
     bff.ensureCsrfCookie(req, res);
-    const user = await bff.currentUser(req);
-    if (user) {
+    const context: SsrRequestContext = await bff.pageContext(req);
+    if (context.user) {
       res.setHeader('Cache-Control', 'private, no-store');
     }
-    const context: SsrRequestContext = { user };
     const response = await angularApp.handle(req, context);
     if (response) {
       await writeResponseToNodeResponse(response, res);

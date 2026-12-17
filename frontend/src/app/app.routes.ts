@@ -33,6 +33,20 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/internal/overview').then((m) => m.Overview),
       },
       {
+        path: 'quotes',
+        title: 'Quotations | Northgate Cover',
+        canMatch: [permissionGuard],
+        data: { permissions: ['QUOTE_READ'] },
+        loadComponent: () => import('./pages/internal/quotes').then((m) => m.Quotes),
+      },
+      {
+        path: 'risk-review',
+        title: 'Risk review | Northgate Cover',
+        canMatch: [permissionGuard],
+        data: { permissions: ['QUOTE_READ'], review: true },
+        loadComponent: () => import('./pages/internal/quotes').then((m) => m.Quotes),
+      },
+      {
         path: 'admin/users/new',
         title: 'Create user | Northgate Cover',
         canMatch: [permissionGuard],

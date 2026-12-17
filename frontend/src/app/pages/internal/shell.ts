@@ -23,6 +23,20 @@ export class Shell {
       permissions: [],
     },
     {
+      label: 'Quotations',
+      group: 'Workspace',
+      path: '/quotes',
+      icon: 'M5 3h14v18H5zM8 8h8M8 12h8M8 16h5',
+      permissions: ['QUOTE_READ'],
+    },
+    {
+      label: 'Risk review',
+      group: 'Risk management',
+      path: '/risk-review',
+      icon: 'M12 2L4 5v7q0 6 8 10 8-4 8-10V5zM12 7v6m0 2v2',
+      permissions: ['QUOTE_READ'],
+    },
+    {
       label: 'Create user',
       group: 'Administration',
       path: '/admin/users/new',

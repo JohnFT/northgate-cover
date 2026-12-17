@@ -8,7 +8,8 @@ import { HttpClient } from './core/http-client';
 import { correlationId, errorHandler, noStore, notFound } from './core/middlewares';
 import { RedisConnection } from './core/redis';
 import { createQuotesModule } from './quotes';
-import type { CurrentUser } from '@shared/contracts/session.contract';
+import { randomUUID } from 'node:crypto';
+import type { SsrRequestContext } from '../../app/core/auth/ssr-request-context';
 
 export { loadBffConfig, type BffConfig };
 
@@ -16,7 +17,7 @@ export interface Bff {
   /** The /api router (src/api/index.ts mounts it). */
   readonly router: Router;
   /** For SSR page loads: the signed-in user, or null. Needs parsed cookies. */
-  currentUser(req: Request): Promise<CurrentUser | null>;
+  pageContext(req: Request): Promise<SsrRequestContext>;
   /** For SSR page loads: issues the CSRF cookie when missing or stale. */
   ensureCsrfCookie(req: Request, res: Response): void;
   /** Closes connections (Redis) on shutdown. */
@@ -58,7 +59,25 @@ export function createBff(config: BffConfig): Bff {
 
   return {
     router,
-    currentUser: (req) => auth.controller.currentUser(req),
+    async pageContext(req) {
+      const session = await auth.controller.sessionForRender(req);
+      if (!session) return { user: null };
+      const { user } = session;
+      const path = req.path.replace(/\/$/, '');
+      const review = path === '/risk-review';
+      if ((!review && path !== '/quotes') || !user.permissions.includes('QUOTE_READ'))
+        return { user };
+      try {
+        const page = await quotes.service.search(
+          { accessToken: session.accessToken, correlationId: randomUUID() },
+          review ? { reviewStatus: 'PENDING', status: 'OPEN', size: 10 } : { size: 10 },
+        );
+        return { user, quotes: page };
+      } catch {
+        // Keep the workspace available with a retry action when the read model is unavailable.
+        return { user, quotes: null };
+      }
+    },
     ensureCsrfCookie: (req, res) => auth.controller.ensureCsrfCookie(req, res),
     close: async () => {
       await redis?.close();

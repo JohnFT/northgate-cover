@@ -1,0 +1,129 @@
+<h1>{{ review ? 'Risk review' : 'Quotations' }}</h1>
+<p>
+  {{
+    review
+      ? 'Open quotations awaiting an underwriting decision.'
+      : 'Browse commercial risks, annual premiums and coverage dates.'
+  }}
+</p>
+<form (ngSubmit)="search()">
+  <label
+    >Business name<input
+      type="search"
+      name="name"
+      maxlength="255"
+      placeholder="Starts with…"
+      [(ngModel)]="name"
+  /></label>
+  <label
+    >Business type<select name="type" [(ngModel)]="type">
+      <option value="">All businesses</option>
+      @for (t of types; track t) {
+        <option [value]="t">{{ t.replaceAll('_', ' ').toLowerCase() | titlecase }}</option>
+      }
+    </select></label
+  >
+  @if (!review) {
+    <label
+      >Status<select name="status" [(ngModel)]="status">
+        <option value="">All statuses</option>
+        @for (s of statuses; track s) {
+          <option [value]="s">{{ s.toLowerCase() | titlecase }}</option>
+        }
+      </select></label
+    >
+    <label
+      >Review<select name="review" [(ngModel)]="reviewStatus">
+        <option value="">All reviews</option>
+        @for (r of reviews; track r) {
+          <option [value]="r">{{ r.replaceAll('_', ' ').toLowerCase() | titlecase }}</option>
+        }
+      </select></label
+    >
+  }
+  <button [disabled]="loading()">Search</button>
+</form>
+@if (loading()) {
+  <p role="status">Loading quotations…</p>
+}
+@if (error()) {
+  <p role="alert">{{ error() }} <button (click)="load()">Retry</button></p>
+}
+@if (page(); as data) {
+  <section>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Business</th>
+            <th>Insured value</th>
+            <th>Annual premium</th>
+            <th>Status</th>
+            <th>Review</th>
+            <th>Start date</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (q of data.content; track q.quoteId) {
+            <tr [class.active]="selected() === q">
+              <td>
+                <button
+                  class="link"
+                  (click)="selected.set(selected() === q ? null : q)"
+                  [attr.aria-expanded]="selected() === q"
+                >
+                  {{ q.businessName }}</button
+                ><small>{{ q.businessType.replaceAll('_', ' ').toLowerCase() | titlecase }}</small>
+              </td>
+              <td>{{ q.insuredValue.amount | currency: q.insuredValue.currency : 'code' }}</td>
+              <td>{{ q.annualPremium.amount | currency: q.annualPremium.currency : 'code' }}</td>
+              <td>
+                <span>{{ q.status.toLowerCase() | titlecase }}</span>
+              </td>
+              <td>
+                <span [attr.data-state]="q.reviewStatus">{{
+                  q.reviewStatus.replaceAll('_', ' ').toLowerCase() | titlecase
+                }}</span>
+              </td>
+              <td>{{ q.startDate }}</td>
+            </tr>
+            @if (selected() === q) {
+              <tr>
+                <td colspan="6">
+                  <dl>
+                    <dt>Quote ID</dt>
+                    <dd>{{ q.quoteId }}</dd>
+                    <dt>Created (UTC)</dt>
+                    <dd>{{ q.createdAt | date: 'medium' : 'UTC' }}</dd>
+                    <dt>Expires (UTC)</dt>
+                    <dd>{{ q.expiresAt | date: 'medium' : 'UTC' }}</dd>
+                    <dt>Market</dt>
+                    <dd>{{ q.marketId }} · v{{ q.marketVersion }}</dd>
+                    @if (q.policyId) {
+                      <dt>Policy ID</dt>
+                      <dd>{{ q.policyId }}</dd>
+                    }
+                  </dl>
+                </td>
+              </tr>
+            }
+          } @empty {
+            <tr>
+              <td colspan="6">No matching quotations.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <footer>
+      <strong>{{ data.totalElements }} quotations</strong>
+      <button [disabled]="!data.page" (click)="load(data.page - 1)">Previous</button>
+      @if (data.totalPages) {
+        {{ data.page + 1 }} / {{ data.totalPages }}
+      }
+      <button [disabled]="data.page + 1 >= data.totalPages" (click)="load(data.page + 1)">
+        Next
+      </button>
+    </footer>
+  </section>
+}
