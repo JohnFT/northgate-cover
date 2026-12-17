@@ -1,10 +1,9 @@
 import type { components } from '../../core/backend-api';
-import type { HttpClient } from '../../core/http-client';
+import { withQuery, type HttpClient } from '../../core/http-client';
 import type { Caller } from '../../shared/caller';
-import { HEADERS } from '../../shared/constants';
+import type { Page } from '@shared/contracts/common.contract';
 import type {
   CreateQuoteRequest,
-  Page,
   PolicyIssuedResult,
   QuoteCommandResult,
   QuoteDecisionRequest,
@@ -23,15 +22,12 @@ export class QuotesRepository {
   constructor(private readonly backend: HttpClient) {}
 
   async search(caller: Caller, query: QuoteSearchQuery): Promise<Page<QuoteView>> {
-    const params = new URLSearchParams(
-      Object.entries(query).map(([name, value]) => [name, String(value)]),
-    );
-    const search = params.size > 0 ? `?${params}` : '';
-    return QuoteMapper.toPage(await this.get<PageDto>(caller, `/api/quotes${search}`));
+    const page = await this.backend.get<PageDto>(caller, withQuery('/api/quotes', query));
+    return QuoteMapper.toPage(page);
   }
 
   async findById(caller: Caller, quoteId: string): Promise<QuoteView> {
-    return QuoteMapper.toView(await this.get<QuoteViewDto>(caller, quotePath(quoteId)));
+    return QuoteMapper.toView(await this.backend.get<QuoteViewDto>(caller, quotePath(quoteId)));
   }
 
   async create(
@@ -39,26 +35,23 @@ export class QuotesRepository {
     idempotencyKey: string,
     request: CreateQuoteRequest,
   ): Promise<QuoteCommandResult> {
-    const result = await this.command<QuoteCommandResultDto>(
-      caller,
-      '/api/quotes',
+    const result = await this.backend.post<QuoteCommandResultDto>(caller, '/api/quotes', request, {
       idempotencyKey,
-      request,
-    );
+    });
     return QuoteMapper.toCommandResult(result);
   }
 
   async approve(
     caller: Caller,
     quoteId: string,
-    key: string,
+    idempotencyKey: string,
     request: QuoteDecisionRequest,
   ): Promise<QuoteCommandResult> {
-    const result = await this.command<QuoteCommandResultDto>(
+    const result = await this.backend.post<QuoteCommandResultDto>(
       caller,
       `${quotePath(quoteId)}/approve`,
-      key,
       request,
+      { idempotencyKey },
     );
     return QuoteMapper.toCommandResult(result);
   }
@@ -66,14 +59,14 @@ export class QuotesRepository {
   async reject(
     caller: Caller,
     quoteId: string,
-    key: string,
+    idempotencyKey: string,
     request: QuoteDecisionRequest,
   ): Promise<QuoteCommandResult> {
-    const result = await this.command<QuoteCommandResultDto>(
+    const result = await this.backend.post<QuoteCommandResultDto>(
       caller,
       `${quotePath(quoteId)}/reject`,
-      key,
       request,
+      { idempotencyKey },
     );
     return QuoteMapper.toCommandResult(result);
   }
@@ -81,44 +74,16 @@ export class QuotesRepository {
   async issuePolicy(
     caller: Caller,
     quoteId: string,
-    key: string,
+    idempotencyKey: string,
     request: QuoteDecisionRequest,
   ): Promise<PolicyIssuedResult> {
-    const result = await this.command<PolicyIssuedDto>(
+    const result = await this.backend.post<PolicyIssuedDto>(
       caller,
       `${quotePath(quoteId)}/issue`,
-      key,
       request,
+      { idempotencyKey },
     );
     return QuoteMapper.toPolicyIssued(result);
-  }
-
-  private async get<T>(caller: Caller, path: string): Promise<T> {
-    const response = await this.backend.send({
-      path,
-      correlationId: caller.correlationId,
-      headers: { Authorization: `Bearer ${caller.accessToken}` },
-    });
-    return response.json() as Promise<T>;
-  }
-
-  private async command<T>(
-    caller: Caller,
-    path: string,
-    idempotencyKey: string,
-    body: unknown,
-  ): Promise<T> {
-    const response = await this.backend.send({
-      path,
-      correlationId: caller.correlationId,
-      method: 'POST',
-      body,
-      headers: {
-        Authorization: `Bearer ${caller.accessToken}`,
-        [HEADERS.idempotencyKey]: idempotencyKey,
-      },
-    });
-    return response.json() as Promise<T>;
   }
 }
 

@@ -91,6 +91,10 @@ class OpenApiDocumentationTest extends MessagingIntegrationTest {
         assertThat(quoteView.at("/properties/quoteId/type").asString()).isEqualTo("string");
         assertThat(doc.at("/components/schemas/PolicyDetails/properties/latestCancellation/oneOf/1/type")
                 .asString()).isEqualTo("null");
+        // Reached only through a nullable reference (oneOf): still required
+        var cancellation = doc.at("/components/schemas/PolicyCancellation");
+        assertThat(cancellation.get("required").valueStream().map(JsonNode::asString))
+                .containsAll(cancellation.get("properties").propertyNames());
         assertThat(doc.at("/components/schemas/CreateQuoteRequest/required").size())
                 .isLessThan(doc.at("/components/schemas/CreateQuoteRequest/properties").size());
 

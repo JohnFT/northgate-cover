@@ -1,3 +1,4 @@
+import type { Caller } from '../shared/caller';
 import { HEADERS } from '../shared/constants';
 import { BffError } from '../shared/errors';
 
@@ -7,6 +8,8 @@ export interface HttpRequest {
   readonly method?: string;
   readonly headers?: Record<string, string>;
   readonly body?: unknown;
+  /** Overrides the service timeout, for calls known to be slow. */
+  readonly timeoutMs?: number;
 }
 
 /**
@@ -38,7 +41,7 @@ export class HttpClient {
         headers,
         body: request.body === undefined ? undefined : JSON.stringify(request.body),
         redirect: 'manual',
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal: AbortSignal.timeout(request.timeoutMs ?? this.timeoutMs),
       });
     } catch (error) {
       throw BffError.backendUnavailable(error);
@@ -52,6 +55,52 @@ export class HttpClient {
     }
     return response;
   }
+
+  /** GET as the caller (Bearer token); the JSON body. */
+  async get<T>(caller: Caller, path: string): Promise<T> {
+    const response = await this.send({
+      path,
+      correlationId: caller.correlationId,
+      headers: { Authorization: `Bearer ${caller.accessToken}` },
+    });
+    return response.json() as Promise<T>;
+  }
+
+  /**
+   * POST as the caller (Bearer token); the JSON body. Commands pass the
+   * browser's Idempotency-Key, so the backend replays a retry instead of
+   * running it twice.
+   */
+  async post<T>(
+    caller: Caller,
+    path: string,
+    body: unknown,
+    options: { readonly idempotencyKey?: string; readonly timeoutMs?: number } = {},
+  ): Promise<T> {
+    const headers: Record<string, string> = { Authorization: `Bearer ${caller.accessToken}` };
+    if (options.idempotencyKey !== undefined) {
+      headers[HEADERS.idempotencyKey] = options.idempotencyKey;
+    }
+    const response = await this.send({
+      path,
+      correlationId: caller.correlationId,
+      method: 'POST',
+      body,
+      headers,
+      timeoutMs: options.timeoutMs,
+    });
+    return response.json() as Promise<T>;
+  }
+}
+
+/** path?name=value&... with the defined values only; the path alone when there are none. */
+export function withQuery(path: string, query: object): string {
+  const params = new URLSearchParams(
+    Object.entries(query)
+      .filter(([, value]) => value !== undefined)
+      .map(([name, value]) => [name, String(value)]),
+  );
+  return params.size > 0 ? `${path}?${params}` : path;
 }
 
 /** Value of a cookie the service set; a missing cookie is a contract breach (503). */

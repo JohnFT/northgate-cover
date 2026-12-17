@@ -1699,6 +1699,16 @@ components:
           - string
           - "null"
           format: uuid
+      required:
+      - cancellationId
+      - effectiveDate
+      - reason
+      - requestedAt
+      - requestedBy
+      - status
+      - withdrawalReason
+      - withdrawnAt
+      - withdrawnBy
     PolicyDetails:
       type: object
       description: "Policy with its complete version history and latest cancellation.\

@@ -1,7 +1,7 @@
 import type { Caller } from '../../shared/caller';
+import type { Page } from '@shared/contracts/common.contract';
 import type {
   CreateQuoteRequest,
-  Page,
   PolicyIssuedResult,
   QuoteCommandResult,
   QuoteDecisionRequest,

@@ -1,6 +1,6 @@
 import type { components } from '../../core/backend-api';
 import { HttpClient, setCookieValue } from '../../core/http-client';
-import type { CurrentUser } from '@shared/contracts/session.contract';
+import type { ChangePasswordRequest, CurrentUser } from '@shared/contracts/session.contract';
 
 /** Tokens the backend issued on login or refresh. */
 export interface IssuedTokens {
@@ -33,6 +33,25 @@ export class AuthRepository {
 
   async logout(refreshToken: string, correlationId: string): Promise<void> {
     await this.authPost('/api/auth/logout', correlationId, { refreshToken });
+  }
+
+  /** Bearer only: the backend requires no CSRF here. It answers 204 and revokes every session. */
+  async changePassword(
+    accessToken: string,
+    request: ChangePasswordRequest,
+    correlationId: string,
+  ): Promise<void> {
+    const body: ChangePasswordRequestDto = {
+      currentPassword: request.currentPassword,
+      newPassword: request.newPassword,
+    };
+    await this.http.send({
+      path: '/api/auth/change-password',
+      correlationId,
+      method: 'POST',
+      body,
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
   }
 
   async getCurrentUser(accessToken: string, correlationId: string): Promise<CurrentUser> {
@@ -72,6 +91,7 @@ export class AuthRepository {
 /** POST /api/auth/refresh response body; the login response adds userId and is read the same way. */
 type TokenResponseDto = components['schemas']['RefreshTokenResponse'];
 type CurrentUserDto = components['schemas']['CurrentUserResponse'];
+type ChangePasswordRequestDto = components['schemas']['ChangePasswordRequest'];
 
 function toIssuedTokens(dto: TokenResponseDto, refreshToken: string): IssuedTokens {
   return {

@@ -26,25 +26,26 @@ src/api/
 
 src/api/bff/
 ├── index.ts               createBff(): infrastructure, then each module, then the /api router:
-│                          correlation id → no-store → cookies → CSRF → JSON → /auth → /quotes (authenticate) → /docs → 404 → errors
+│                          correlation id → no-store → cookies → CSRF → JSON → /auth → /quotes, /policies, /operations
+│                          (authenticate) → /docs → 404 → errors
 ├── core/
 │   ├── config.ts          environment variables → BffConfig
 │   ├── middlewares.ts     correlationId, noStore, parse/validateBody (Zod), rateLimitPerClient, notFound, errorHandler
-│   ├── schemas.ts         Zod building blocks: text, uuid, isoDate, queryParam, integerQueryParam
-│   ├── http-client.ts     fetch to the backend (timeout, correlation id, errors → BffError)
+│   ├── schemas.ts         Zod building blocks: text, uuid, idParam, idempotencyKeyHeader, isoDate, queryParam…
+│   ├── http-client.ts     fetch to the backend (timeout, correlation id, errors → BffError); get/post as the caller
 │   ├── redis.ts           Redis connection and the refresh lock (Redis or in memory)
 │   ├── backend-api.ts     generated: the backend's types from its OpenAPI (npm run api:generate)
 │   └── docs.ts            Swagger UI and the OpenAPI document built from the modules' *.openapi.ts
 ├── shared/                errors.ts (BffError), caller.ts, encryption.ts, constants.ts
 ├── auth/
 │   ├── index.ts           createAuthModule(): router, guards, controller for SSR
-│   ├── auth.routes.ts     /api/auth: csrf, login, logout, session
+│   ├── auth.routes.ts     /api/auth: csrf, login, logout, session, change-password
 │   ├── controllers/       auth.controller.ts: cookies and status codes; currentUser() for SSR
-│   ├── services/          auth.service.ts: login, logout, single-flight refresh
+│   ├── services/          auth.service.ts: login, logout, change password, single-flight refresh
 │   ├── repositories/      auth.repository.ts (backend /api/auth), session.repository.ts (memory or Redis)
 │   ├── middlewares/       auth.middlewares.ts (csrfProtection, authenticate, requirePermissions, callerOf),
 │   │                      auth.cookies.ts (session cookie, session-bound CSRF tokens)
-│   ├── validators/        auth.validation.ts (Zod: loginBody)
+│   ├── validators/        auth.validation.ts (Zod: loginBody, changePasswordBody)
 │   ├── docs/              auth.openapi.ts
 │   └── tests/
 ├── quotes/
@@ -52,6 +53,8 @@ src/api/bff/
 │   ├── quotes.routes.ts   /api/quotes: search, get, create, approve, reject, issue
 │   ├── controllers/  services/  repositories/  (backend calls and DTO → contract mapping)
 │   ├── validators/   docs/      tests/
+├── policies/              same shape. /api/policies: search, get, movements, endorse, cancel, withdraw
+├── operations/            same shape. /api/operations: outbox status, failed, replay; stalled, checkpoints, rebuild
 └── testing/               fake backend, browser, test config (tests only)
 ```
 
@@ -72,7 +75,8 @@ repositories → core. A module imports another only through its `index.ts`
 (for example `callerOf` and `AuthGuards` from `auth`). No interfaces for
 repositories unless there are two implementations (`SessionRepository`).
 Validators are Zod schemas, one per input: `createQuoteBody`,
-`quoteSearchQuery`, `quoteIdParam`, `idempotencyKeyHeader`. Each one
+`quoteSearchQuery`, `quoteIdParam`; the ones every module shares (`idParam`,
+`idempotencyKeyHeader`) are in `core/schemas.ts`. Each one
 `satisfies z.ZodType<Contract>`, so it cannot drift from `src/shared/contracts`.
 Repositories type the backend's responses with `core/backend-api.ts`, which
 `npm run api:generate` writes from `../backend/docs/api/openapi.json`; never edit
@@ -161,12 +165,25 @@ The built server loads `swagger-ui-express` and `swagger-ui-dist` from
 | POST | `/api/auth/login` | ✔ | 200 `{ user, sessionExpiresAt }`; sets the session cookie |
 | POST | `/api/auth/logout` | ✔ | 204; ends the BFF and backend sessions |
 | GET | `/api/auth/session` | | 200 `{ user, sessionExpiresAt }` or 401 |
+| POST | `/api/auth/change-password` | ✔ | Session, `{ currentPassword, newPassword }`. 204: the backend ends every session of the user, the cookie is cleared, sign in again. 400 `INVALID_PASSWORD`, `PASSWORD_POLICY_VIOLATION`, `PASSWORD_REUSE_NOT_ALLOWED`; limited like login |
 | GET | `/api/quotes` | | `QUOTE_READ`. 200 page of quotes; query `status`, `reviewStatus`, `businessType`, `businessName`, `page`, `size` (1–100) |
 | GET | `/api/quotes/{id}` | | `QUOTE_READ`. 200 quote, or 404 while not yet projected |
 | POST | `/api/quotes` | ✔ | `QUOTE_CREATE`, `Idempotency-Key`. 201 `{ quoteId, aggregateVersion }` and `Location` |
 | POST | `/api/quotes/{id}/approve` | ✔ | `QUOTE_APPROVE`, `Idempotency-Key`, `{ reason }`. 200 `{ quoteId, aggregateVersion }` |
 | POST | `/api/quotes/{id}/reject` | ✔ | `QUOTE_REJECT`, `Idempotency-Key`, `{ reason }`. 200 `{ quoteId, aggregateVersion }` |
 | POST | `/api/quotes/{id}/issue` | ✔ | `POLICY_ISSUE`, `Idempotency-Key`, `{ reason }`. 201 `{ policyId, aggregateVersion }` |
+| GET | `/api/policies` | | `POLICY_READ`. 200 page of policies; query `status` (ACTIVE = in force), `policyNumber`, `businessName`, `businessType`, `quoteId`, `asOf`, `page`, `size` |
+| GET | `/api/policies/{id}` | | `POLICY_READ`. 200 `{ summary, versions, latestCancellation, … }` for `asOf`, or 404 while not yet projected |
+| GET | `/api/policies/{id}/movements` | | `POLICY_READ`. 200 page of premium movements (ledger order); `page`, `size` |
+| POST | `/api/policies/{id}/endorsements` | ✔ | `POLICY_ENDORSE`, `Idempotency-Key`, `{ insuredValue, effectiveDate, reason }`. 201 and `Location` |
+| POST | `/api/policies/{id}/cancel` | ✔ | `POLICY_CANCEL`, `Idempotency-Key`, `{ effectiveDate, reason }`. 200 with the refund |
+| POST | `/api/policies/{id}/cancellation/withdraw` | ✔ | `POLICY_WITHDRAW_CANCELLATION`, `Idempotency-Key`, `{ reason }`. 200 with the reversal |
+| GET | `/api/operations/outbox` | | `OUTBOX_READ`. 200 counts by status |
+| GET | `/api/operations/outbox/failed` | | `OUTBOX_READ`. 200 FAILED messages (never the payload); `limit` 1–200 |
+| POST | `/api/operations/outbox/{eventId}/replay` | ✔ | `OUTBOX_REPLAY`, `{ reason }`. 200, or 409 when no longer FAILED |
+| GET | `/api/operations/projections/stalled` | | `PROJECTION_ADMINISTER`. 200 stalled aggregates; `limit` 1–500 |
+| GET | `/api/operations/projections/checkpoints/{aggregateId}` | | `PROJECTION_ADMINISTER`. 200 checkpoints |
+| POST | `/api/operations/projections/rebuild` | ✔ | `PROJECTION_ADMINISTER`, `{ reason }`. **Destructive**, synchronous (the BFF waits up to 15 min). 200 report, 409 if one is running |
 
 The server issues the CSRF token (cookie `XSRF-TOKEN`, refreshed on every
 page load when missing or stale); Angular sends it back in `X-XSRF-TOKEN` on
@@ -174,7 +191,9 @@ every POST, PUT, PATCH and DELETE. Mutations require that header and an
 `Origin` listed in `BFF_PUBLIC_ORIGINS`. Login is limited to 10 attempts per
 minute per client IP, on top of the backend's credential lock.
 
-Quote commands need an `Idempotency-Key` header (a UUID). The browser picks
+Quote and policy commands need an `Idempotency-Key` header (a UUID).
+Operations do not: a replay of a message that is no longer FAILED is a 409,
+and one rebuild runs at a time. The browser picks
 it once per command and reuses it unchanged on a retry; the BFF forwards it,
 so the backend replays the stored response instead of running the command
 twice. Permissions are checked against the session (they are re-read on every
@@ -202,4 +221,7 @@ Without Docker the run fails (it never skips silently).
 - Done: login, logout, session, single-flight refresh across instances (Redis
   lock), sessions in Redis (encrypted), CSRF, SSR with the user (no tokens in
   the HTML), auth and permission guards, Swagger.
-- Next: modules for quotations, policies, risk review, dashboard and operations.
+- Done: BFF modules for quotations (risk review is approve/reject), policies
+  and operations, against every business endpoint of the backend.
+- Next: the Angular pages that use them; a dashboard module if a page needs
+  several backend calls aggregated (in its service).

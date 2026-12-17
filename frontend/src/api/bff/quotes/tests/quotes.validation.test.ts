@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { parse } from '../../core/middlewares';
+import { idempotencyKeyHeader } from '../../core/schemas';
 import { BffError } from '../../shared/errors';
-import {
-  createQuoteBody,
-  idempotencyKeyHeader,
-  quoteIdParam,
-  quoteSearchQuery,
-} from '../validators/quotes.validation';
+import { createQuoteBody, quoteIdParam, quoteSearchQuery } from '../validators/quotes.validation';
 
 const validQuote = {
   businessName: 'Trattoria Roma',
