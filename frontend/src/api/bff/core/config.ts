@@ -1,0 +1,100 @@
+import { randomBytes } from 'node:crypto';
+
+/** Everything the BFF reads from the environment, loaded once at startup. */
+export interface BffConfig {
+  readonly server: {
+    /** Origins the site is served from (BFF_PUBLIC_ORIGINS): allowed Origin for mutations. */
+    readonly publicOrigins: readonly string[];
+    /** Hosts SSR renders for (SSRF protection), derived from publicOrigins. */
+    readonly allowedHosts: readonly string[];
+    /** Express "trust proxy" (BFF_TRUST_PROXY), for the client IP behind a proxy. */
+    readonly trustProxy: boolean | string;
+    /** Swagger UI at /api/docs (BFF_SWAGGER_ENABLED). Local development only. */
+    readonly swaggerEnabled: boolean;
+  };
+  readonly security: {
+    /** BFF_SESSION_SECRET (base64, 32+ bytes): signs CSRF tokens, encrypts sessions in Redis. */
+    readonly secret: Buffer;
+    /** BFF_COOKIE_SECURE: false only for plain-HTTP local development. */
+    readonly cookieSecure: boolean;
+    /** Refresh the backend access token when it expires within this margin. */
+    readonly refreshMarginMs: number;
+    readonly loginRateLimit: { readonly max: number; readonly windowMs: number };
+  };
+  readonly services: {
+    /** Spring backend (BFF_BACKEND_URL), on the private network. */
+    readonly northgate: { readonly baseUrl: string; readonly timeoutMs: number };
+    /** Redis (BFF_REDIS_URL) for sessions and the refresh lock. Unset: in memory, one instance only. */
+    readonly redis: { readonly url?: string };
+  };
+}
+
+export function loadBffConfig(): BffConfig {
+  const publicOrigins = envList(
+    'BFF_PUBLIC_ORIGINS',
+    'http://localhost:4200,http://localhost:4000',
+  );
+  const trustProxy = env('BFF_TRUST_PROXY');
+  return {
+    server: {
+      publicOrigins,
+      allowedHosts: publicOrigins.map((origin) => new URL(origin).host),
+      trustProxy:
+        trustProxy === undefined || trustProxy === 'false'
+          ? false
+          : trustProxy === 'true'
+            ? true
+            : trustProxy,
+      swaggerEnabled: envBoolean('BFF_SWAGGER_ENABLED', false),
+    },
+    security: {
+      secret: loadSecret(),
+      cookieSecure: envBoolean('BFF_COOKIE_SECURE', true),
+      refreshMarginMs: 60_000,
+      loginRateLimit: { max: 10, windowMs: 60_000 },
+    },
+    services: {
+      northgate: {
+        baseUrl: (env('BFF_BACKEND_URL') ?? 'http://127.0.0.1:8080').replace(/\/$/, ''),
+        timeoutMs: 10_000,
+      },
+      redis: { url: env('BFF_REDIS_URL') },
+    },
+  };
+}
+
+/** An environment variable; empty counts as unset. */
+function env(name: string): string | undefined {
+  const value = process.env[name];
+  return value === undefined || value === '' ? undefined : value;
+}
+
+function envBoolean(name: string, fallback: boolean): boolean {
+  const value = env(name);
+  return value === undefined ? fallback : value.toLowerCase() === 'true';
+}
+
+function envList(name: string, fallback: string): string[] {
+  return (env(name) ?? fallback)
+    .split(',')
+    .map((item) => item.trim().replace(/\/$/, ''))
+    .filter((item) => item.length > 0);
+}
+
+function loadSecret(): Buffer {
+  const raw = env('BFF_SESSION_SECRET');
+  if (!raw) {
+    if (process.env['NODE_ENV'] === 'production') {
+      throw new Error('BFF_SESSION_SECRET is required in production');
+    }
+    console.warn(
+      '[bff] BFF_SESSION_SECRET is not set: using an ephemeral secret (development only).',
+    );
+    return randomBytes(32);
+  }
+  const secret = Buffer.from(raw, 'base64');
+  if (secret.length < 32) {
+    throw new Error('BFF_SESSION_SECRET must be base64 of at least 32 bytes');
+  }
+  return secret;
+}

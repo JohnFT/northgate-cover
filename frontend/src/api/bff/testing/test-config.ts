@@ -1,4 +1,4 @@
-import type { BffConfig } from '../app';
+import type { BffConfig } from '..';
 import { ORIGIN } from './browser';
 
 /** BFF configuration for tests: plain HTTP, fixed secret, Swagger on, in-memory sessions. */

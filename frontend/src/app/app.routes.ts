@@ -4,9 +4,22 @@ import { authGuard, guestGuard } from './core/auth/guards';
 
 export const routes: Routes = [
   {
-    path: 'login',
+    path: 'recover-username',
+    title: 'Recover your account | Northgate Cover',
     canMatch: [guestGuard],
-    loadComponent: () => import('./features/login/login-page').then((m) => m.LoginPage),
+    loadComponent: () => import('./pages/recovery/recovery-page').then((m) => m.RecoveryPage),
+  },
+  {
+    path: 'forgot-password',
+    title: 'Reset your password | Northgate Cover',
+    canMatch: [guestGuard],
+    loadComponent: () => import('./pages/recovery/recovery-page').then((m) => m.RecoveryPage),
+  },
+  {
+    path: 'login',
+    title: 'Sign in | Northgate Cover',
+    canMatch: [guestGuard],
+    loadComponent: () => import('./pages/login/login-page').then((m) => m.LoginPage),
   },
   {
     path: '',

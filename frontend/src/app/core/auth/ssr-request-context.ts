@@ -1,4 +1,4 @@
-import type { CurrentUser } from '../../../api/bff/shared/contracts/session.contract';
+import type { CurrentUser } from '@shared/contracts/session.contract';
 
 /**
  * Passed by src/api/ssr/ssr.handler.ts to AngularNodeAppEngine.handle() and read through

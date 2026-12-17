@@ -16,10 +16,17 @@ export class Browser {
     return this.request('POST', '/api/auth/login', { username, password });
   }
 
-  async request(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}): Promise<Response> {
+  async request(
+    method: string,
+    path: string,
+    body?: unknown,
+    extraHeaders: Record<string, string> = {},
+  ): Promise<Response> {
     const headers: Record<string, string> = { Origin: ORIGIN, ...extraHeaders };
     if (this.cookies.size > 0) {
-      headers['Cookie'] = [...this.cookies].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('; ');
+      headers['Cookie'] = [...this.cookies]
+        .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+        .join('; ');
     }
     const xsrf = this.cookies.get('XSRF-TOKEN');
     if (method !== 'GET' && xsrf && !('X-XSRF-TOKEN' in extraHeaders)) {

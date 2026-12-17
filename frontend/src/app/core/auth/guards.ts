@@ -18,5 +18,8 @@ export const guestGuard: CanMatchFn = () =>
 export const permissionGuard: CanMatchFn = (route) => {
   const auth = inject(AuthService);
   const required = (route.data?.['permissions'] as readonly string[] | undefined) ?? [];
-  return required.every((permission) => auth.hasPermission(permission)) || inject(Router).createUrlTree(['/']);
+  return (
+    required.every((permission) => auth.hasPermission(permission)) ||
+    inject(Router).createUrlTree(['/'])
+  );
 };

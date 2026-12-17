@@ -25,37 +25,69 @@ src/api/
 └── bff/                         the BFF, detailed below
 
 src/api/bff/
-├── app.ts                          composition root: config → clients → modules → routes
-├── config/                         env.ts, server.config.ts, security.config.ts, services.config.ts
-├── modules/
-│   └── authentication/             routes → controller → service → client / repository
-│       ├── auth.routes.ts          /api/auth/*
-│       ├── auth.controller.ts      HTTP only
-│       ├── auth.service.ts         login, logout, active session, single-flight refresh
-│       ├── auth.mapper.ts          backend DTOs → Session → SessionView (never tokens)
-│       ├── auth.models.ts          Session
-│       ├── auth.validation.ts      login body
-│       ├── session.repository.ts   interface + in-memory implementation
-│       ├── redis-session.repository.ts  Redis, encrypted, hashed keys
-│       ├── session-cookie.ts       HttpOnly session id
-│       ├── csrf.service.ts         server-issued, session-bound CSRF tokens
-│       └── auth.module.ts          wires the module
-├── docs/                           openapi.ts, swagger.routes.ts (/api/docs)
-├── infrastructure/
-│   ├── cache/                      redis.client.ts, distributed-lock.ts (Redis and in-memory)
-│   ├── http/                       http-client.ts, http-client.factory.ts
-│   └── clients/northgate/          northgate.client.ts (Spring backend API)
-├── middlewares/                    authentication, authorization, correlation-id, csrf,
-│                                   validation, rate-limit, error, not-found
-├── shared/                         errors/, contracts/ (types shared with Angular), constants/, utils/
-└── routes/index.ts                 mounts every module under /api
+├── index.ts               createBff(): infrastructure, then each module, then the /api router:
+│                          correlation id → no-store → cookies → CSRF → JSON → /auth → /quotes (authenticate) → /docs → 404 → errors
+├── core/
+│   ├── config.ts          environment variables → BffConfig
+│   ├── middlewares.ts     correlationId, noStore, validateBody, rateLimitPerClient, notFound, errorHandler
+│   ├── http-client.ts     fetch to the backend (timeout, correlation id, errors → BffError)
+│   ├── redis.ts           Redis connection and the refresh lock (Redis or in memory)
+│   └── docs.ts            Swagger UI and the OpenAPI document built from the modules' *.openapi.ts
+├── shared/                errors.ts (BffError), caller.ts, encryption.ts, constants.ts
+├── auth/
+│   ├── index.ts           createAuthModule(): router, guards, controller for SSR
+│   ├── auth.routes.ts     /api/auth: csrf, login, logout, session
+│   ├── controllers/       auth.controller.ts: cookies and status codes; currentUser() for SSR
+│   ├── services/          auth.service.ts: login, logout, single-flight refresh
+│   ├── repositories/      auth.repository.ts (backend /api/auth), session.repository.ts (memory or Redis)
+│   ├── middlewares/       auth.middlewares.ts (csrfProtection, authenticate, requirePermissions, callerOf),
+│   │                      auth.cookies.ts (session cookie, session-bound CSRF tokens)
+│   ├── validators/        auth.validation.ts
+│   ├── docs/              auth.openapi.ts
+│   └── tests/
+├── quotes/
+│   ├── index.ts           createQuotesModule(): router, service for other modules, OpenAPI
+│   ├── quotes.routes.ts   /api/quotes: search, get, create, approve, reject, issue
+│   ├── controllers/  services/  repositories/  (backend calls and DTO → contract mapping)
+│   ├── validators/   docs/      tests/
+└── testing/               fake backend, browser, test config (tests only)
 ```
 
-A new module (for example `quotations`) gets the same files, is created in
-`app.ts` and is mounted in `routes/index.ts`. Its routes use
-`authentication.authenticate`, `requirePermissions(...)` and, for mutations,
-`authentication.requireCsrf`. Services throw `BffError`; only
-`error.middleware.ts` turns errors into HTTP responses.
+Every module has the same shape. Only two files at its root: `index.ts`
+(wiring only, no logic) and `<module>.routes.ts` (the module's endpoints at a
+glance). Everything else is in a folder: `validators/`, `docs/` (OpenAPI),
+`tests/`, and the layers. The layers go in four folders, created only when they hold a file:
+
+| Layer | Does | Never |
+|---|---|---|
+| `controllers/` | reads the validated request, calls the service, writes the response | calls the backend |
+| `services/` | use cases: orchestrates repositories, aggregates for a page | imports Express or touches `req`/`res` |
+| `repositories/` | talks to the outside (backend, Redis), maps DTOs to `shared/contracts` | business decisions |
+| `middlewares/` | guards of the module | endpoint logic |
+
+Dependencies go one way: routes → middlewares/controllers → services →
+repositories → core. A module imports another only through its `index.ts`
+(for example `callerOf` and `AuthGuards` from `auth`). No interfaces for
+repositories unless there are two implementations (`SessionRepository`).
+Middleware goes at the widest scope where its rule is the same:
+
+| Scope | Where | Middleware |
+|---|---|---|
+| All of `/api` | `bff/index.ts` | correlation id, no-store, cookies, `csrfProtection` (every POST/PUT/PATCH/DELETE), JSON, 404, errors |
+| One module | its mount in `bff/index.ts` | `authenticate` (`.use('/quotes', authenticate, quotes.router)`) |
+| One endpoint | `<module>.routes.ts` | `requirePermissions(...)`, `validateBody(...)`, the login rate limit |
+
+So a new route is protected against CSRF, and a new private module's routes
+require a session, without anyone remembering to add it. Services throw
+`BffError`; only `errorHandler` turns errors into HTTP responses.
+
+The contracts between the BFF and Angular live in `src/shared/contracts/`
+(imported as `@shared/contracts/...`):
+both sides import them, and they import nothing of either. `npm run lint`
+enforces these rules (`eslint.config.mjs`): Angular never imports `src/api`,
+a module reaches another only through its `index.ts`, controllers do not
+call repositories, and repositories do not import services, the HTTP layer
+or Express. Type-only imports across layers are allowed.
 
 ## Run locally
 
@@ -81,8 +113,9 @@ stay in memory and end when the server restarts.
 run **GET /api/auth/csrf**, then **POST /api/auth/login**. The page copies the
 CSRF cookie into `X-XSRF-TOKEN` and the browser keeps the session cookie, so
 **GET /api/auth/session** works next. The document is at
-`/api/docs/openapi.json` (`src/api/bff/docs/openapi.ts`, written by hand; a
-test checks that every documented path exists).
+`/api/docs/openapi.json` (`src/api/bff/core/docs.ts` plus each module's
+`*.openapi.ts`, written by hand; a test checks that every documented
+path exists and every `$ref` resolves).
 
 Production-like build:
 
@@ -111,16 +144,29 @@ The built server loads `swagger-ui-express` and `swagger-ui-dist` from
 
 | Method | Path | CSRF | Result |
 |---|---|:-:|---|
-| GET | `/api/auth/csrf` | | 204; sets `XSRF-TOKEN` |
+| GET | `/api/auth/csrf` | | 204; sets `XSRF-TOKEN`. Angular calls it once at startup; login and logout responses renew the cookie |
 | POST | `/api/auth/login` | ✔ | 200 `{ user, sessionExpiresAt }`; sets the session cookie |
 | POST | `/api/auth/logout` | ✔ | 204; ends the BFF and backend sessions |
 | GET | `/api/auth/session` | | 200 `{ user, sessionExpiresAt }` or 401 |
+| GET | `/api/quotes` | | `QUOTE_READ`. 200 page of quotes; query `status`, `reviewStatus`, `businessType`, `businessName`, `page`, `size` (1–100) |
+| GET | `/api/quotes/{id}` | | `QUOTE_READ`. 200 quote, or 404 while not yet projected |
+| POST | `/api/quotes` | ✔ | `QUOTE_CREATE`, `Idempotency-Key`. 201 `{ quoteId, aggregateVersion }` and `Location` |
+| POST | `/api/quotes/{id}/approve` | ✔ | `QUOTE_APPROVE`, `Idempotency-Key`, `{ reason }`. 200 `{ quoteId, aggregateVersion }` |
+| POST | `/api/quotes/{id}/reject` | ✔ | `QUOTE_REJECT`, `Idempotency-Key`, `{ reason }`. 200 `{ quoteId, aggregateVersion }` |
+| POST | `/api/quotes/{id}/issue` | ✔ | `POLICY_ISSUE`, `Idempotency-Key`, `{ reason }`. 201 `{ policyId, aggregateVersion }` |
 
 The server issues the CSRF token (cookie `XSRF-TOKEN`, refreshed on every
 page load when missing or stale); Angular sends it back in `X-XSRF-TOKEN` on
 every POST, PUT, PATCH and DELETE. Mutations require that header and an
 `Origin` listed in `BFF_PUBLIC_ORIGINS`. Login is limited to 10 attempts per
 minute per client IP, on top of the backend's credential lock.
+
+Quote commands need an `Idempotency-Key` header (a UUID). The browser picks
+it once per command and reuses it unchanged on a retry; the BFF forwards it,
+so the backend replays the stored response instead of running the command
+twice. Permissions are checked against the session (they are re-read on every
+refresh), and the backend authorizes every call again. Backend 4xx Problem
+Details (404, 409...) reach the browser unchanged.
 
 ## Tests
 
