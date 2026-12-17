@@ -29,7 +29,8 @@ src/api/bff/
 │                          correlation id → no-store → cookies → CSRF → JSON → /auth → /quotes (authenticate) → /docs → 404 → errors
 ├── core/
 │   ├── config.ts          environment variables → BffConfig
-│   ├── middlewares.ts     correlationId, noStore, validateBody, rateLimitPerClient, notFound, errorHandler
+│   ├── middlewares.ts     correlationId, noStore, parse/validateBody (Zod), rateLimitPerClient, notFound, errorHandler
+│   ├── schemas.ts         Zod building blocks: text, uuid, isoDate, queryParam, integerQueryParam
 │   ├── http-client.ts     fetch to the backend (timeout, correlation id, errors → BffError)
 │   ├── redis.ts           Redis connection and the refresh lock (Redis or in memory)
 │   └── docs.ts            Swagger UI and the OpenAPI document built from the modules' *.openapi.ts
@@ -42,7 +43,7 @@ src/api/bff/
 │   ├── repositories/      auth.repository.ts (backend /api/auth), session.repository.ts (memory or Redis)
 │   ├── middlewares/       auth.middlewares.ts (csrfProtection, authenticate, requirePermissions, callerOf),
 │   │                      auth.cookies.ts (session cookie, session-bound CSRF tokens)
-│   ├── validators/        auth.validation.ts
+│   ├── validators/        auth.validation.ts (Zod: loginBody)
 │   ├── docs/              auth.openapi.ts
 │   └── tests/
 ├── quotes/
@@ -69,6 +70,13 @@ Dependencies go one way: routes → middlewares/controllers → services →
 repositories → core. A module imports another only through its `index.ts`
 (for example `callerOf` and `AuthGuards` from `auth`). No interfaces for
 repositories unless there are two implementations (`SessionRepository`).
+Validators are Zod schemas, one per input: `createQuoteBody`,
+`quoteSearchQuery`, `quoteIdParam`, `idempotencyKeyHeader`. Each one
+`satisfies z.ZodType<Contract>`, so it cannot drift from `src/shared/contracts`.
+Bodies are parsed by `validateBody(schema)` in the routes; path, query and
+headers by `parse(schema, value)` in the controller. An invalid input is a 400
+`VALIDATION_ERROR` naming every invalid field; the backend still validates.
+
 Middleware goes at the widest scope where its rule is the same:
 
 | Scope | Where | Middleware |

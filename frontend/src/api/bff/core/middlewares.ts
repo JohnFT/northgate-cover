@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
+import { z } from 'zod';
 
 import { HEADERS } from '../shared/constants';
 import { BffError } from '../shared/errors';
@@ -23,10 +24,25 @@ export const noStore: RequestHandler = (_req, res, next) => {
   next();
 };
 
-/** Validates and normalizes the JSON body; the validator throws BffError.validation(). */
-export function validateBody<T>(validator: (body: unknown) => T): RequestHandler {
+/**
+ * Parses a value with a Zod schema: the parsed (normalized) value, or a 400
+ * VALIDATION_ERROR naming every invalid field. The backend still validates.
+ */
+export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    const fields = result.error.issues.map(({ path, message }) =>
+      path.length > 0 ? `${path.join('.')}: ${message}` : message,
+    );
+    throw BffError.validation(fields.join('; '));
+  }
+  return result.data;
+}
+
+/** Per endpoint: replaces req.body with its parsed value. */
+export function validateBody(schema: z.ZodType): RequestHandler {
   return (req, _res, next) => {
-    req.body = validator(req.body);
+    req.body = parse(schema, req.body);
     next();
   };
 }

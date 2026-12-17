@@ -1,15 +1,11 @@
+import { z } from 'zod';
+
 import type { LoginRequest } from '@shared/contracts/session.contract';
-import { BffError } from '../../shared/errors';
 
-/** Body of POST /api/auth/login; limits match the backend's LoginRequest. */
-export function validateLoginRequest(body: unknown): LoginRequest {
-  const { username, password } = (body ?? {}) as Record<string, unknown>;
-  if (!isText(username, 100) || !isText(password, 128)) {
-    throw BffError.validation('username and password are required');
-  }
-  return { username, password };
-}
+import { text } from '../../core/schemas';
 
-function isText(value: unknown, maxLength: number): value is string {
-  return typeof value === 'string' && value.trim().length > 0 && value.length <= maxLength;
-}
+/** POST /api/auth/login body; limits match the backend's LoginRequest. */
+export const loginBody = z.object({
+  username: text(100),
+  password: text(128),
+}) satisfies z.ZodType<LoginRequest>;
