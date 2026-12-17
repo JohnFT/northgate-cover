@@ -97,8 +97,11 @@ public class QuoteEntity {
         this.marketVersion = marketVersion;
         this.policyId = policyId;
         this.version = version;
-        this.persistenceVersion = version;
+        // persistenceVersion stays null on new entities: Hibernate treats an
+        // assigned id with a non-null @Version as detached and initializes the
+        // version itself on persist.
         this.annualPremium = annualPremium;
+        this.startDate = startDate;
     }
 
     public void updateState(

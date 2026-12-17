@@ -94,6 +94,32 @@ public class User {
         return value.strip();
     }
 
+    /**
+     * Creates a user on behalf of the system (no human actor), such as the
+     * initial administrator provisioned at startup. The creation event carries
+     * no performer and is audited as {@code SYSTEM}.
+     */
+    public static User createBySystem(
+            String username,
+            String firstName,
+            String lastName,
+            String documentNumber,
+            String reason,
+            Instant now) {
+
+        Objects.requireNonNull(now, "Operation date is required");
+        validateRequired(reason, "Reason");
+
+        return create(
+                username,
+                firstName,
+                lastName,
+                null,
+                documentNumber,
+                reason,
+                now);
+    }
+
     public static User create(
             String username,
             String firstName,

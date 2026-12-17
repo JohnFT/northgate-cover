@@ -23,7 +23,11 @@ public enum Role {
             Permission.CREDENTIALS_CREATE,
             Permission.PASSWORD_CHANGE,
             Permission.CREDENTIALS_UNLOCK,
-            Permission.AUDIT_READ)),
+            Permission.SESSION_REVOKE,
+            Permission.AUDIT_READ,
+            Permission.OUTBOX_READ,
+            Permission.OUTBOX_REPLAY,
+            Permission.PROJECTION_ADMINISTER)),
 
     AGENT(Set.of(
             Permission.QUOTE_CREATE,

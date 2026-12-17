@@ -37,7 +37,14 @@ public final class HttpErrorMapper {
 
             // 401 — Unauthorized
 
-            case AUTHENTICATION_FAILED -> HttpStatus.UNAUTHORIZED;
+            case AUTHENTICATION_FAILED,
+                    SESSION_NOT_FOUND,
+                    SESSION_EXPIRED,
+                    SESSION_REVOKED,
+                    SESSION_NOT_ACTIVE,
+                    INVALID_REFRESH_TOKEN,
+                    REFRESH_TOKEN_REUSE_DETECTED ->
+                HttpStatus.UNAUTHORIZED;
 
             // 403 — Forbidden
 
@@ -77,7 +84,9 @@ public final class HttpErrorMapper {
                     POLICY_NOT_ACTIVE,
                     CANCELLATION_ALREADY_SCHEDULED,
                     CANCELLATION_NOT_SCHEDULED,
-                    CANCELLATION_ALREADY_EFFECTIVE ->
+                    CANCELLATION_ALREADY_EFFECTIVE,
+                    OUTBOX_MESSAGE_NOT_FAILED,
+                    OUTBOX_MESSAGE_NOT_REPLAYABLE ->
                 HttpStatus.CONFLICT;
 
             // 500 — Internal Server Error
@@ -88,7 +97,9 @@ public final class HttpErrorMapper {
                     PREMIUM_MOVEMENT_ALREADY_EXISTS,
                     INVALID_PREMIUM_MOVEMENT,
                     INVALID_MOVEMENT_REFERENCE,
-                    PREMIUM_RECONCILIATION_FAILED ->
+                    PREMIUM_RECONCILIATION_FAILED,
+                    REFRESH_TOKEN_GENERATION_FAILED,
+                    ACCESS_TOKEN_GENERATION_FAILED ->
                 HttpStatus.INTERNAL_SERVER_ERROR;
 
             // 503 — Service Unavailable

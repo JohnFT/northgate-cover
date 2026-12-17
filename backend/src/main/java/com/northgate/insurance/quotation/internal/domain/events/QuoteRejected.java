@@ -17,7 +17,7 @@ public record QuoteRejected(
 
     @Override
     public String eventType() {
-        return "QuoteCreated";
+        return "QuoteRejected";
     }
 
     public ReviewStatus reviewStatus() {

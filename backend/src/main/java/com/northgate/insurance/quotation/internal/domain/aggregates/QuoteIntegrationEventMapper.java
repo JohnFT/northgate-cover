@@ -15,8 +15,14 @@ import com.northgate.insurance.shared.messaging.IntegrationEventMapperInterface;
 import com.northgate.insurance.shared.messaging.JsonSerializerInterface;
 
 public class QuoteIntegrationEventMapper implements IntegrationEventMapperInterface {
-    private static final int SCHEMA_VERSION = 1;
-    private static final String AGGREGATE_TYPE = "Quote";
+    /**
+     * Schema 2 (ADR 0004): the envelope declares versionEventCount. Payloads
+     * are unchanged from schema 1. Schema 1 used the aggregate type "Quote"
+     * and, for rejections, the event type "QuoteCreated"; consumers keep
+     * accepting both for historical events.
+     */
+    private static final int SCHEMA_VERSION = 2;
+    private static final String AGGREGATE_TYPE = "QUOTE";
 
     private final JsonSerializerInterface jsonSerializer;
 

@@ -1,0 +1,60 @@
+package com.northgate.insurance.projection.internal.adapter.in.web.responses;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+import com.northgate.insurance.projection.internal.application.models.quote.QuoteSummaryView;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+@Schema(name = "QuoteView", description = "Projected quote (CQRS read model). Eventually consistent with the "
+        + "command side: compare projectedAggregateVersion with the aggregateVersion returned by a command.")
+public record QuoteViewResponse(
+        @Schema(example = "3f1d8f9c-6a51-4f7e-9a0b-2c5e1d7a9b10") UUID quoteId,
+        @Schema(example = "Trattoria Roma") String businessName,
+        @Schema(example = "RESTAURANT", allowableValues = { "OFFICE", "RETAIL_SHOP", "RESTAURANT", "WORKSHOP" })
+        String businessType,
+        MoneyResponse insuredValue,
+        @Schema(description = "Original quoted annual premium (preserved at issuance)") MoneyResponse annualPremium,
+        @Schema(description = "Requested coverage start date", example = "2027-02-01") LocalDate startDate,
+        Instant createdAt,
+        @Schema(description = "Quote validity end (exclusive instant)") Instant expiresAt,
+        @Schema(description = "OPEN or ISSUED as stored; EXPIRED derived from expiresAt at query time",
+                allowableValues = { "OPEN", "ISSUED", "EXPIRED" }) String status,
+        @Schema(allowableValues = { "NOT_REQUIRED", "PENDING", "APPROVED", "REJECTED" }) String reviewStatus,
+        @Schema(description = "Whether the quote was routed to manual review") boolean manualReviewRequired,
+        Instant reviewedAt,
+        @Schema(description = "Market configuration identifier", example = "EXERCISE_EUR") String marketId,
+        @Schema(description = "Immutable market configuration version used for rating", example = "1")
+        int marketVersion,
+        @Schema(description = "Issued policy, if any") UUID policyId,
+        Instant issuedAt,
+        @Schema(description = "Last aggregate version applied to this view", example = "2")
+        long projectedAggregateVersion,
+        Instant projectedAt,
+        @Schema(description = "Instant at which date-derived status was evaluated") Instant evaluatedAt) {
+
+    public static QuoteViewResponse of(QuoteSummaryView view) {
+        return new QuoteViewResponse(
+                view.quoteId(),
+                view.businessName(),
+                view.businessType(),
+                MoneyResponse.of(view.insuredValue()),
+                MoneyResponse.of(view.annualPremium()),
+                view.startDate(),
+                view.createdAt(),
+                view.expiresAt(),
+                view.status().name(),
+                view.reviewStatus().name(),
+                view.manualReviewRequired(),
+                view.reviewedAt(),
+                view.marketId(),
+                view.marketVersion(),
+                view.policyId(),
+                view.issuedAt(),
+                view.aggregateVersion(),
+                view.projectedAt(),
+                view.evaluatedAt());
+    }
+}

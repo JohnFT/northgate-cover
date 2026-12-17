@@ -11,6 +11,7 @@ public enum Permission {
     CREDENTIALS_CREATE,
     PASSWORD_CHANGE,
     CREDENTIALS_UNLOCK,
+    SESSION_REVOKE,
 
     // Identity Management
     ROLE_ASSIGN,
@@ -30,5 +31,10 @@ public enum Permission {
     POLICY_WITHDRAW_CANCELLATION,
 
     // Audit Management
-    AUDIT_READ
+    AUDIT_READ,
+
+    // Operations (administrators only)
+    OUTBOX_READ,
+    OUTBOX_REPLAY,
+    PROJECTION_ADMINISTER
 }

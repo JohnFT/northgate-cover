@@ -8,8 +8,11 @@ import com.northgate.insurance.identity.internal.domain.events.AuthenticationSta
 import com.northgate.insurance.identity.internal.domain.events.CredentialsLocked;
 import com.northgate.insurance.identity.internal.domain.events.CredentialsUnlocked;
 import com.northgate.insurance.identity.internal.domain.events.PasswordChanged;
+import com.northgate.insurance.identity.internal.domain.events.RefreshTokenRotated;
 import com.northgate.insurance.identity.internal.domain.events.RoleAssigned;
 import com.northgate.insurance.identity.internal.domain.events.RoleRevoked;
+import com.northgate.insurance.identity.internal.domain.events.SessionCreated;
+import com.northgate.insurance.identity.internal.domain.events.SessionRevoked;
 import com.northgate.insurance.identity.internal.domain.events.UserCredentialsCreated;
 import com.northgate.insurance.shared.interfaces.DomainEventInterface;
 import com.northgate.insurance.shared.messaging.EventContext;
@@ -35,6 +38,12 @@ public class IdentityIntegrationEventMapper
             case CredentialsLocked e -> Optional.empty();
             case AuthenticationStateReset e -> Optional.empty();
             case CredentialsUnlocked e -> Optional.empty();
+
+            // Session events are audited in the same transaction but are not
+            // published to other services yet.
+            case SessionCreated e -> Optional.empty();
+            case RefreshTokenRotated e -> Optional.empty();
+            case SessionRevoked e -> Optional.empty();
 
             default -> throw new IllegalArgumentException(
                     "Unsupported identity event: "

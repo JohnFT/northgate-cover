@@ -18,6 +18,7 @@ import com.northgate.insurance.policy.internal.adapter.out.persistence.repositor
 import com.northgate.insurance.policy.internal.adapter.out.persistence.repositories.PolicyVersionJpaRepository;
 import com.northgate.insurance.policy.internal.application.commands.cancel.CancelPolicyCommandHandler;
 import com.northgate.insurance.policy.internal.application.commands.endorse.EndorsePolicyCommandHandler;
+import com.northgate.insurance.policy.internal.application.commands.issue.IssuePolicyCommandHandler;
 import com.northgate.insurance.policy.internal.application.commands.withdraw.WithdrawCancellationCommandHandler;
 import com.northgate.insurance.policy.internal.application.events.PolicyAuditEventMapper;
 import com.northgate.insurance.policy.internal.application.events.PolicyIntegrationEventMapper;
@@ -27,6 +28,7 @@ import com.northgate.insurance.policy.internal.application.services.PremiumMovem
 import com.northgate.insurance.policy.internal.domain.services.PremiumReconciliationService;
 import com.northgate.insurance.policy.internal.domain.services.PremiumTimelineService;
 import com.northgate.insurance.policy.internal.domain.services.ProrationService;
+import com.northgate.insurance.quotation.api.interfaces.QuotationServiceInterface;
 import com.northgate.insurance.rating.api.interfaces.MarketConfigurationProviderInterface;
 import com.northgate.insurance.rating.api.interfaces.RatingServiceInterface;
 import com.northgate.insurance.shared.events.EventProcessorInterface;
@@ -213,6 +215,32 @@ class PolicyConfiguration {
                 premiumMovementService,
                 premiumReconciliationService,
                 ledgerService,
+                eventProcessor,
+                auditEventMapper,
+                integrationEventMapper,
+                clock);
+    }
+
+    @Bean
+    IssuePolicyCommandHandler issuePolicyCommandHandler(
+            AuthorizationServiceInterface authorizationService,
+            QuotationServiceInterface quotationService,
+            MarketConfigurationProviderInterface marketConfigurationProvider,
+            PolicyNumberGeneratorInterface policyNumberGenerator,
+            PolicyRepositoryInterface policyRepository,
+            PremiumMovementService premiumMovementService,
+            EventProcessorInterface eventProcessor,
+            PolicyAuditEventMapper auditEventMapper,
+            PolicyIntegrationEventMapper integrationEventMapper,
+            Clock clock) {
+
+        return new IssuePolicyCommandHandler(
+                authorizationService,
+                quotationService,
+                marketConfigurationProvider,
+                policyNumberGenerator,
+                policyRepository,
+                premiumMovementService,
                 eventProcessor,
                 auditEventMapper,
                 integrationEventMapper,

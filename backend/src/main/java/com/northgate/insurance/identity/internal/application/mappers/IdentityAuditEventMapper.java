@@ -9,8 +9,11 @@ import com.northgate.insurance.identity.internal.domain.events.AuthenticationSta
 import com.northgate.insurance.identity.internal.domain.events.CredentialsLocked;
 import com.northgate.insurance.identity.internal.domain.events.CredentialsUnlocked;
 import com.northgate.insurance.identity.internal.domain.events.PasswordChanged;
+import com.northgate.insurance.identity.internal.domain.events.RefreshTokenRotated;
 import com.northgate.insurance.identity.internal.domain.events.RoleAssigned;
 import com.northgate.insurance.identity.internal.domain.events.RoleRevoked;
+import com.northgate.insurance.identity.internal.domain.events.SessionCreated;
+import com.northgate.insurance.identity.internal.domain.events.SessionRevoked;
 import com.northgate.insurance.identity.internal.domain.events.UserCredentialsCreated;
 import com.northgate.insurance.shared.audit.AuditEvent;
 import com.northgate.insurance.shared.audit.AuditEventMapperInterface;
@@ -20,7 +23,11 @@ import com.northgate.insurance.user.api.models.UserId;
 public class IdentityAuditEventMapper
                 implements AuditEventMapperInterface {
 
-        private static final String AGGREGATE_TYPE = "UserCredentials";
+        private static final String CREDENTIALS_AGGREGATE_TYPE = "UserCredentials";
+
+        private static final String SESSION_AGGREGATE_TYPE = "AUTHENTICATION_SESSION";
+
+        private static final String SYSTEM_ACTOR = "SYSTEM";
 
         @Override
         public AuditEvent map(DomainEventInterface event) {
@@ -28,9 +35,13 @@ public class IdentityAuditEventMapper
 
                 return switch (event) {
 
-                        case UserCredentialsCreated e -> createAuditEvent(
+                        // Credentials provisioned by the system (administrator
+                        // bootstrap) have no performer and are attributed to SYSTEM.
+                        case UserCredentialsCreated e -> credentialsAuditEvent(
                                         e,
-                                        e.performedBy(),
+                                        e.performedBy() == null
+                                                        ? SYSTEM_ACTOR
+                                                        : userActor(e.performedBy()),
                                         e.reason(),
                                         Map.of(
                                                         "roles",
@@ -91,6 +102,48 @@ public class IdentityAuditEventMapper
                                                         e.previousFailedAttempts(),
                                                         e.previousLockedUntil()));
 
+                        // Session events. Metadata never contains tokens, token
+                        // hashes or credentials: only identifiers, expirations and
+                        // the controlled revocation reason.
+
+                        case SessionCreated e -> sessionAuditEvent(
+                                        e,
+                                        userActor(e.userId()),
+                                        "User authenticated",
+                                        Map.of(
+                                                        "userId",
+                                                        e.userId().value().toString(),
+                                                        "refreshTokenExpiresAt",
+                                                        e.refreshTokenExpiresAt().toString(),
+                                                        "sessionExpiresAt",
+                                                        e.sessionExpiresAt().toString()));
+
+                        case RefreshTokenRotated e -> sessionAuditEvent(
+                                        e,
+                                        userActor(e.userId()),
+                                        "Refresh token rotated",
+                                        Map.of(
+                                                        "userId",
+                                                        e.userId().value().toString(),
+                                                        "previousRefreshTokenExpiresAt",
+                                                        e.previousRefreshTokenExpiresAt().toString(),
+                                                        "refreshTokenExpiresAt",
+                                                        e.refreshTokenExpiresAt().toString(),
+                                                        "sessionExpiresAt",
+                                                        e.sessionExpiresAt().toString()));
+
+                        case SessionRevoked e -> sessionAuditEvent(
+                                        e,
+                                        e.performedBy() == null
+                                                        ? SYSTEM_ACTOR
+                                                        : userActor(e.performedBy()),
+                                        e.reason().name(),
+                                        Map.of(
+                                                        "userId",
+                                                        e.userId().value().toString(),
+                                                        "revocationReason",
+                                                        e.reason().name()));
+
                         default -> throw new IllegalArgumentException(
                                         "Unsupported identity event: "
                                                         + event.eventType());
@@ -104,16 +157,54 @@ public class IdentityAuditEventMapper
                         Map<String, String> metadata) {
                 return new AuditEvent(
                                 event.eventId(),
-                                AGGREGATE_TYPE,
+                                CREDENTIALS_AGGREGATE_TYPE,
                                 event.aggregateId(),
                                 event.aggregateVersion(),
                                 event.eventType(),
                                 performedBy == null
                                                 ? null
-                                                : "USER:" + performedBy.value(),
+                                                : userActor(performedBy),
                                 reason,
                                 event.occurredAt(),
                                 metadata);
+        }
+
+        private AuditEvent credentialsAuditEvent(
+                        DomainEventInterface event,
+                        String performedBy,
+                        String reason,
+                        Map<String, String> metadata) {
+                return new AuditEvent(
+                                event.eventId(),
+                                CREDENTIALS_AGGREGATE_TYPE,
+                                event.aggregateId(),
+                                event.aggregateVersion(),
+                                event.eventType(),
+                                performedBy,
+                                reason,
+                                event.occurredAt(),
+                                metadata);
+        }
+
+        private AuditEvent sessionAuditEvent(
+                        DomainEventInterface event,
+                        String performedBy,
+                        String reason,
+                        Map<String, String> metadata) {
+                return new AuditEvent(
+                                event.eventId(),
+                                SESSION_AGGREGATE_TYPE,
+                                event.aggregateId(),
+                                event.aggregateVersion(),
+                                event.eventType(),
+                                performedBy,
+                                reason,
+                                event.occurredAt(),
+                                metadata);
+        }
+
+        private static String userActor(UserId userId) {
+                return "USER:" + userId.value();
         }
 
         private Map<String, String> previousState(

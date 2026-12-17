@@ -19,6 +19,14 @@ public class AdministratorProtectionService {
         this.repository.acquireLock();
     }
 
+    public boolean activeAdministratorExists() {
+        return this.repository.existsActiveAdministrator();
+    }
+
+    public boolean administratorAccountExists() {
+        return this.repository.existsAdministratorAccount();
+    }
+
     public void ensureAnotherAdministratorExists(
             UserId userId) {
         Objects.requireNonNull(userId, "User ID is required");

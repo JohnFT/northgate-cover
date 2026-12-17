@@ -21,7 +21,8 @@ public class PolicyIntegrationEventMapper
 
     private static final String AGGREGATE_TYPE = "POLICY";
 
-    private static final int SCHEMA_VERSION = 1;
+    /** Schema 2 (ADR 0004): the envelope declares versionEventCount. */
+    private static final int SCHEMA_VERSION = 2;
 
     private final JsonSerializerInterface jsonSerializer;
 

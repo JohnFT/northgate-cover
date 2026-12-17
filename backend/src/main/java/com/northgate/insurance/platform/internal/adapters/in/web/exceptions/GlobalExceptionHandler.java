@@ -84,6 +84,29 @@ public class GlobalExceptionHandler
                     request);
         }
 
+        if (status == HttpStatus.UNAUTHORIZED) {
+
+            // Session and refresh token failures are reported as
+            // AUTHENTICATION_FAILED so that responses do not disclose whether a
+            // session exists, expired or was revoked. The specific code is
+            // logged for diagnostics only. AUTHENTICATION_FAILED messages are
+            // generic by contract and are kept as they are.
+
+            LOGGER.warn(
+                    "Authentication rejected. code={}, correlationId={}",
+                    exception.getCode(),
+                    correlationId);
+
+            return buildResponse(
+                    status,
+                    ErrorCode.AUTHENTICATION_FAILED,
+                    exception.getCode() == ErrorCode.AUTHENTICATION_FAILED
+                            ? exception.getMessage()
+                            : "Authentication failed.",
+                    Map.of(),
+                    request);
+        }
+
         LOGGER.warn(
                 "Business operation rejected. code={}, correlationId={}",
                 exception.getCode(),

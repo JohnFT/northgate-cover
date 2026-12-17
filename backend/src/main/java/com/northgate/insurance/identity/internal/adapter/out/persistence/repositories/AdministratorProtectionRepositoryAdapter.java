@@ -53,4 +53,41 @@ public class AdministratorProtectionRepositoryAdapter implements AdministratorPr
         return Boolean.TRUE.equals(exists);
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean existsActiveAdministrator() {
+
+        Boolean exists = jdbcTemplate.queryForObject(
+                """
+                        SELECT EXISTS (
+                            SELECT 1
+                            FROM write_model.users u
+                            INNER JOIN write_model.user_roles ur
+                                ON ur.user_id = u.id
+                            WHERE u.status = 'ACTIVE'
+                                AND ur.role = 'ADMIN'
+                        )
+                        """,
+                Boolean.class);
+
+        return Boolean.TRUE.equals(exists);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean existsAdministratorAccount() {
+
+        Boolean exists = jdbcTemplate.queryForObject(
+                """
+                        SELECT EXISTS (
+                            SELECT 1
+                            FROM write_model.user_roles
+                            WHERE role = 'ADMIN'
+                        )
+                        """,
+                Boolean.class);
+
+        return Boolean.TRUE.equals(exists);
+    }
+
 }

@@ -14,6 +14,101 @@ northgate:
       parallelism: 1
       memory: 19456
       iterations: 2
+
+    jwt:
+      issuer: northgate-cover
+      audience: northgate-api
+      access-token-ttl: 15m
+      clock-skew: 30s
+      key-id: ${JWT_KEY_ID:northgate-key-1}
+      private-key-location: ${JWT_PRIVATE_KEY_LOCATION:file:./secrets/jwt/private.pem}
+      public-key-location: ${JWT_PUBLIC_KEY_LOCATION:file:./secrets/jwt/public.pem}
+
+    bootstrap:
+      enabled: ${ADMIN_BOOTSTRAP_ENABLED:false}
+      username: ${ADMIN_BOOTSTRAP_USERNAME:}
+      password: ${ADMIN_BOOTSTRAP_PASSWORD:}
+      first-name: ${ADMIN_BOOTSTRAP_FIRST_NAME:}
+      last-name: ${ADMIN_BOOTSTRAP_LAST_NAME:}
+      id-number: ${ADMIN_BOOTSTRAP_ID_NUMBER:}
+
+    session:
+      refresh-token-ttl: 7d
+      absolute-session-ttl: 30d
+      refresh-token-size: 32
+
+    locking:
+      user-lock-timeout: 5s
+
+    cookie:
+      name: northgate_refresh
+      secure: ${AUTH_COOKIE_SECURE:true}
+      same-site: Strict
+      path: /api/auth
+
+  platform:
+    idempotency:
+      retention: 24h
+      lock-timeout: 5s
+      retry:
+        max-attempts: 3
+        backoff: 25ms
+      cleanup:
+        enabled: true
+        interval: 15m
+        batch-size: 500
+
+    messaging:
+      exchange: northgate.events
+      dead-letter-exchange: northgate.dlx
+
+      quote:
+        queue: northgate.quote.projection
+        routing-key: "quote.#"
+        dead-letter-queue: northgate.quote.projection.dlq
+        dead-letter-routing-key: quote.projection.failed
+
+      policy:
+        queue: northgate.policy.projection
+        routing-key: "policy.#"
+        dead-letter-queue: northgate.policy.projection.dlq
+        dead-letter-routing-key: policy.projection.failed
+
+      publisher:
+        enabled: ${OUTBOX_PUBLISHER_ENABLED:false}
+        batch-size: 20
+        polling-interval: 1s
+        confirm-timeout: 5s
+        lease-duration: 30s
+        max-attempts: ${OUTBOX_PUBLISHER_MAX_ATTEMPTS:10}
+        initial-retry-delay: ${OUTBOX_PUBLISHER_INITIAL_RETRY_DELAY:1s}
+        max-retry-delay: ${OUTBOX_PUBLISHER_MAX_RETRY_DELAY:60s}
+
+      # Refreshes the northgate.outbox.* gauges (one aggregate query).
+      monitoring:
+        enabled: true
+        interval: 30s
+
+  # CQRS read model (ADR 0003, ADR 0004)
+  projection:
+    checkpoint-lock-timeout: 5s
+    stalled-threshold: 5m
+
+    consumers:
+      enabled: ${PROJECTION_CONSUMERS_ENABLED:false}
+      quote-queue: ${northgate.platform.messaging.quote.queue}
+      policy-queue: ${northgate.platform.messaging.policy.queue}
+      concurrency: 1
+      max-concurrency: 4
+      prefetch: 10
+      max-attempts: ${PROJECTION_CONSUMER_MAX_ATTEMPTS:5}
+      initial-backoff: ${PROJECTION_CONSUMER_INITIAL_BACKOFF:500ms}
+      max-backoff: ${PROJECTION_CONSUMER_MAX_BACKOFF:8s}
+
+    query:
+      default-page-size: 20
+      max-page-size: 100
+
   market:
     market-id: EXERCISE_EUR
     version: 1
@@ -37,6 +132,19 @@ spring:
   application:
     name: northgate-insurance
 
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+  # The outbox publisher, its monitoring and the idempotency cleanup run on
+  # separate scheduler threads, so a slow broker never delays the cleanup.
+  task:
+    scheduling:
+      pool:
+        size: 4
+      shutdown:
+        await-termination: true
+        await-termination-period: 20s
+
   web:
     error:
       include-message: never
@@ -48,6 +156,11 @@ spring:
     url: "${DB_URL:jdbc:postgresql://127.0.0.1:5432/northgate?sslmode=disable}"
     username: ${DB_USERNAME:northgate}
     password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+      connection-timeout: 5000 # milliseconds (Hikari binds a raw long)
+      max-lifetime: 1800000 # milliseconds = 30 minutes
 
   jpa:
     open-in-view: false
@@ -66,17 +179,73 @@ spring:
     validate-on-migrate: true
     clean-disabled: true
 
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:northgate}
+    password: ${RABBITMQ_PASSWORD}
+    virtual-host: ${RABBITMQ_VHOST:northgate}
+
+    dynamic: true
+
+    connection-timeout: 5s
+    requested-heartbeat: 30s
+
+    publisher-confirm-type: correlated
+    publisher-returns: true
+
+    template:
+      mandatory: true
+      retry:
+        enabled: false
+
+    ssl:
+      enabled: ${RABBITMQ_SSL_ENABLED:false}
+
+server:
+  shutdown: graceful
+
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: ${MANAGEMENT_ENDPOINTS:health,info}
 
   endpoint:
     health:
       show-details: never
       probes:
         enabled: true
+      # Readiness covers what business commands need (PostgreSQL). RabbitMQ
+      # only carries asynchronous projections: a broker outage must not take
+      # the API out of the load balancer (outbox rows wait as PENDING).
+      group:
+        readiness:
+          include: readinessState,db
+        liveness:
+          include: livenessState
 logging:
   pattern:
     level: "%5p [correlationId=%X{correlationId:-none}]"
+
+  level:
+    org.springframework.amqp: INFO
+
+# Phase 6.24: OpenAPI / Swagger UI. Disabled by default; enable only in local
+# or protected environments. Access tokens are never persisted by Swagger UI.
+springdoc:
+  api-docs:
+    enabled: ${OPENAPI_ENABLED:false}
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: ${SWAGGER_UI_ENABLED:false}
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    persist-authorization: false
+    display-request-duration: true
+    try-it-out-enabled: false
+  default-produces-media-type: application/json
+  paths-to-match: /api/**
+  show-actuator: false
+  writer-with-order-by-keys: true

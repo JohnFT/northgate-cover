@@ -149,6 +149,50 @@ public class UserCredentials {
                 return credentials;
         }
 
+        /**
+         * Creates credentials on behalf of the system (no human actor), such as
+         * those of the initial administrator provisioned at startup. The
+         * creation event carries no performer and is audited as
+         * {@code SYSTEM}.
+         */
+        public static UserCredentials createBySystem(
+                        UserId userId,
+                        PasswordHash passwordHash,
+                        Set<Role> roles,
+                        String reason,
+                        Instant now) {
+                Objects.requireNonNull(
+                                now,
+                                "Operation date is required");
+
+                if (reason == null || reason.isBlank()) {
+                        throw new IllegalArgumentException(
+                                        "Reason is required");
+                }
+
+                UserCredentials credentials = new UserCredentials(
+                                userId,
+                                passwordHash,
+                                roles,
+                                0,
+                                null,
+                                now,
+                                now,
+                                1L);
+
+                credentials.registerEvent(
+                                new UserCredentialsCreated(
+                                                UUID.randomUUID(),
+                                                credentials.userId.value(),
+                                                credentials.version,
+                                                now,
+                                                credentials.getRoles(),
+                                                null,
+                                                reason.strip()));
+
+                return credentials;
+        }
+
         private static void validateAuditInformation(
                         UserId performedBy,
                         String reason,

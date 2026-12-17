@@ -1,0 +1,258 @@
+asyncapi: 3.0.0
+info:
+  title: Northgate Cover integration events
+  version: 2.0.0
+  description: |
+    Integration events published from the transactional outbox to RabbitMQ with publisher
+    confirms (at-least-once). Envelope schema 2 adds versionEventCount (ADR 0004).
+    Schema 1 messages remain valid for consumers. See docs/messaging/event-contracts.md.
+defaultContentType: application/json
+servers:
+  rabbitmq:
+    host: rabbitmq.example.internal:5672
+    protocol: amqp
+    protocolVersion: 0-9-1
+    description: Placeholder host; configure with RABBITMQ_HOST / RABBITMQ_PORT / RABBITMQ_VHOST.
+channels:
+  quoteEvents:
+    address: 'quote.#'
+    description: Quote lifecycle events on exchange northgate.events, consumed by northgate.quote.projection.
+    messages:
+      QuoteCreated: { $ref: '#/components/messages/QuoteCreated' }
+      QuoteApproved: { $ref: '#/components/messages/QuoteApproved' }
+      QuoteRejected: { $ref: '#/components/messages/QuoteRejected' }
+      QuoteIssued: { $ref: '#/components/messages/QuoteIssued' }
+    bindings:
+      amqp:
+        is: routingKey
+        exchange: { name: northgate.events, type: topic, durable: true, autoDelete: false, vhost: northgate }
+  policyEvents:
+    address: 'policy.#'
+    description: Policy lifecycle and premium ledger events on exchange northgate.events.
+    messages:
+      PolicyIssued: { $ref: '#/components/messages/PolicyIssued' }
+      PolicyEndorsed: { $ref: '#/components/messages/PolicyEndorsed' }
+      CancellationScheduled: { $ref: '#/components/messages/CancellationScheduled' }
+      CancellationWithdrawn: { $ref: '#/components/messages/CancellationWithdrawn' }
+      PolicyPremiumMovementsRegistered: { $ref: '#/components/messages/PolicyPremiumMovementsRegistered' }
+    bindings:
+      amqp:
+        is: routingKey
+        exchange: { name: northgate.events, type: topic, durable: true, autoDelete: false, vhost: northgate }
+operations:
+  publishQuoteEvents:
+    action: send
+    channel: { $ref: '#/channels/quoteEvents' }
+  publishPolicyEvents:
+    action: send
+    channel: { $ref: '#/channels/policyEvents' }
+  projectQuoteEvents:
+    action: receive
+    channel: { $ref: '#/channels/quoteEvents' }
+    description: Queue northgate.quote.projection; poison messages go to northgate.quote.projection.dlq.
+  projectPolicyEvents:
+    action: receive
+    channel: { $ref: '#/channels/policyEvents' }
+    description: Queue northgate.policy.projection; poison messages go to northgate.policy.projection.dlq.
+components:
+  messageTraits:
+    envelope:
+      headers:
+        type: object
+        properties:
+          x-schema-version: { type: integer, enum: [1, 2] }
+          x-aggregate-type: { type: string, enum: [QUOTE, POLICY, Quote] }
+          x-aggregate-id: { type: string, format: uuid }
+          x-aggregate-version: { type: integer, minimum: 1 }
+          x-event-sequence: { type: integer, minimum: 1 }
+          x-version-event-count: { type: integer, minimum: 1, description: Present for schema 2 }
+          x-causation-id: { type: string, format: uuid }
+      correlationId:
+        location: $message.header#/correlation_id
+      bindings:
+        amqp:
+          deliveryMode: 2
+  schemas:
+    Envelope:
+      type: object
+      required: [eventId, eventType, schemaVersion, aggregateType, aggregateId, aggregateVersion,
+        eventSequence, occurredAt, correlationId, causationId, routingKey, payload]
+      properties:
+        eventId: { type: string, format: uuid, description: Also the AMQP message-id; deduplication key }
+        eventType: { type: string }
+        schemaVersion: { type: integer, enum: [1, 2] }
+        aggregateType: { type: string }
+        aggregateId: { type: string, format: uuid }
+        aggregateVersion: { type: integer, minimum: 1 }
+        eventSequence: { type: integer, minimum: 1 }
+        versionEventCount: { type: integer, minimum: 1, description: 'Required when schemaVersion >= 2; absent for 1' }
+        occurredAt: { type: string, format: date-time }
+        correlationId: { type: string, format: uuid }
+        causationId: { type: string, format: uuid }
+        routingKey: { type: string }
+        payload: { type: object }
+    Decimal:
+      type: number
+      description: Decimal amount; parse as BigDecimal, never as binary floating point.
+    QuoteCreatedPayload:
+      type: object
+      properties:
+        businessName: { type: string }
+        businessType: { type: string, enum: [OFFICE, RETAIL_SHOP, RESTAURANT, WORKSHOP] }
+        insuredValue: { $ref: '#/components/schemas/Decimal' }
+        annualPremium: { $ref: '#/components/schemas/Decimal' }
+        currency: { type: string, example: EUR }
+        startDate: { type: string, format: date }
+        expiredAt: { type: string, format: date-time }
+        status: { type: string, enum: [OPEN] }
+        reviewStatus: { type: string, enum: [NOT_REQUIRED, PENDING] }
+        marketId: { type: string }
+        marketVersion: { type: integer }
+    ReviewPayload:
+      type: object
+      properties:
+        reviewStatus: { type: string, enum: [APPROVED, REJECTED] }
+    QuoteIssuedPayload:
+      type: object
+      properties:
+        policyId: { type: string, format: uuid }
+        status: { type: string, enum: [ISSUED] }
+    PolicyIssuedPayload:
+      type: object
+      properties:
+        policyId: { type: string, format: uuid }
+        quoteId: { type: string, format: uuid }
+        policyNumber: { type: string }
+        businessName: { type: string }
+        businessType: { type: string }
+        insuredValue: { $ref: '#/components/schemas/Decimal' }
+        annualPremium: { $ref: '#/components/schemas/Decimal' }
+        currency: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        versionNumber: { type: integer }
+        marketId: { type: string }
+        marketVersion: { type: integer }
+        issuedAt: { type: string, format: date-time }
+        issuedBy: { type: string, format: uuid }
+        reason: { type: string }
+    PolicyEndorsedPayload:
+      type: object
+      properties:
+        policyId: { type: string, format: uuid }
+        versionNumber: { type: integer }
+        previousVersionNumber: { type: integer }
+        previousInsuredValue: { $ref: '#/components/schemas/Decimal' }
+        newInsuredValue: { $ref: '#/components/schemas/Decimal' }
+        previousAnnualPremium: { $ref: '#/components/schemas/Decimal' }
+        newAnnualPremium: { $ref: '#/components/schemas/Decimal' }
+        currency: { type: string }
+        effectiveDate: { type: string, format: date }
+        performedBy: { type: string, format: uuid }
+        reason: { type: string }
+    CancellationScheduledPayload:
+      type: object
+      properties:
+        policyId: { type: string, format: uuid }
+        cancellationId: { type: string, format: uuid }
+        effectiveDate: { type: string, format: date }
+        requestedAt: { type: string, format: date-time }
+        requestedBy: { type: string, format: uuid }
+        reason: { type: string }
+    CancellationWithdrawnPayload:
+      type: object
+      properties:
+        policyId: { type: string, format: uuid }
+        cancellationId: { type: string, format: uuid }
+        effectiveDate: { type: string, format: date }
+        withdrawnAt: { type: string, format: date-time }
+        withdrawnBy: { type: string, format: uuid }
+        withdrawalReason: { type: string }
+    PremiumMovementsPayload:
+      type: object
+      properties:
+        policyId: { type: string, format: uuid }
+        movementCount: { type: integer }
+        movements:
+          type: array
+          items:
+            type: object
+            properties:
+              movementId: { type: string, format: uuid }
+              policyId: { type: string, format: uuid }
+              type: { type: string, enum: [ISSUE, ENDORSEMENT, CANCELLATION, CANCELLATION_REVERSAL, ADJUSTMENT] }
+              amount: { $ref: '#/components/schemas/Decimal' }
+              currency: { type: string }
+              effectiveDate: { type: string, format: date }
+              createdAt: { type: string, format: date-time }
+              performedBy: { type: string, format: uuid }
+              reason: { type: string }
+              policyVersionNumber: { type: [integer, 'null'] }
+              cancellationId: { type: [string, 'null'], format: uuid }
+              relatedMovementId: { type: [string, 'null'], format: uuid }
+              aggregateVersion: { type: integer }
+  messages:
+    QuoteCreated:
+      name: QuoteCreated
+      title: quote.quote.created
+      traits: [{ $ref: '#/components/messageTraits/envelope' }]
+      payload:
+        allOf: [{ $ref: '#/components/schemas/Envelope' },
+          { properties: { payload: { $ref: '#/components/schemas/QuoteCreatedPayload' } } }]
+    QuoteApproved:
+      name: QuoteApproved
+      title: quote.quote.approved
+      traits: [{ $ref: '#/components/messageTraits/envelope' }]
+      payload:
+        allOf: [{ $ref: '#/components/schemas/Envelope' },
+          { properties: { payload: { $ref: '#/components/schemas/ReviewPayload' } } }]
+    QuoteRejected:
+      name: QuoteRejected
+      title: quote.quote.rejected
+      summary: Schema 1 messages carry eventType QuoteCreated on this routing key (legacy defect).
+      traits: [{ $ref: '#/components/messageTraits/envelope' }]
+      payload:
+        allOf: [{ $ref: '#/components/schemas/Envelope' },
+          { properties: { payload: { $ref: '#/components/schemas/ReviewPayload' } } }]
+    QuoteIssued:
+      name: QuoteIssued
+      title: quote.quote.issued
+      traits: [{ $ref: '#/components/messageTraits/envelope' }]
+      payload:
+        allOf: [{ $ref: '#/components/schemas/Envelope' },
+          { properties: { payload: { $ref: '#/components/schemas/QuoteIssuedPayload' } } }]
+    PolicyIssued:
+      name: PolicyIssued
+      title: policy.policy.issued
+      traits: [{ $ref: '#/components/messageTraits/envelope' }]
+      payload:
+        allOf: [{ $ref: '#/components/schemas/Envelope' },
+          { properties: { payload: { $ref: '#/components/schemas/PolicyIssuedPayload' } } }]
+    PolicyEndorsed:
+      name: PolicyEndorsed
+      title: policy.policy.endorsed
+      traits: [{ $ref: '#/components/messageTraits/envelope' }]
+      payload:
+        allOf: [{ $ref: '#/components/schemas/Envelope' },
+          { properties: { payload: { $ref: '#/components/schemas/PolicyEndorsedPayload' } } }]
+    CancellationScheduled:
+      name: CancellationScheduled
+      title: policy.cancellation.scheduled
+      traits: [{ $ref: '#/components/messageTraits/envelope' }]
+      payload:
+        allOf: [{ $ref: '#/components/schemas/Envelope' },
+          { properties: { payload: { $ref: '#/components/schemas/CancellationScheduledPayload' } } }]
+    CancellationWithdrawn:
+      name: CancellationWithdrawn
+      title: policy.cancellation.withdrawn
+      traits: [{ $ref: '#/components/messageTraits/envelope' }]
+      payload:
+        allOf: [{ $ref: '#/components/schemas/Envelope' },
+          { properties: { payload: { $ref: '#/components/schemas/CancellationWithdrawnPayload' } } }]
+    PolicyPremiumMovementsRegistered:
+      name: PolicyPremiumMovementsRegistered
+      title: policy.premium.movements.registered
+      traits: [{ $ref: '#/components/messageTraits/envelope' }]
+      payload:
+        allOf: [{ $ref: '#/components/schemas/Envelope' },
+          { properties: { payload: { $ref: '#/components/schemas/PremiumMovementsPayload' } } }]

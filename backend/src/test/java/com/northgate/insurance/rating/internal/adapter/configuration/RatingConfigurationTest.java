@@ -14,13 +14,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.northgate.insurance.support.ApplicationIntegrationTest;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
 @DisplayName("Rating Configuration Integration")
-class RatingConfigurationTest {
+class RatingConfigurationTest extends ApplicationIntegrationTest {
 
     @Autowired
     private MarketConfigurationProviderInterface provider;

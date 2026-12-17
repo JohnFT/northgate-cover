@@ -1,0 +1,2063 @@
+openapi: 3.1.0
+info:
+  description: |-
+    Small Business Insurance Management API
+
+    * **Authentication**: `POST /api/auth/login` returns a short-lived access token (send it as `Authorization: Bearer <token>`) and sets the refresh token in an HttpOnly cookie that JavaScript never reads. Login, refresh and logout require the CSRF token from `GET /api/auth/csrf` (header `X-XSRF-TOKEN`).
+    * **Idempotency**: every state-changing business command requires an `Idempotency-Key` header (UUID v4). Retrying with the same key and request returns the original response with `Idempotency-Replayed: true`.
+    * **Errors**: RFC 9457 Problem Details with a stable `code`, `correlationId` and `timestamp`.
+    * **Consistency**: query endpoints read an eventually consistent CQRS read model. Compare `projectedAggregateVersion` with the `aggregateVersion` a command returned.
+    * **Money**: decimal JSON numbers plus an ISO 4217 currency, never binary floating point.
+  title: Northgate Cover API
+  version: 1.0.0
+servers:
+- description: Same origin
+  url: /
+tags:
+- description: "Login, token refresh, logout, profile"
+  name: Authentication
+- description: "Quote creation, review and queries"
+  name: Quotations
+- description: "Issuance, endorsements, cancellation, queries"
+  name: Policies
+- description: "Administrator: integration event publication status and audited replay"
+  name: Outbox Operations
+- description: "Administrator: read model monitoring and rebuild"
+  name: Projection Operations
+paths:
+  /api/auth/change-password:
+    post:
+      description: "Changes the password of the authenticated user, revokes the user's\
+        \ sessions and clears the refresh cookie; the client must log in again."
+      operationId: changePassword
+      parameters:
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+        required: true
+      responses:
+        "204":
+          description: Password changed
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+      summary: Change password
+      tags:
+      - Authentication
+  /api/auth/csrf:
+    get:
+      description: "Sets the XSRF-TOKEN cookie. Send its value in the X-XSRF-TOKEN\
+        \ header on login, refresh and logout. Bearer-authenticated business endpoints\
+        \ do not need it."
+      operationId: csrf
+      parameters:
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "204":
+          description: CSRF cookie set
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+      summary: Obtain the CSRF token
+      tags:
+      - Authentication
+  /api/auth/login:
+    post:
+      description: "Authenticates with username and password. Returns the access token\
+        \ in the body and sets the refresh token as an HttpOnly cookie (SameSite=Strict,\
+        \ Secure by default, path /api/auth); the refresh token never appears in the\
+        \ body. Requires the X-XSRF-TOKEN header from GET /api/auth/csrf. Failed attempts\
+        \ return the same generic error."
+      operationId: login
+      parameters:
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+          description: Authenticated
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      summary: Log in
+      tags:
+      - Authentication
+  /api/auth/logout:
+    post:
+      description: Revokes the session of the refresh token cookie (if any) and clears
+        the cookie. Requires the X-XSRF-TOKEN header.
+      operationId: logout
+      parameters:
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "204":
+          description: Logged out
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      summary: Log out
+      tags:
+      - Authentication
+  /api/auth/me:
+    get:
+      description: "Profile, roles and effective permissions of the authenticated\
+        \ user. Use it to drive UI visibility; the server still authorizes every request."
+      operationId: me
+      parameters:
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUserResponse"
+          description: Current user
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+      - bearerAuth: []
+      summary: Current user
+      tags:
+      - Authentication
+  /api/auth/refresh:
+    post:
+      description: "Rotates the refresh token cookie and returns a new access token.\
+        \ Requires the X-XSRF-TOKEN header. Presenting an already rotated refresh\
+        \ token is treated as theft: the session is revoked. Every refresh failure\
+        \ returns the same generic 401 AUTHENTICATION_FAILED."
+      operationId: refresh
+      parameters:
+      - in: cookie
+        name: northgate_refresh
+        required: false
+        schema:
+          type: string
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshTokenResponse"
+          description: Token rotated
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      summary: Refresh the access token
+      tags:
+      - Authentication
+  /api/operations/outbox:
+    get:
+      description: "Message counts by publication status, age of the oldest unpublished\
+        \ message and whether this instance runs the publisher. Requires **OUTBOX_READ**."
+      operationId: status
+      parameters:
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutboxStatusSummary"
+          description: Outbox status
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+      summary: Outbox status
+      tags:
+      - Outbox Operations
+  /api/operations/outbox/failed:
+    get:
+      description: "Envelope metadata and last error of messages that exhausted their\
+        \ publication attempts or failed permanently, oldest first. Payloads are never\
+        \ exposed. Requires **OUTBOX_READ**."
+      operationId: failed
+      parameters:
+      - description: Maximum results (1-200)
+        example: 50
+        in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OutboxMessageSummary"
+          description: Failed messages
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+      summary: List FAILED messages
+      tags:
+      - Outbox Operations
+  /api/operations/outbox/{eventId}/replay:
+    post:
+      description: |-
+        Resets one FAILED message to PENDING with a fresh attempt budget. The event id and the immutable event content are preserved; the payload cannot be modified. An immutable audit record with the actor, time, reason, previous attempts and previous error is written in the same transaction. Requires **OUTBOX_REPLAY**.
+
+        Audit-only events (routing keys `user.*` and `identity.*`, including rows retired with RETIRED_ROUTE) are never replayable: 409 OUTBOX_MESSAGE_NOT_REPLAYABLE. The failed-message list flags each message with `replayable`.
+
+        Naturally idempotent: replaying a message that is no longer FAILED returns 409 OUTBOX_MESSAGE_NOT_FAILED, so no Idempotency-Key is needed.
+      operationId: replay
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutboxReplayResult"
+          description: Message replayed
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: Replay a FAILED message
+      tags:
+      - Outbox Operations
+  /api/operations/projections/checkpoints/{aggregateId}:
+    get:
+      description: Last fully applied aggregate version of one aggregate in each projection.
+        Requires **PROJECTION_ADMINISTER**.
+      operationId: checkpoints
+      parameters:
+      - in: path
+        name: aggregateId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProjectionCheckpointSummary"
+          description: Checkpoints (empty when never projected)
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+      summary: Get projection checkpoints
+      tags:
+      - Projection Operations
+  /api/operations/projections/rebuild:
+    post:
+      description: "**Destructive.** Truncates the read model and replays every integration\
+        \ event recorded in the outbox through the idempotent projection processor.\
+        \ Synchronous; queries may return partial data until it finishes. The request\
+        \ is audited (actor, time, reason). One rebuild per instance at a time (409\
+        \ CONCURRENT_MODIFICATION otherwise). Requires **PROJECTION_ADMINISTER**."
+      operationId: rebuild
+      parameters:
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RebuildReport"
+          description: Rebuild report
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: Rebuild the read model
+      tags:
+      - Projection Operations
+  /api/operations/projections/stalled:
+    get:
+      description: Aggregates whose staged events have waited longer than the stalled
+        threshold because a version or event sequence is missing. Requires **PROJECTION_ADMINISTER**.
+      operationId: stalled
+      parameters:
+      - description: Maximum results (1-500)
+        example: 50
+        in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StalledAggregateSummary"
+          description: "Stalled aggregates, oldest first"
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+      summary: List stalled aggregates
+      tags:
+      - Projection Operations
+  /api/policies:
+    get:
+      description: |-
+        Paginated policy search, newest first (issuedAt DESC, policyId DESC). Requires **POLICY_READ**.
+
+        * `policyNumber`: exact match.
+        * `businessName`: case-insensitive prefix.
+        * `status`: evaluated for `asOf`. **ACTIVE means "in force"** and also returns policies whose cancellation is scheduled for a later date (their displayed status is CANCELLATION_SCHEDULED). The other values match the displayed status exactly.
+      operationId: search_1
+      parameters:
+      - description: "PENDING, ACTIVE, CANCELLATION_SCHEDULED, CANCELLED or EXPIRED"
+        in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - description: Exact policy number
+        example: POL-2027-000123
+        in: query
+        name: policyNumber
+        required: false
+        schema:
+          type: string
+      - description: Case-insensitive business name prefix
+        in: query
+        name: businessName
+        required: false
+        schema:
+          type: string
+      - description: "OFFICE, RETAIL_SHOP, RESTAURANT or WORKSHOP"
+        in: query
+        name: businessType
+        required: false
+        schema:
+          type: string
+      - description: Policy issued from this quote
+        in: query
+        name: quoteId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - description: "Business date for status evaluation (ISO-8601, default today)"
+        in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      - description: Zero-based page index
+        example: 0
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - description: "Page size (default 20, maximum 100)"
+        example: 20
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponsePolicySummary"
+          description: Page of policies
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+      summary: Search policies
+      tags:
+      - Policies
+  /api/policies/{id}:
+    get:
+      description: "Policy summary evaluated for `asOf`, latest cancellation and complete\
+        \ version history. Requires **POLICY_READ**. A policy issued moments ago may\
+        \ not be projected yet (404)."
+      operationId: findById_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: "Business date for status evaluation (ISO-8601, default today)"
+        in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyDetails"
+          description: Projected policy
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+      summary: Get policy details
+      tags:
+      - Policies
+  /api/policies/{id}/cancel:
+    post:
+      description: Schedules the cancellation of an in-force policy on an effective
+        date and records a prorated refund (CANCELLATION movement). Requires POLICY_CANCEL.
+      operationId: cancelPolicy
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: UUID v4 identifying this command; reuse it unchanged on retries
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelPolicyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancelPolicyResponse"
+          description: Cancellation scheduled
+          headers:
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+              style: simple
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: Schedule a cancellation
+      tags:
+      - Policies
+  /api/policies/{id}/cancellation/withdraw:
+    post:
+      description: Withdraws a cancellation that is not yet effective; the refund
+        is reversed by a compensating CANCELLATION_REVERSAL movement. Requires POLICY_WITHDRAW_CANCELLATION.
+      operationId: withdrawCancellation
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: UUID v4 identifying this command; reuse it unchanged on retries
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawCancellationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithdrawCancellationResponse"
+          description: Cancellation withdrawn
+          headers:
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+              style: simple
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: Withdraw a scheduled cancellation
+      tags:
+      - Policies
+  /api/policies/{id}/endorsements:
+    post:
+      description: "Changes the insured value from an effective date, creating a new\
+        \ immutable policy version and a prorated ENDORSEMENT movement (actual days,\
+        \ inclusive dates). Requires POLICY_ENDORSE."
+      operationId: endorsePolicy
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: UUID v4 identifying this command; reuse it unchanged on retries
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EndorsePolicyRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EndorsePolicyResponse"
+          description: Endorsement recorded
+          headers:
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+              style: simple
+            Location:
+              description: URI of the created resource
+              schema:
+                type: string
+              style: simple
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: Endorse a policy
+      tags:
+      - Policies
+  /api/policies/{id}/movements:
+    get:
+      description: "Immutable financial movement history of a policy, in ledger order\
+        \ (aggregate version, creation time). Requires **POLICY_READ**."
+      operationId: findMovements
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: Zero-based page index
+        example: 0
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - description: "Page size (default 20, maximum 100)"
+        example: 20
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponsePremiumMovement"
+          description: Page of movements
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+      summary: List premium movements
+      tags:
+      - Policies
+  /api/quotes:
+    get:
+      description: |-
+        Paginated quote search over the read model, newest first (createdAt DESC, quoteId DESC).
+
+        Requires permission **QUOTE_READ**. `status=EXPIRED` is derived from the validity end at query time. `businessName` is a case-insensitive prefix match.
+      operationId: search
+      parameters:
+      - description: "OPEN, ISSUED or EXPIRED"
+        in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - description: "NOT_REQUIRED, PENDING, APPROVED or REJECTED"
+        in: query
+        name: reviewStatus
+        required: false
+        schema:
+          type: string
+      - description: "OFFICE, RETAIL_SHOP, RESTAURANT or WORKSHOP"
+        in: query
+        name: businessType
+        required: false
+        schema:
+          type: string
+      - description: Case-insensitive business name prefix
+        in: query
+        name: businessName
+        required: false
+        schema:
+          type: string
+      - description: Zero-based page index
+        example: 0
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - description: "Page size (default 20, maximum 100)"
+        example: 20
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponseQuoteView"
+          description: Page of quotes
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+      summary: Search quotes
+      tags:
+      - Quotations
+    post:
+      description: Rates the business with the active market configuration and creates
+        an OPEN quote. Requires QUOTE_CREATE. High-risk combinations are routed to
+        manual review.
+      operationId: createQuote
+      parameters:
+      - description: UUID v4 identifying this command; reuse it unchanged on retries
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateQuoteRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateQuoteResponse"
+          description: Quote created
+          headers:
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+              style: simple
+            Location:
+              description: URI of the created resource
+              schema:
+                type: string
+              style: simple
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: Create a quote
+      tags:
+      - Quotations
+  /api/quotes/{id}:
+    get:
+      description: |-
+        Projected quote by id. Requires permission **QUOTE_READ**.
+
+        A quote created moments ago may not be projected yet (404 QUOTE_NOT_FOUND): poll with bounded backoff until it appears and `projectedAggregateVersion` >= the version returned by the command.
+      operationId: findById
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteView"
+          description: Projected quote
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+      summary: Get a quote
+      tags:
+      - Quotations
+  /api/quotes/{id}/approve:
+    post:
+      description: Approves a quote whose review is PENDING. Requires QUOTE_APPROVE.
+        The reason is recorded in the audit log.
+      operationId: approveQuote
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: UUID v4 identifying this command; reuse it unchanged on retries
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveQuoteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApproveQuoteResponse"
+          description: Quote approved
+          headers:
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+              style: simple
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: Approve a quote under review
+      tags:
+      - Quotations
+  /api/quotes/{id}/issue:
+    post:
+      description: "Issues a policy from a valid, unexpired quote (approved when review\
+        \ was required). Requires POLICY_ISSUE. Charges the full annual premium as\
+        \ an ISSUE ledger movement. A quote is issued at most once."
+      operationId: issuePolicy
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: UUID v4 identifying this command; reuse it unchanged on retries
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssuePolicyRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuePolicyResponse"
+          description: Policy issued
+          headers:
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+              style: simple
+            Location:
+              description: URI of the created resource
+              schema:
+                type: string
+              style: simple
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: Issue a policy from a quote
+      tags:
+      - Policies
+  /api/quotes/{id}/reject:
+    post:
+      description: Rejects a quote whose review is PENDING; it can no longer be issued.
+        Requires QUOTE_REJECT. The reason is recorded in the audit log.
+      operationId: rejectQuote
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: UUID v4 identifying this command; reuse it unchanged on retries
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectQuoteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RejectQuoteResponse"
+          description: Quote rejected
+          headers:
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+              style: simple
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: Reject a quote under review
+      tags:
+      - Quotations
+components:
+  headers:
+    Idempotency-Replayed:
+      description: Present with value true when the response is a stored replay
+      schema:
+        type: string
+        enum:
+        - "true"
+    X-Correlation-ID:
+      description: Correlation id of the request
+      schema:
+        type: string
+  parameters:
+    CorrelationId:
+      description: "Optional request correlation id (generated when absent, echoed\
+        \ in the response and in Problem Details)"
+      in: header
+      name: X-Correlation-ID
+      required: false
+      schema:
+        type: string
+        maxLength: 128
+    IdempotencyKey:
+      description: "Client-generated UUID v4, reused unchanged on every retry of the\
+        \ same command. Reusing it with a different request returns 409 IDEMPOTENCY_CONFLICT."
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    BadRequest:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+      description: "Invalid request: VALIDATION_ERROR (with field errors), INVALID_REQUEST\
+        \ (for example a missing or non-UUID-v4 Idempotency-Key) or a domain validation\
+        \ code"
+    Conflict:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+      description: "Conflict with the current state: a business rule code, CONCURRENT_MODIFICATION,\
+        \ or IDEMPOTENCY_CONFLICT (key reused with a different request)"
+    Forbidden:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+      description: Authenticated but lacking the required permission
+    NotFound:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+      description: Resource not found (or not projected yet)
+    Unauthorized:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+      description: "Missing, invalid or expired access token"
+  schemas:
+    ApproveQuoteRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - reason
+    ApproveQuoteResponse:
+      type: object
+      properties:
+        aggregateVersion:
+          type: integer
+          format: int64
+        quoteId:
+          type: string
+          format: uuid
+    CancelPolicyRequest:
+      type: object
+      properties:
+        effectiveDate:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - effectiveDate
+      - reason
+    CancelPolicyResponse:
+      type: object
+      properties:
+        aggregateVersion:
+          type: integer
+          format: int64
+        cancellationId:
+          type: string
+          format: uuid
+        currency:
+          type: string
+        effectiveDate:
+          type: string
+          format: date
+        financialImpact:
+          type: number
+        policyId:
+          type: string
+          format: uuid
+        refund:
+          type: number
+        status:
+          type: string
+    ChangePasswordRequest:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          maxLength: 128
+          minLength: 0
+        newPassword:
+          type: string
+          maxLength: 128
+          minLength: 0
+      required:
+      - currentPassword
+      - newPassword
+    CreateQuoteRequest:
+      type: object
+      properties:
+        businessName:
+          type: string
+          maxLength: 255
+          minLength: 0
+        businessType:
+          type: string
+          enum:
+          - OFFICE
+          - RETAIL_SHOP
+          - RESTAURANT
+          - WORKSHOP
+        insuredValue:
+          type: number
+          exclusiveMinimum: 0
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+        startDate:
+          type: string
+          format: date
+        validityDays:
+          type: integer
+          format: int32
+          maximum: 30
+          minimum: 1
+      required:
+      - businessName
+      - businessType
+      - insuredValue
+      - reason
+      - startDate
+    CreateQuoteResponse:
+      type: object
+      properties:
+        aggregateVersion:
+          type: integer
+          format: int64
+        quoteId:
+          type: string
+          format: uuid
+    CurrentUserResponse:
+      type: object
+      properties:
+        firstName:
+          type: string
+        fullName:
+          type: string
+        lastName:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+        roles:
+          type: array
+          items:
+            type: string
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+    EndorsePolicyRequest:
+      type: object
+      properties:
+        effectiveDate:
+          type: string
+          format: date
+        insuredValue:
+          type: number
+          exclusiveMinimum: 0
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - effectiveDate
+      - insuredValue
+      - reason
+    EndorsePolicyResponse:
+      type: object
+      properties:
+        aggregateVersion:
+          type: integer
+          format: int64
+        annualPremium:
+          type: number
+        currency:
+          type: string
+        effectiveDate:
+          type: string
+          format: date
+        financialImpact:
+          type: number
+        policyId:
+          type: string
+          format: uuid
+        policyVersionNumber:
+          type: integer
+          format: int64
+    IssuePolicyRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - reason
+    IssuePolicyResponse:
+      type: object
+      properties:
+        aggregateVersion:
+          type: integer
+          format: int64
+        policyId:
+          type: string
+          format: uuid
+    LoginRequest:
+      type: object
+      properties:
+        password:
+          type: string
+          maxLength: 128
+          minLength: 0
+        username:
+          type: string
+          maxLength: 100
+          minLength: 0
+      required:
+      - password
+      - username
+    LoginResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        expiresIn:
+          type: integer
+          format: int64
+        sessionExpiresAt:
+          type: string
+          format: date-time
+        tokenType:
+          type: string
+        userId:
+          type: string
+          format: uuid
+    Money:
+      type: object
+      description: "Monetary amount with its ISO 4217 currency. Amounts are JSON numbers\
+        \ with the currency's minor-unit scale (2 decimals for EUR) and must be handled\
+        \ as decimals, never as binary floats."
+      properties:
+        amount:
+          type: number
+          description: Decimal amount
+          example: 2244.0
+        currency:
+          type: string
+          description: ISO 4217 currency code
+          example: EUR
+    OperationReasonRequest:
+      type: object
+      description: "Mandatory operator justification, recorded in the immutable audit\
+        \ log together with the actor and the time."
+      properties:
+        reason:
+          type: string
+          example: Queue binding corrected in change CHG-1234; republishing
+          maxLength: 500
+          minLength: 0
+      required:
+      - reason
+    OutboxMessageSummary:
+      type: object
+      properties:
+        aggregateId:
+          type: string
+          format: uuid
+        aggregateType:
+          type: string
+        aggregateVersion:
+          type: integer
+          format: int64
+        attempts:
+          type: integer
+          format: int32
+        correlationId:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        eventSequence:
+          type: integer
+          format: int32
+        eventType:
+          type: string
+        lastError:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        replayable:
+          type: boolean
+        routingKey:
+          type: string
+        schemaVersion:
+          type: integer
+          format: int32
+    OutboxReplayResult:
+      type: object
+      properties:
+        auditEventId:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+        previousAttempts:
+          type: integer
+          format: int32
+        previousError:
+          type: string
+        replayedAt:
+          type: string
+          format: date-time
+        routingKey:
+          type: string
+    OutboxStatusSummary:
+      type: object
+      properties:
+        failed:
+          type: integer
+          format: int64
+        oldestUnpublishedOccurredAt:
+          type: string
+          format: date-time
+        pending:
+          type: integer
+          format: int64
+        processing:
+          type: integer
+          format: int64
+        published:
+          type: integer
+          format: int64
+        publisherEnabled:
+          type: boolean
+    PageResponsePolicySummary:
+      type: object
+      description: Zero-based page of results with a stable sort order and an exact
+        total count
+      properties:
+        content:
+          type: array
+          description: Items of this page
+          items:
+            $ref: "#/components/schemas/PolicySummary"
+        page:
+          type: integer
+          format: int32
+          description: Zero-based page index
+          example: 0
+        size:
+          type: integer
+          format: int32
+          description: Requested page size
+          example: 20
+        totalElements:
+          type: integer
+          format: int64
+          description: Total matching items
+          example: 42
+        totalPages:
+          type: integer
+          format: int64
+          description: Total pages
+          example: 3
+    PageResponsePremiumMovement:
+      type: object
+      description: Zero-based page of results with a stable sort order and an exact
+        total count
+      properties:
+        content:
+          type: array
+          description: Items of this page
+          items:
+            $ref: "#/components/schemas/PremiumMovement"
+        page:
+          type: integer
+          format: int32
+          description: Zero-based page index
+          example: 0
+        size:
+          type: integer
+          format: int32
+          description: Requested page size
+          example: 20
+        totalElements:
+          type: integer
+          format: int64
+          description: Total matching items
+          example: 42
+        totalPages:
+          type: integer
+          format: int64
+          description: Total pages
+          example: 3
+    PageResponseQuoteView:
+      type: object
+      description: Zero-based page of results with a stable sort order and an exact
+        total count
+      properties:
+        content:
+          type: array
+          description: Items of this page
+          items:
+            $ref: "#/components/schemas/QuoteView"
+        page:
+          type: integer
+          format: int32
+          description: Zero-based page index
+          example: 0
+        size:
+          type: integer
+          format: int32
+          description: Requested page size
+          example: 20
+        totalElements:
+          type: integer
+          format: int64
+          description: Total matching items
+          example: 42
+        totalPages:
+          type: integer
+          format: int64
+          description: Total pages
+          example: 3
+    PolicyCancellation:
+      type: object
+      description: Latest cancellation request
+      properties:
+        cancellationId:
+          type: string
+          format: uuid
+        effectiveDate:
+          type: string
+          format: date
+          example: 2027-09-01
+        reason:
+          type: string
+        requestedAt:
+          type: string
+          format: date-time
+        requestedBy:
+          type: string
+          format: uuid
+        status:
+          type: string
+          description: SCHEDULED or WITHDRAWN as stored; EFFECTIVE derived from the
+            effective date
+          enum:
+          - SCHEDULED
+          - EFFECTIVE
+          - WITHDRAWN
+        withdrawalReason:
+          type: string
+        withdrawnAt:
+          type: string
+          format: date-time
+        withdrawnBy:
+          type: string
+          format: uuid
+    PolicyDetails:
+      type: object
+      description: "Policy with its complete version history and latest cancellation.\
+        \ Premium movements are served by GET /api/policies/{id}/movements (paginated)."
+      properties:
+        issueReason:
+          type: string
+        issuedBy:
+          type: string
+          format: uuid
+        latestCancellation:
+          $ref: "#/components/schemas/PolicyCancellation"
+        marketId:
+          type: string
+          example: EXERCISE_EUR
+        marketVersion:
+          type: integer
+          format: int32
+          example: 1
+        summary:
+          $ref: "#/components/schemas/PolicySummary"
+        versions:
+          type: array
+          description: All versions ordered by version number
+          items:
+            $ref: "#/components/schemas/PolicyVersion"
+    PolicySummary:
+      type: object
+      description: Projected policy evaluated for the business date asOf. current*
+        fields describe the version in force on asOf and are null when the policy
+        has no coverage that day.
+      properties:
+        asOf:
+          type: string
+          format: date
+          description: Business date used for the evaluation
+          example: 2027-03-15
+        businessName:
+          type: string
+          example: Trattoria Roma
+        businessType:
+          type: string
+          example: RESTAURANT
+        coverageEndDate:
+          type: string
+          format: date
+          description: "Coverage end (inclusive): start + 12 months - 1 day"
+          example: 2028-01-31
+        coverageStartDate:
+          type: string
+          format: date
+          description: Coverage start (inclusive)
+          example: 2027-02-01
+        currency:
+          type: string
+          example: EUR
+        currentAnnualPremium:
+          $ref: "#/components/schemas/Money"
+          description: Annual premium of the version in force
+        currentInsuredValue:
+          $ref: "#/components/schemas/Money"
+        currentVersionNumber:
+          type: integer
+          format: int64
+          description: Version in force on asOf
+          example: 1
+        issuedAt:
+          type: string
+          format: date-time
+        latestVersionNumber:
+          type: integer
+          format: int64
+          description: Most recently created policy version (may not be in force yet)
+          example: 2
+        netPremium:
+          $ref: "#/components/schemas/Money"
+          description: Sum of all premium movements (charges minus refunds); not the
+            annual premium
+        policyId:
+          type: string
+          format: uuid
+        policyNumber:
+          type: string
+          example: POL-2027-000123
+        projectedAggregateVersion:
+          type: integer
+          format: int64
+          description: Last policy aggregate version applied to this view
+          example: 3
+        projectedAt:
+          type: string
+          format: date-time
+        quoteId:
+          type: string
+          format: uuid
+        scheduledCancellationDate:
+          type: string
+          format: date
+          description: Effective date of the outstanding cancellation
+        status:
+          type: string
+          description: "Derived from the dates for asOf, never stored"
+          enum:
+          - PENDING
+          - ACTIVE
+          - CANCELLATION_SCHEDULED
+          - CANCELLED
+          - EXPIRED
+    PolicyVersion:
+      type: object
+      description: Immutable contractual version of a policy
+      properties:
+        aggregateVersion:
+          type: integer
+          format: int64
+          description: Policy aggregate version that created this version
+          example: 2
+        annualPremium:
+          $ref: "#/components/schemas/Money"
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+        effectiveDate:
+          type: string
+          format: date
+          description: First day the version is in force
+          example: 2027-06-01
+        insuredValue:
+          $ref: "#/components/schemas/Money"
+        previousVersionNumber:
+          type: integer
+          format: int64
+          example: 1
+        reason:
+          type: string
+        versionNumber:
+          type: integer
+          format: int64
+          example: 2
+    PremiumMovement:
+      type: object
+      description: "Immutable ledger movement. Charges are positive, refunds negative.\
+        \ Corrections are new compensating movements, never edits."
+      properties:
+        aggregateVersion:
+          type: integer
+          format: int64
+        amount:
+          $ref: "#/components/schemas/Money"
+          description: "Signed amount (actual-day proration, inclusive dates)"
+        cancellationId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        effectiveDate:
+          type: string
+          format: date
+        movementId:
+          type: string
+          format: uuid
+        performedBy:
+          type: string
+          format: uuid
+        policyVersionNumber:
+          type: integer
+          format: int64
+          description: "Policy version the movement belongs to, if any"
+        reason:
+          type: string
+        relatedMovementId:
+          type: string
+          format: uuid
+          description: Movement compensated or reversed by this one
+        type:
+          type: string
+          enum:
+          - ISSUE
+          - ENDORSEMENT
+          - CANCELLATION
+          - CANCELLATION_REVERSAL
+          - ADJUSTMENT
+    ProblemDetail:
+      type: object
+      description: RFC 9457 Problem Details
+      properties:
+        code:
+          type: string
+          description: "Stable machine-readable error code; branch on this, never\
+            \ on detail"
+          example: QUOTE_NOT_FOUND
+        correlationId:
+          type: string
+          example: 8d0f4c3a-2b1e-4c5d-9e8f-7a6b5c4d3e2f
+        detail:
+          type: string
+          example: Quote ... is not available in the read model
+        errors:
+          type: array
+          description: Field validation errors (VALIDATION_ERROR)
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                example: reason
+              message:
+                type: string
+                example: must not be blank
+        instance:
+          type: string
+          format: uri
+          example: /api/quotes/3f1d8f9c-...
+        metadata:
+          type: object
+          additionalProperties: true
+          description: "Allow-listed, non-sensitive details"
+        status:
+          type: integer
+          format: int32
+          example: 404
+        timestamp:
+          type: string
+          format: date-time
+        title:
+          type: string
+          example: Not Found
+        type:
+          type: string
+          format: uri
+          example: urn:northgate:error:quote-not-found
+      required:
+      - code
+      - correlationId
+      - status
+      - timestamp
+      - title
+      - type
+    ProjectionCheckpointSummary:
+      type: object
+      properties:
+        aggregateId:
+          type: string
+          format: uuid
+        consumer:
+          type: string
+        lastAppliedAt:
+          type: string
+          format: date-time
+        lastAppliedEventId:
+          type: string
+          format: uuid
+        lastAppliedVersion:
+          type: integer
+          format: int64
+    QuoteView:
+      type: object
+      description: "Projected quote (CQRS read model). Eventually consistent with\
+        \ the command side: compare projectedAggregateVersion with the aggregateVersion\
+        \ returned by a command."
+      properties:
+        annualPremium:
+          $ref: "#/components/schemas/Money"
+          description: Original quoted annual premium (preserved at issuance)
+        businessName:
+          type: string
+          example: Trattoria Roma
+        businessType:
+          type: string
+          enum:
+          - OFFICE
+          - RETAIL_SHOP
+          - RESTAURANT
+          - WORKSHOP
+          example: RESTAURANT
+        createdAt:
+          type: string
+          format: date-time
+        evaluatedAt:
+          type: string
+          format: date-time
+          description: Instant at which date-derived status was evaluated
+        expiresAt:
+          type: string
+          format: date-time
+          description: Quote validity end (exclusive instant)
+        insuredValue:
+          $ref: "#/components/schemas/Money"
+        issuedAt:
+          type: string
+          format: date-time
+        manualReviewRequired:
+          type: boolean
+          description: Whether the quote was routed to manual review
+        marketId:
+          type: string
+          description: Market configuration identifier
+          example: EXERCISE_EUR
+        marketVersion:
+          type: integer
+          format: int32
+          description: Immutable market configuration version used for rating
+          example: 1
+        policyId:
+          type: string
+          format: uuid
+          description: "Issued policy, if any"
+        projectedAggregateVersion:
+          type: integer
+          format: int64
+          description: Last aggregate version applied to this view
+          example: 2
+        projectedAt:
+          type: string
+          format: date-time
+        quoteId:
+          type: string
+          format: uuid
+          example: 3f1d8f9c-6a51-4f7e-9a0b-2c5e1d7a9b10
+        reviewStatus:
+          type: string
+          enum:
+          - NOT_REQUIRED
+          - PENDING
+          - APPROVED
+          - REJECTED
+        reviewedAt:
+          type: string
+          format: date-time
+        startDate:
+          type: string
+          format: date
+          description: Requested coverage start date
+          example: 2027-02-01
+        status:
+          type: string
+          description: OPEN or ISSUED as stored; EXPIRED derived from expiresAt at
+            query time
+          enum:
+          - OPEN
+          - ISSUED
+          - EXPIRED
+    RebuildReport:
+      type: object
+      properties:
+        eventsRead:
+          type: integer
+          format: int64
+        eventsReplayed:
+          type: integer
+          format: int64
+        eventsSkipped:
+          type: integer
+          format: int64
+        finishedAt:
+          type: string
+          format: date-time
+        rebuildId:
+          type: string
+          format: uuid
+        stalledAggregates:
+          type: integer
+          format: int32
+        startedAt:
+          type: string
+          format: date-time
+    RefreshTokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        expiresIn:
+          type: integer
+          format: int64
+        sessionExpiresAt:
+          type: string
+          format: date-time
+        tokenType:
+          type: string
+    RejectQuoteRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - reason
+    RejectQuoteResponse:
+      type: object
+      properties:
+        aggregateVersion:
+          type: integer
+          format: int64
+        quoteId:
+          type: string
+          format: uuid
+    StalledAggregateSummary:
+      type: object
+      properties:
+        aggregateId:
+          type: string
+          format: uuid
+        consumer:
+          type: string
+        highestStagedVersion:
+          type: integer
+          format: int64
+        lastAppliedVersion:
+          type: integer
+          format: int64
+        lowestStagedVersion:
+          type: integer
+          format: int64
+        oldestStagedAt:
+          type: string
+          format: date-time
+        stagedEventCount:
+          type: integer
+          format: int32
+    WithdrawCancellationRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - reason
+    WithdrawCancellationResponse:
+      type: object
+      properties:
+        aggregateVersion:
+          type: integer
+          format: int64
+        cancellationEffectiveDate:
+          type: string
+          format: date
+        cancellationId:
+          type: string
+          format: uuid
+        currency:
+          type: string
+        financialImpact:
+          type: number
+        policyId:
+          type: string
+          format: uuid
+        reversalAmount:
+          type: number
+        status:
+          type: string
+  securitySchemes:
+    bearerAuth:
+      bearerFormat: JWT
+      description: Access token from POST /api/auth/login or /api/auth/refresh
+      scheme: bearer
+      type: http

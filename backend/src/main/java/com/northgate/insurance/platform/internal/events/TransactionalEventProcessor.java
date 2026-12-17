@@ -21,6 +21,23 @@ import com.northgate.insurance.shared.messaging.IntegrationEvent;
 import com.northgate.insurance.shared.messaging.IntegrationEventMapperInterface;
 import com.northgate.insurance.shared.messaging.OutboxRepositoryInterface;
 
+/**
+ * Appends the audit record of every domain event and the outbox record of
+ * every integration event in the caller's transaction.
+ *
+ * <p>
+ * Event sequences and version event counts (ADR 0004) are assigned per
+ * (aggregate, aggregate version) and count only domain events that actually
+ * produce an integration event: audit-only events never open a sequence gap.
+ * Each domain event is mapped exactly once; the count is attached afterwards
+ * with {@link IntegrationEvent#withVersionEventCount(int)}, which keeps the
+ * event id and payload produced by the mapper.
+ *
+ * <p>
+ * Every integration event of one aggregate version must be processed in the
+ * same call. A later call for the same aggregate version would restart the
+ * sequence at 1 and is rejected by the outbox unique constraint.
+ */
 public class TransactionalEventProcessor
         implements EventProcessorInterface {
 
@@ -54,46 +71,79 @@ public class TransactionalEventProcessor
 
         List<AuditEvent> auditEvents = new ArrayList<>();
 
-        List<IntegrationEvent> integrationEvents = new ArrayList<>();
+        List<MappedEvent> mapped = new ArrayList<>();
 
-        Map<AggregateVersionKey, Integer> sequences = new HashMap<>();
+        Map<AggregateVersionKey, Integer> counts = new HashMap<>();
 
         for (DomainEventInterface event : events) {
 
             AuditEvent auditEvent = auditMapper.map(event);
 
+            auditEvents.add(auditEvent);
+
             AggregateVersionKey key = new AggregateVersionKey(
-                    auditEvent.aggregateType(),
                     event.aggregateId(),
                     event.aggregateVersion());
 
-            int sequence = sequences.merge(
-                    key,
-                    1,
-                    Integer::sum);
+            int candidateSequence = counts.getOrDefault(key, 0) + 1;
 
             EventContext eventContext = new EventContext(
                     context.correlationId(),
                     context.causationId(),
-                    sequence);
-
-            auditEvents.add(auditEvent);
+                    candidateSequence);
 
             integrationMapper
                     .map(event, eventContext)
-                    .ifPresent(integrationEvents::add);
+                    .ifPresent(integrationEvent -> {
+                        requireConsistentPosition(event, integrationEvent, candidateSequence);
+                        counts.put(key, candidateSequence);
+                        mapped.add(new MappedEvent(key, integrationEvent));
+                    });
         }
 
         this.auditRepository.appendAll(auditEvents);
 
-        if (!integrationEvents.isEmpty()) {
-            this.outboxRepository.appendAll(integrationEvents);
+        if (mapped.isEmpty()) {
+            return;
+        }
+
+        List<IntegrationEvent> integrationEvents = mapped.stream()
+                .map(entry -> seal(entry.event(), counts.get(entry.key())))
+                .toList();
+
+        this.outboxRepository.appendAll(integrationEvents);
+    }
+
+    private static IntegrationEvent seal(IntegrationEvent event, int versionEventCount) {
+        if (event.schemaVersion() < IntegrationEvent.COUNTED_SCHEMA_VERSION) {
+            return event;
+        }
+
+        return event.withVersionEventCount(versionEventCount);
+    }
+
+    private static void requireConsistentPosition(
+            DomainEventInterface source,
+            IntegrationEvent event,
+            int expectedSequence) {
+
+        if (!source.aggregateId().equals(event.aggregateId())
+                || source.aggregateVersion() != event.aggregateVersion()
+                || event.eventSequence() != expectedSequence) {
+            throw new IllegalStateException(
+                    "Integration event " + event.eventId()
+                            + " does not match the aggregate position of domain event "
+                            + source.eventId());
         }
     }
 
     private record AggregateVersionKey(
-            String aggregateType,
             UUID aggregateId,
             long aggregateVersion) {
+    }
+
+    private record MappedEvent(
+            AggregateVersionKey key,
+            IntegrationEvent event) {
     }
 }

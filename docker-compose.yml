@@ -26,8 +26,34 @@ services:
 
     networks:
       - northgate-network
+  rabbitmq:
+    image: rabbitmq:4.2-management
+    container_name: northgate-rabbitmq
+    hostname: northgate-rabbitmq
+    restart: unless-stopped
+
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-northgate}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?RabbitMQ password is required}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-northgate}
+
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
 volumes:
   postgres_data:
+  rabbitmq_data:
 
 networks:
   northgate-network:

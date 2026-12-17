@@ -2,6 +2,7 @@ package com.northgate.insurance.identity.internal.application.commands.assignrol
 
 import java.time.Clock;
 
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.northgate.insurance.identity.api.interfaces.AuthorizationServiceInterface;
@@ -12,17 +13,29 @@ import com.northgate.insurance.identity.internal.application.exceptions.UserNotF
 import com.northgate.insurance.identity.internal.application.mappers.IdentityAuditEventMapper;
 import com.northgate.insurance.identity.internal.application.mappers.IdentityIntegrationEventMapper;
 import com.northgate.insurance.identity.internal.application.ports.UserCredentialsRepositoryInterface;
+import com.northgate.insurance.identity.internal.application.ports.UserSecurityLockInterface;
+import com.northgate.insurance.identity.internal.application.services.SecurityTimestamps;
 import com.northgate.insurance.identity.internal.domain.aggregates.UserCredentials;
 import com.northgate.insurance.shared.events.EventProcessingContext;
 import com.northgate.insurance.shared.events.EventProcessorInterface;
 import com.northgate.insurance.user.api.interfaces.UserServiceInterface;
 import com.northgate.insurance.user.api.models.UserInformation;
 
+/**
+ * Assigns a role to a user's credentials.
+ *
+ * <p>
+ * The target's user security lock is acquired before any state is read,
+ * under READ_COMMITTED, so role changes serialize with login, password
+ * changes, credential locking and deactivation instead of racing on the
+ * credentials version. Authorization is checked after the lock.
+ */
 public class AssignRoleCommandHandler {
 
         private final UserServiceInterface userService;
         private final AuthorizationServiceInterface authorizationService;
         private final UserCredentialsRepositoryInterface repository;
+        private final UserSecurityLockInterface userSecurityLock;
         private final EventProcessorInterface eventProcessor;
         private final IdentityAuditEventMapper auditMapper;
         private final IdentityIntegrationEventMapper integrationMapper;
@@ -32,6 +45,7 @@ public class AssignRoleCommandHandler {
                         UserServiceInterface userService,
                         AuthorizationServiceInterface authorizationService,
                         UserCredentialsRepositoryInterface repository,
+                        UserSecurityLockInterface userSecurityLock,
                         EventProcessorInterface eventProcessor,
                         IdentityAuditEventMapper auditMapper,
                         IdentityIntegrationEventMapper integrationMapper,
@@ -39,16 +53,20 @@ public class AssignRoleCommandHandler {
                 this.userService = userService;
                 this.authorizationService = authorizationService;
                 this.repository = repository;
+                this.userSecurityLock = userSecurityLock;
                 this.eventProcessor = eventProcessor;
                 this.auditMapper = auditMapper;
                 this.integrationMapper = integrationMapper;
                 this.clock = clock;
         }
 
-        @Transactional
+        @Transactional(isolation = Isolation.READ_COMMITTED)
         public void handle(
                         AssignRoleCommand command,
                         EventProcessingContext context) {
+
+                // 0. Acquire the user security lock before reading any state
+                this.userSecurityLock.acquire(command.userId());
 
                 // 1. Validate actor authorization
                 this.authorizationService.requirePermission(
@@ -74,7 +92,7 @@ public class AssignRoleCommandHandler {
                                 command.role(),
                                 command.performedBy(),
                                 command.reason(),
-                                this.clock.instant());
+                                SecurityTimestamps.now(this.clock));
 
                 // 5. Persist aggregate
                 this.repository.save(credentials);
