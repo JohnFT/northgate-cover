@@ -17,7 +17,10 @@ public record ValidatedSession(
 
         SessionId sessionId,
 
-        Instant expiresAt
+        Instant expiresAt,
+
+        /** The owner signed in with a temporary password and must change it. */
+        boolean passwordChangeRequired
 
 ) {
 

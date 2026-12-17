@@ -73,6 +73,18 @@ services:
     networks:
       - northgate-network
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: northgate-mailpit
+    restart: unless-stopped
+    # Local SMTP for the BFF (BFF_SMTP_URL=smtp://127.0.0.1:1025). Catches
+    # every email; read them at http://localhost:8025. Development only.
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    networks:
+      - northgate-network
+
 volumes:
   postgres_data:
   rabbitmq_data:

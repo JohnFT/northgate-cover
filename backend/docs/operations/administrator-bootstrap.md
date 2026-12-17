@@ -10,6 +10,7 @@ the first start of a new environment.
 |---|---|---|
 | `ADMIN_BOOTSTRAP_ENABLED` | `northgate.identity.bootstrap.enabled` | — (default `false`) |
 | `ADMIN_BOOTSTRAP_USERNAME` | `northgate.identity.bootstrap.username` | yes |
+| `ADMIN_BOOTSTRAP_EMAIL` | `northgate.identity.bootstrap.email` | no; lets the administrator sign in with it and receive temporary passwords |
 | `ADMIN_BOOTSTRAP_PASSWORD` | `northgate.identity.bootstrap.password` | yes; must satisfy the password policy (`northgate.identity.password.*`) |
 | `ADMIN_BOOTSTRAP_FIRST_NAME` | `northgate.identity.bootstrap.first-name` | yes |
 | `ADMIN_BOOTSTRAP_LAST_NAME` | `northgate.identity.bootstrap.last-name` | yes |

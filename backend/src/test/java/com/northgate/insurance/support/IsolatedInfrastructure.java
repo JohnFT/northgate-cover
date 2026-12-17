@@ -26,6 +26,9 @@ import org.testcontainers.rabbitmq.RabbitMQContainer;
  */
 public final class IsolatedInfrastructure {
 
+    /** Shared secret of the BFF for POST /api/auth/temporary-password; random per JVM. */
+    public static final String SERVICE_KEY = "test-service-key-" + java.util.UUID.randomUUID();
+
     public static final String POSTGRES_IMAGE = "postgres:17-alpine";
 
     public static final String RABBITMQ_IMAGE = "rabbitmq:4.2-management";
@@ -96,6 +99,7 @@ public final class IsolatedInfrastructure {
         registry.add("northgate.identity.jwt.public-key-location",
                 () -> "file:" + keys.resolve("public.pem").toAbsolutePath());
         registry.add("northgate.identity.bootstrap.enabled", () -> "false");
+        registry.add("northgate.identity.password-reset.service-key", () -> SERVICE_KEY);
     }
 
     private static synchronized String database(String name) {

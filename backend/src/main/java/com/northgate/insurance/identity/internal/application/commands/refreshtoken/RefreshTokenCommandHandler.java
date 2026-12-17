@@ -167,6 +167,7 @@ public class RefreshTokenCommandHandler {
                 return rotateToken(
                                 authenticationSession,
                                 presentedHash,
+                                credentials.get().isPasswordChangeRequired(),
                                 context,
                                 now);
         }
@@ -209,6 +210,7 @@ public class RefreshTokenCommandHandler {
         private RefreshTokenResult rotateToken(
                         AuthenticationSession session,
                         RefreshTokenHash presentedHash,
+                        boolean passwordChangeRequired,
                         EventProcessingContext context,
                         Instant now) {
 
@@ -255,7 +257,8 @@ public class RefreshTokenCommandHandler {
                                 generatedToken.token(),
                                 accessToken.expiresAt(),
                                 session.getRefreshTokenExpiresAt(),
-                                session.getExpiresAt());
+                                session.getExpiresAt(),
+                                passwordChangeRequired);
 
                 return new RefreshTokenResult.Success(result);
         }

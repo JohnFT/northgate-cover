@@ -57,6 +57,7 @@ class OpenApiDocumentationTest extends MessagingIntegrationTest {
                 "/api/policies/{id}/movements", "/api/policies/{id}/endorsements", "/api/policies/{id}/cancel",
                 "/api/policies/{id}/cancellation/withdraw", "/api/auth/login", "/api/auth/refresh",
                 "/api/auth/logout", "/api/auth/me", "/api/auth/csrf", "/api/auth/change-password",
+                "/api/auth/temporary-password",
                 "/api/operations/outbox", "/api/operations/outbox/failed",
                 "/api/operations/outbox/{eventId}/replay", "/api/operations/projections/stalled",
                 "/api/operations/projections/checkpoints/{aggregateId}",

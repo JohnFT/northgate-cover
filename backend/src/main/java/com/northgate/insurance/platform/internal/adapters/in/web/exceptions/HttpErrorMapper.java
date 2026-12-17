@@ -49,6 +49,7 @@ public final class HttpErrorMapper {
             // 403 — Forbidden
 
             case ACCESS_DENIED,
+                    PASSWORD_CHANGE_REQUIRED,
                     USER_INACTIVE,
                     CREDENTIALS_LOCKED ->
                 HttpStatus.FORBIDDEN;

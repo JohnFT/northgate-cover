@@ -13,6 +13,9 @@ public record AdministratorBootstrapProperties(
 
         String username,
 
+        /** Optional: the administrator can also sign in with it. */
+        String email,
+
         String password,
 
         String firstName,

@@ -58,11 +58,13 @@ public class GetCurrentUserQueryHandler {
         return new CurrentUserInformation(
                 user.id(),
                 user.username(),
+                user.email(),
                 user.firstName(),
                 user.lastName(),
                 user.fullName(),
                 credentials.getRoles(),
-                permissions);
+                permissions,
+                credentials.isPasswordChangeRequired());
     }
 
     private BusinessException authenticationFailed() {

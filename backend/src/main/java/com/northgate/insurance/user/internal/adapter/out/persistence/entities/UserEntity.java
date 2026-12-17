@@ -22,6 +22,9 @@ public class UserEntity {
     @Column(nullable = false, unique = true, length = 100)
     private String username;
 
+    @Column(unique = true, length = 254)
+    private String email;
+
     @Column(name = "first_name", nullable = false, length = 100)
     private String firstName;
 
@@ -48,6 +51,7 @@ public class UserEntity {
     public UserEntity(
             UUID id,
             String username,
+            String email,
             String firstName,
             String lastName,
             String idNumber,
@@ -57,6 +61,7 @@ public class UserEntity {
 
         this.id = id;
         this.username = username;
+        this.email = email;
         this.firstName = firstName;
         this.lastName = lastName;
         this.idNumber = idNumber;
@@ -74,6 +79,10 @@ public class UserEntity {
 
     public String getUsername() {
         return username;
+    }
+
+    public String getEmail() {
+        return email;
     }
 
     public String getFirstName() {

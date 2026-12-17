@@ -129,6 +129,7 @@ public class SessionCreationService {
                 refreshToken.token(),
                 accessToken.expiresAt(),
                 session.getRefreshTokenExpiresAt(),
-                session.getExpiresAt());
+                session.getExpiresAt(),
+                credentials.isPasswordChangeRequired());
     }
 }

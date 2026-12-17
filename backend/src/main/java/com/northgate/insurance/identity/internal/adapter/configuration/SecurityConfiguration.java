@@ -21,6 +21,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import com.northgate.insurance.identity.internal.adapter.in.security.AccessDeniedHandler;
 import com.northgate.insurance.identity.internal.adapter.in.security.AuthenticationEntryPoint;
+import com.northgate.insurance.identity.internal.adapter.in.security.PasswordChangeRequiredFilter;
 import com.northgate.insurance.identity.internal.adapter.in.security.csrf.SpaCsrfTokenRequestHandler;
 import com.northgate.insurance.identity.internal.adapter.in.security.jwt.converters.NorthgateJwtAuthenticationConverter;
 
@@ -39,7 +40,8 @@ public class SecurityConfiguration {
                         NorthgateJwtAuthenticationConverter jwtAuthenticationConverter,
                         AuthenticationEntryPoint authenticationEntryPoint,
                         AccessDeniedHandler accessDeniedHandler,
-                        CsrfTokenRepository csrfTokenRepository)
+                        CsrfTokenRepository csrfTokenRepository,
+                        @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver)
                         throws Exception {
 
                 return http
@@ -103,6 +105,13 @@ public class SecurityConfiguration {
                                                                 "/api/auth/logout")
                                                 .permitAll()
 
+                                                // Called by the BFF only; the controller checks
+                                                // the X-Service-Key shared secret.
+                                                .requestMatchers(
+                                                                HttpMethod.POST,
+                                                                "/api/auth/temporary-password")
+                                                .permitAll()
+
                                                 .requestMatchers("/api/**")
                                                 .authenticated()
 
@@ -125,6 +134,10 @@ public class SecurityConfiguration {
 
                                                 .accessDeniedHandler(
                                                                 accessDeniedHandler))
+
+                                .addFilterAfter(
+                                                new PasswordChangeRequiredFilter(exceptionResolver),
+                                                BearerTokenAuthenticationFilter.class)
 
                                 .build();
         }

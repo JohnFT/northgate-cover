@@ -34,7 +34,7 @@ public final class TestUsers {
     private TestUsers() {
     }
 
-    public record TestUser(UserId id, String username, String password, Role role) {
+    public record TestUser(UserId id, String username, String password, Role role, String email) {
     }
 
     public static synchronized TestUser administrator(ApplicationContext context) {
@@ -47,12 +47,12 @@ public final class TestUsers {
 
             UserId id = context.getBean(BootstrapAdministratorCommandHandler.class)
                     .handle(new BootstrapAdministratorCommand(
-                            username, PASSWORD, "Test", "Administrator", "ID-" + username,
+                            username, emailOf(username), PASSWORD, "Test", "Administrator", "ID-" + username,
                             "Integration test administrator"), newContext())
                     .orElseThrow(() -> new IllegalStateException(
                             "An administrator already exists: the test database is not isolated"));
 
-            administrator = new TestUser(id, username, PASSWORD, Role.ADMIN);
+            administrator = new TestUser(id, username, PASSWORD, Role.ADMIN, emailOf(username));
             ADMINISTRATORS.put(database, administrator);
         }
 
@@ -71,14 +71,19 @@ public final class TestUsers {
         var clock = context.getBean(Clock.class);
 
         UserId id = transactions.execute(status -> context.getBean(UserProvisioningInterface.class)
-                .provisionBySystem(username, "Test", role.name(), "ID-" + username,
+                .provisionBySystem(username, emailOf(username), "Test", role.name(), "ID-" + username,
                         "Integration test user", clock.instant(), eventContext));
 
         context.getBean(CreateCredentialsCommandHandler.class).handle(
                 new CreateCredentialsCommand(id, PASSWORD, Set.of(role), admin.id(), "Integration test user"),
                 eventContext);
 
-        return new TestUser(id, username, PASSWORD, role);
+        return new TestUser(id, username, PASSWORD, role, emailOf(username));
+    }
+
+    /** Mixed case on purpose: emails are stored lower-cased. */
+    private static String emailOf(String username) {
+        return username + "@Example.TEST";
     }
 
     private static String uniqueUsername(Role role) {

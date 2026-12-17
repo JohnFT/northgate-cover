@@ -75,6 +75,7 @@ public class NorthgateJwtAuthenticationConverter
             return NorthgateAuthenticationToken.authenticated(
                     session.userId(),
                     session.sessionId(),
+                    session.passwordChangeRequired(),
                     authorities);
 
         } catch (RuntimeException exception) {

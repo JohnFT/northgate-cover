@@ -29,7 +29,13 @@ public interface UserRepositoryInterface {
 
     Optional<User> findByUsername(String username);
 
+    /** @param email a normalized address, see {@link User#normalizeEmail} */
+    Optional<User> findByEmail(String email);
+
     boolean existsByUsername(String username);
+
+    /** @param email a normalized address, see {@link User#normalizeEmail} */
+    boolean existsByEmail(String email);
 
     boolean existsByDocumentNumber(String documentNumber);
 

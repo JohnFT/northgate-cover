@@ -44,6 +44,15 @@ public class UserCredentialsEntity {
     @Column(name = "password_changed_at", nullable = false)
     private Instant passwordChangedAt;
 
+    @Column(name = "temporary_password_hash", length = 512)
+    private String temporaryPasswordHash;
+
+    @Column(name = "temporary_password_expires_at")
+    private Instant temporaryPasswordExpiresAt;
+
+    @Column(name = "password_change_required", nullable = false)
+    private boolean passwordChangeRequired;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -55,13 +64,17 @@ public class UserCredentialsEntity {
     private Long persistenceVersion;
 
     public UserCredentialsEntity(UUID userId, String passwordHash, Set<Role> roles, int failedAttempts,
-            Instant lockedUntil, Instant passwordChangedAt, Instant createdAt, long version) {
+            Instant lockedUntil, Instant passwordChangedAt, String temporaryPasswordHash,
+            Instant temporaryPasswordExpiresAt, boolean passwordChangeRequired, Instant createdAt, long version) {
         this.userId = userId;
         this.passwordHash = passwordHash;
         this.roles = roles;
         this.failedAttempts = failedAttempts;
         this.lockedUntil = lockedUntil;
         this.passwordChangedAt = passwordChangedAt;
+        this.temporaryPasswordHash = temporaryPasswordHash;
+        this.temporaryPasswordExpiresAt = temporaryPasswordExpiresAt;
+        this.passwordChangeRequired = passwordChangeRequired;
         this.createdAt = createdAt;
         this.version = version;
     }
@@ -93,6 +106,18 @@ public class UserCredentialsEntity {
         return passwordChangedAt;
     }
 
+    public String getTemporaryPasswordHash() {
+        return temporaryPasswordHash;
+    }
+
+    public Instant getTemporaryPasswordExpiresAt() {
+        return temporaryPasswordExpiresAt;
+    }
+
+    public boolean isPasswordChangeRequired() {
+        return passwordChangeRequired;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -111,6 +136,9 @@ public class UserCredentialsEntity {
             int failedAttempts,
             Instant lockedUntil,
             Instant passwordChangedAt,
+            String temporaryPasswordHash,
+            Instant temporaryPasswordExpiresAt,
+            boolean passwordChangeRequired,
             long version) {
         this.passwordHash = passwordHash;
 
@@ -120,6 +148,9 @@ public class UserCredentialsEntity {
         this.failedAttempts = failedAttempts;
         this.lockedUntil = lockedUntil;
         this.passwordChangedAt = passwordChangedAt;
+        this.temporaryPasswordHash = temporaryPasswordHash;
+        this.temporaryPasswordExpiresAt = temporaryPasswordExpiresAt;
+        this.passwordChangeRequired = passwordChangeRequired;
         this.version = version;
     }
 

@@ -1,12 +1,16 @@
 import { z } from 'zod';
 
-import type { ChangePasswordRequest, LoginRequest } from '@shared/contracts/session.contract';
+import type {
+  ChangePasswordRequest,
+  ForgotPasswordRequest,
+  LoginRequest,
+} from '@shared/contracts/session.contract';
 
 import { text } from '../../core/schemas';
 
-/** POST /api/auth/login body; limits match the backend's LoginRequest. */
+/** POST /api/auth/login body; limits match the backend's LoginRequest (username or email). */
 export const loginBody = z.object({
-  username: text(100),
+  username: text(254),
   password: text(128),
 }) satisfies z.ZodType<LoginRequest>;
 
@@ -18,3 +22,8 @@ export const changePasswordBody = z.object({
   currentPassword: text(128),
   newPassword: text(128),
 }) satisfies z.ZodType<ChangePasswordRequest>;
+
+/** POST /api/auth/forgot-password body: username or email, as the user typed it. */
+export const forgotPasswordBody = z.object({
+  login: text(254),
+}) satisfies z.ZodType<ForgotPasswordRequest>;

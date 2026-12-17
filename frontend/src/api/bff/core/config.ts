@@ -20,12 +20,22 @@ export interface BffConfig {
     /** Refresh the backend access token when it expires within this margin. */
     readonly refreshMarginMs: number;
     readonly loginRateLimit: { readonly max: number; readonly windowMs: number };
+    /**
+     * BFF_SERVICE_KEY: shared secret for the backend endpoints only the BFF may
+     * call (issuing temporary passwords). Unset: forgotten passwords are off.
+     */
+    readonly serviceKey?: string;
   };
   readonly services: {
     /** Spring backend (BFF_BACKEND_URL), on the private network. */
     readonly northgate: { readonly baseUrl: string; readonly timeoutMs: number };
     /** Redis (BFF_REDIS_URL) for sessions and the refresh lock. Unset: in memory, one instance only. */
     readonly redis: { readonly url?: string };
+    /**
+     * SMTP (BFF_SMTP_URL, e.g. smtp://127.0.0.1:1025 for Mailpit) and the
+     * sender (BFF_MAIL_FROM). Unset: emails are printed (development only).
+     */
+    readonly mail: { readonly smtpUrl?: string; readonly from: string };
   };
 }
 
@@ -52,6 +62,7 @@ export function loadBffConfig(): BffConfig {
       cookieSecure: envBoolean('BFF_COOKIE_SECURE', true),
       refreshMarginMs: 60_000,
       loginRateLimit: { max: 10, windowMs: 60_000 },
+      serviceKey: env('BFF_SERVICE_KEY'),
     },
     services: {
       northgate: {
@@ -59,6 +70,10 @@ export function loadBffConfig(): BffConfig {
         timeoutMs: 10_000,
       },
       redis: { url: env('BFF_REDIS_URL') },
+      mail: {
+        smtpUrl: requiredInProduction('BFF_SMTP_URL'),
+        from: env('BFF_MAIL_FROM') ?? 'Northgate Cover <no-reply@northgate.local>',
+      },
     },
   };
 }
@@ -67,6 +82,15 @@ export function loadBffConfig(): BffConfig {
 function env(name: string): string | undefined {
   const value = process.env[name];
   return value === undefined || value === '' ? undefined : value;
+}
+
+/** Required when NODE_ENV=production; optional in development. */
+function requiredInProduction(name: string): string | undefined {
+  const value = env(name);
+  if (value === undefined && process.env['NODE_ENV'] === 'production') {
+    throw new Error(`${name} is required in production`);
+  }
+  return value;
 }
 
 function envBoolean(name: string, fallback: boolean): boolean {

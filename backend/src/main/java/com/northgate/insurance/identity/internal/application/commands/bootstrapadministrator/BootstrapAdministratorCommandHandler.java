@@ -149,6 +149,7 @@ public class BootstrapAdministratorCommandHandler {
 
             return userProvisioning.provisionBySystem(
                     command.username(),
+                    command.email(),
                     command.firstName(),
                     command.lastName(),
                     command.idNumber(),
