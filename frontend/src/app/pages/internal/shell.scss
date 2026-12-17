@@ -91,12 +91,15 @@ h2 {
   margin: 20px 8px 6px;
 }
 .active,
-a:hover,
+a:not(.home-link):hover,
 button:hover {
   background: #eaeaec;
 }
 .active {
   font-weight: 600;
+}
+.home-link {
+  padding: 0;
 }
 .mobile,
 .shade {
@@ -105,6 +108,7 @@ button:hover {
 @media (min-width: 901px) {
   .compact aside {
     width: 68px;
+    --brand-label: none;
   }
   .compact aside :is(span, h2, input) {
     display: none;

@@ -1,3 +1,4 @@
+import { Brand } from './brand';
 import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -36,7 +37,7 @@ const panels = {
 
 @Component({
   selector: 'app-auth-layout',
-  imports: [RouterLink],
+  imports: [Brand, RouterLink],
   templateUrl: './auth-layout.html',
 })
 export class AuthLayout {

@@ -1,10 +1,11 @@
+import { Brand } from '../brand';
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-internal-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [Brand, RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })

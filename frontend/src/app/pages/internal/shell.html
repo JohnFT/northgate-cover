@@ -9,9 +9,9 @@
       <button class="shade" aria-label="Close navigation" (click)="open.set(false)"></button>
     }
     <aside>
-      <strong
-        ><b>N</b><span>Northgate Cover<small>Admin Console</small></span></strong
-      >
+      <a class="home-link" routerLink="/" aria-label="Northgate Cover" (click)="open.set(false)">
+        <app-brand />
+      </a>
       <input
         type="search"
         aria-label="Filter navigation"
@@ -66,14 +66,17 @@
           ☰
         </button>
         <button class="mobile" aria-label="Open navigation" (click)="open.set(true)">☰</button>
-        <a routerLink="/">Workspace</a>
-        @if (router.url.startsWith('/admin')) {
-          / Administration / Users
-        } @else if (router.url.startsWith('/quotes')) {
-          / Quotations
-        } @else if (router.url.startsWith('/risk-review')) {
-          / Risk review
-        }
+        <a class="home-link mobile" routerLink="/"><app-brand /></a>
+        <a class="desktop" routerLink="/">Workspace</a>
+        <span class="desktop">
+          @if (router.url.startsWith('/admin')) {
+            / Administration / Users
+          } @else if (router.url.startsWith('/quotes')) {
+            / Quotations
+          } @else if (router.url.startsWith('/risk-review')) {
+            / Risk review
+          }
+        </span>
       </header>
       <main><router-outlet /></main>
     </div>
