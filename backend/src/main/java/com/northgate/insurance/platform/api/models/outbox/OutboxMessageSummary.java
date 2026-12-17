@@ -3,6 +3,8 @@ package com.northgate.insurance.platform.api.models.outbox;
 import java.time.Instant;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 /** Envelope metadata of an outbox message; the payload is never exposed. */
 public record OutboxMessageSummary(
         UUID eventId,
@@ -16,6 +18,6 @@ public record OutboxMessageSummary(
         Instant occurredAt,
         UUID correlationId,
         int attempts,
-        String lastError,
+        @Schema(nullable = true) String lastError,
         boolean replayable) {
 }

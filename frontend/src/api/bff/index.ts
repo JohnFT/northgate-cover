@@ -1,0 +1,67 @@
+import cookieParser from 'cookie-parser';
+import express, { Router, type Request, type Response } from 'express';
+
+import { createAuthModule } from './auth';
+import { loadBffConfig, type BffConfig } from './core/config';
+import { swaggerRoutes } from './core/docs';
+import { HttpClient } from './core/http-client';
+import { correlationId, errorHandler, noStore, notFound } from './core/middlewares';
+import { RedisConnection } from './core/redis';
+import { createQuotesModule } from './quotes';
+import type { CurrentUser } from '@shared/contracts/session.contract';
+
+export { loadBffConfig, type BffConfig };
+
+export interface Bff {
+  /** The /api router (src/api/index.ts mounts it). */
+  readonly router: Router;
+  /** For SSR page loads: the signed-in user, or null. Needs parsed cookies. */
+  currentUser(req: Request): Promise<CurrentUser | null>;
+  /** For SSR page loads: issues the CSRF cookie when missing or stale. */
+  ensureCsrfCookie(req: Request, res: Response): void;
+  /** Closes connections (Redis) on shutdown. */
+  close(): Promise<void>;
+}
+
+/**
+ * The BFF (ADR 0005). Shared infrastructure first, then each module (its
+ * index.ts is its composition root), then the /api router.
+ */
+export function createBff(config: BffConfig): Bff {
+  // Infrastructure
+  const backend = new HttpClient(config.services.northgate);
+  const redis = config.services.redis.url ? new RedisConnection(config.services.redis.url) : null;
+
+  // Modules
+  const auth = createAuthModule({ config, backend, redis });
+  const quotes = createQuotesModule({ backend });
+  const { csrfProtection, authenticate } = auth.guards;
+
+  // /api. Middleware scope: all of /api here; per module at its mount
+  // (authenticate); per endpoint in each *.routes.ts (permissions, body).
+  const router = Router()
+    .use(correlationId, noStore, cookieParser(), csrfProtection, express.json({ limit: '16kb' }))
+    .use('/auth', auth.router) // public endpoints; /session authenticates itself
+    .use('/quotes', authenticate, quotes.router);
+
+  if (config.server.swaggerEnabled) {
+    router.use(
+      '/docs',
+      swaggerRoutes([auth.openApi, quotes.openApi], (req, res, next) => {
+        auth.controller.ensureCsrfCookie(req, res);
+        next();
+      }),
+    );
+  }
+
+  router.use(notFound).use(errorHandler);
+
+  return {
+    router,
+    currentUser: (req) => auth.controller.currentUser(req),
+    ensureCsrfCookie: (req, res) => auth.controller.ensureCsrfCookie(req, res),
+    close: async () => {
+      await redis?.close();
+    },
+  };
+}

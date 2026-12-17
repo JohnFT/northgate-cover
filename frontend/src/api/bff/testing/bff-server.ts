@@ -3,7 +3,7 @@ import express from 'express';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { BffConfig, createBff } from '../app';
+import { BffConfig, createBff } from '..';
 
 export interface RunningBff {
   readonly baseUrl: string;

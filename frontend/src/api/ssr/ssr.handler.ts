@@ -2,7 +2,7 @@ import { AngularNodeAppEngine, writeResponseToNodeResponse } from '@angular/ssr/
 import type { RequestHandler } from 'express';
 
 import type { SsrRequestContext } from '../../app/core/auth/ssr-request-context';
-import type { Bff } from '../bff/app';
+import type { Bff } from '../bff';
 
 /**
  * Renders the Angular application. The signed-in user (never a token) is

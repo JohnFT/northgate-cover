@@ -1162,6 +1162,9 @@ components:
         quoteId:
           type: string
           format: uuid
+      required:
+      - aggregateVersion
+      - quoteId
     CancelPolicyRequest:
       type: object
       properties:
@@ -1198,6 +1201,15 @@ components:
           type: number
         status:
           type: string
+      required:
+      - aggregateVersion
+      - cancellationId
+      - currency
+      - effectiveDate
+      - financialImpact
+      - policyId
+      - refund
+      - status
     ChangePasswordRequest:
       type: object
       properties:
@@ -1256,6 +1268,9 @@ components:
         quoteId:
           type: string
           format: uuid
+      required:
+      - aggregateVersion
+      - quoteId
     CurrentUserResponse:
       type: object
       properties:
@@ -1278,6 +1293,14 @@ components:
           format: uuid
         username:
           type: string
+      required:
+      - firstName
+      - fullName
+      - lastName
+      - permissions
+      - roles
+      - userId
+      - username
     EndorsePolicyRequest:
       type: object
       properties:
@@ -1316,6 +1339,14 @@ components:
         policyVersionNumber:
           type: integer
           format: int64
+      required:
+      - aggregateVersion
+      - annualPremium
+      - currency
+      - effectiveDate
+      - financialImpact
+      - policyId
+      - policyVersionNumber
     IssuePolicyRequest:
       type: object
       properties:
@@ -1334,6 +1365,9 @@ components:
         policyId:
           type: string
           format: uuid
+      required:
+      - aggregateVersion
+      - policyId
     LoginRequest:
       type: object
       properties:
@@ -1367,6 +1401,13 @@ components:
         userId:
           type: string
           format: uuid
+      required:
+      - accessToken
+      - expiresAt
+      - expiresIn
+      - sessionExpiresAt
+      - tokenType
+      - userId
     Money:
       type: object
       description: "Monetary amount with its ISO 4217 currency. Amounts are JSON numbers\
@@ -1381,6 +1422,9 @@ components:
           type: string
           description: ISO 4217 currency code
           example: EUR
+      required:
+      - amount
+      - currency
     OperationReasonRequest:
       type: object
       description: "Mandatory operator justification, recorded in the immutable audit\
@@ -1419,7 +1463,9 @@ components:
         eventType:
           type: string
         lastError:
-          type: string
+          type:
+          - string
+          - "null"
         occurredAt:
           type: string
           format: date-time
@@ -1430,6 +1476,20 @@ components:
         schemaVersion:
           type: integer
           format: int32
+      required:
+      - aggregateId
+      - aggregateType
+      - aggregateVersion
+      - attempts
+      - correlationId
+      - eventId
+      - eventSequence
+      - eventType
+      - lastError
+      - occurredAt
+      - replayable
+      - routingKey
+      - schemaVersion
     OutboxReplayResult:
       type: object
       properties:
@@ -1445,12 +1505,22 @@ components:
           type: integer
           format: int32
         previousError:
-          type: string
+          type:
+          - string
+          - "null"
         replayedAt:
           type: string
           format: date-time
         routingKey:
           type: string
+      required:
+      - auditEventId
+      - eventId
+      - eventType
+      - previousAttempts
+      - previousError
+      - replayedAt
+      - routingKey
     OutboxStatusSummary:
       type: object
       properties:
@@ -1458,7 +1528,9 @@ components:
           type: integer
           format: int64
         oldestUnpublishedOccurredAt:
-          type: string
+          type:
+          - string
+          - "null"
           format: date-time
         pending:
           type: integer
@@ -1471,6 +1543,13 @@ components:
           format: int64
         publisherEnabled:
           type: boolean
+      required:
+      - failed
+      - oldestUnpublishedOccurredAt
+      - pending
+      - processing
+      - published
+      - publisherEnabled
     PageResponsePolicySummary:
       type: object
       description: Zero-based page of results with a stable sort order and an exact
@@ -1501,6 +1580,12 @@ components:
           format: int64
           description: Total pages
           example: 3
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
     PageResponsePremiumMovement:
       type: object
       description: Zero-based page of results with a stable sort order and an exact
@@ -1531,6 +1616,12 @@ components:
           format: int64
           description: Total pages
           example: 3
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
     PageResponseQuoteView:
       type: object
       description: Zero-based page of results with a stable sort order and an exact
@@ -1561,6 +1652,12 @@ components:
           format: int64
           description: Total pages
           example: 3
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
     PolicyCancellation:
       type: object
       description: Latest cancellation request
@@ -1589,12 +1686,18 @@ components:
           - EFFECTIVE
           - WITHDRAWN
         withdrawalReason:
-          type: string
+          type:
+          - string
+          - "null"
         withdrawnAt:
-          type: string
+          type:
+          - string
+          - "null"
           format: date-time
         withdrawnBy:
-          type: string
+          type:
+          - string
+          - "null"
           format: uuid
     PolicyDetails:
       type: object
@@ -1607,7 +1710,9 @@ components:
           type: string
           format: uuid
         latestCancellation:
-          $ref: "#/components/schemas/PolicyCancellation"
+          oneOf:
+          - $ref: "#/components/schemas/PolicyCancellation"
+          - type: "null"
         marketId:
           type: string
           example: EXERCISE_EUR
@@ -1622,6 +1727,14 @@ components:
           description: All versions ordered by version number
           items:
             $ref: "#/components/schemas/PolicyVersion"
+      required:
+      - issueReason
+      - issuedBy
+      - latestCancellation
+      - marketId
+      - marketVersion
+      - summary
+      - versions
     PolicySummary:
       type: object
       description: Projected policy evaluated for the business date asOf. current*
@@ -1653,12 +1766,18 @@ components:
           type: string
           example: EUR
         currentAnnualPremium:
-          $ref: "#/components/schemas/Money"
           description: Annual premium of the version in force
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
         currentInsuredValue:
-          $ref: "#/components/schemas/Money"
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
         currentVersionNumber:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
           description: Version in force on asOf
           example: 1
@@ -1692,7 +1811,9 @@ components:
           type: string
           format: uuid
         scheduledCancellationDate:
-          type: string
+          type:
+          - string
+          - "null"
           format: date
           description: Effective date of the outstanding cancellation
         status:
@@ -1704,6 +1825,26 @@ components:
           - CANCELLATION_SCHEDULED
           - CANCELLED
           - EXPIRED
+      required:
+      - asOf
+      - businessName
+      - businessType
+      - coverageEndDate
+      - coverageStartDate
+      - currency
+      - currentAnnualPremium
+      - currentInsuredValue
+      - currentVersionNumber
+      - issuedAt
+      - latestVersionNumber
+      - netPremium
+      - policyId
+      - policyNumber
+      - projectedAggregateVersion
+      - projectedAt
+      - quoteId
+      - scheduledCancellationDate
+      - status
     PolicyVersion:
       type: object
       description: Immutable contractual version of a policy
@@ -1729,7 +1870,9 @@ components:
         insuredValue:
           $ref: "#/components/schemas/Money"
         previousVersionNumber:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
           example: 1
         reason:
@@ -1738,6 +1881,16 @@ components:
           type: integer
           format: int64
           example: 2
+      required:
+      - aggregateVersion
+      - annualPremium
+      - createdAt
+      - createdBy
+      - effectiveDate
+      - insuredValue
+      - previousVersionNumber
+      - reason
+      - versionNumber
     PremiumMovement:
       type: object
       description: "Immutable ledger movement. Charges are positive, refunds negative.\
@@ -1750,7 +1903,9 @@ components:
           $ref: "#/components/schemas/Money"
           description: "Signed amount (actual-day proration, inclusive dates)"
         cancellationId:
-          type: string
+          type:
+          - string
+          - "null"
           format: uuid
         createdAt:
           type: string
@@ -1765,13 +1920,17 @@ components:
           type: string
           format: uuid
         policyVersionNumber:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
           description: "Policy version the movement belongs to, if any"
         reason:
           type: string
         relatedMovementId:
-          type: string
+          type:
+          - string
+          - "null"
           format: uuid
           description: Movement compensated or reversed by this one
         type:
@@ -1782,6 +1941,18 @@ components:
           - CANCELLATION
           - CANCELLATION_REVERSAL
           - ADJUSTMENT
+      required:
+      - aggregateVersion
+      - amount
+      - cancellationId
+      - createdAt
+      - effectiveDate
+      - movementId
+      - performedBy
+      - policyVersionNumber
+      - reason
+      - relatedMovementId
+      - type
     ProblemDetail:
       type: object
       description: RFC 9457 Problem Details
@@ -1847,14 +2018,24 @@ components:
         consumer:
           type: string
         lastAppliedAt:
-          type: string
+          type:
+          - string
+          - "null"
           format: date-time
         lastAppliedEventId:
-          type: string
+          type:
+          - string
+          - "null"
           format: uuid
         lastAppliedVersion:
           type: integer
           format: int64
+      required:
+      - aggregateId
+      - consumer
+      - lastAppliedAt
+      - lastAppliedEventId
+      - lastAppliedVersion
     QuoteView:
       type: object
       description: "Projected quote (CQRS read model). Eventually consistent with\
@@ -1889,7 +2070,9 @@ components:
         insuredValue:
           $ref: "#/components/schemas/Money"
         issuedAt:
-          type: string
+          type:
+          - string
+          - "null"
           format: date-time
         manualReviewRequired:
           type: boolean
@@ -1904,7 +2087,9 @@ components:
           description: Immutable market configuration version used for rating
           example: 1
         policyId:
-          type: string
+          type:
+          - string
+          - "null"
           format: uuid
           description: "Issued policy, if any"
         projectedAggregateVersion:
@@ -1927,7 +2112,9 @@ components:
           - APPROVED
           - REJECTED
         reviewedAt:
-          type: string
+          type:
+          - string
+          - "null"
           format: date-time
         startDate:
           type: string
@@ -1942,6 +2129,26 @@ components:
           - OPEN
           - ISSUED
           - EXPIRED
+      required:
+      - annualPremium
+      - businessName
+      - businessType
+      - createdAt
+      - evaluatedAt
+      - expiresAt
+      - insuredValue
+      - issuedAt
+      - manualReviewRequired
+      - marketId
+      - marketVersion
+      - policyId
+      - projectedAggregateVersion
+      - projectedAt
+      - quoteId
+      - reviewStatus
+      - reviewedAt
+      - startDate
+      - status
     RebuildReport:
       type: object
       properties:
@@ -1966,6 +2173,14 @@ components:
         startedAt:
           type: string
           format: date-time
+      required:
+      - eventsRead
+      - eventsReplayed
+      - eventsSkipped
+      - finishedAt
+      - rebuildId
+      - stalledAggregates
+      - startedAt
     RefreshTokenResponse:
       type: object
       properties:
@@ -1982,6 +2197,12 @@ components:
           format: date-time
         tokenType:
           type: string
+      required:
+      - accessToken
+      - expiresAt
+      - expiresIn
+      - sessionExpiresAt
+      - tokenType
     RejectQuoteRequest:
       type: object
       properties:
@@ -2000,6 +2221,9 @@ components:
         quoteId:
           type: string
           format: uuid
+      required:
+      - aggregateVersion
+      - quoteId
     StalledAggregateSummary:
       type: object
       properties:
@@ -2023,6 +2247,14 @@ components:
         stagedEventCount:
           type: integer
           format: int32
+      required:
+      - aggregateId
+      - consumer
+      - highestStagedVersion
+      - lastAppliedVersion
+      - lowestStagedVersion
+      - oldestStagedAt
+      - stagedEventCount
     WithdrawCancellationRequest:
       type: object
       properties:
@@ -2055,6 +2287,15 @@ components:
           type: number
         status:
           type: string
+      required:
+      - aggregateVersion
+      - cancellationEffectiveDate
+      - cancellationId
+      - currency
+      - financialImpact
+      - policyId
+      - reversalAmount
+      - status
   securitySchemes:
     bearerAuth:
       bearerFormat: JWT

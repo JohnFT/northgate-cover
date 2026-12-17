@@ -1,7 +1,7 @@
 import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
 
-import { createBff, loadBffConfig } from './bff/app';
+import { createBff, loadBffConfig } from './bff';
 import { ssrHandler } from './ssr/ssr.handler';
 
 export interface ApiOptions {

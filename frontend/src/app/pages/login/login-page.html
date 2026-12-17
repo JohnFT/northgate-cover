@@ -1,0 +1,70 @@
+<app-auth-layout>
+  <div>
+    <h1>Welcome back</h1>
+    <p>Sign in with your corporate credentials to access your assigned workspace.</p>
+  </div>
+  <form [formGroup]="form" (ngSubmit)="submit()" method="post">
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+    <label
+      >Username or work email
+      <input
+        formControlName="username"
+        required
+        maxlength="100"
+        autocomplete="username"
+        placeholder="name@northgatecover.com"
+      />
+    </label>
+    <div>
+      <div class="row">
+        <label for="password">Password</label>
+        <a routerLink="/forgot-password">Forgot password?</a>
+      </div>
+      <div class="password">
+        <input
+          id="password"
+          formControlName="password"
+          required
+          maxlength="128"
+          autocomplete="current-password"
+          [type]="visible() ? 'text' : 'password'"
+          placeholder="Enter your password"
+        />
+        <button
+          type="button"
+          (click)="visible.set(!visible())"
+          [attr.aria-label]="visible() ? 'Hide password' : 'Show password'"
+        >
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M2 12Q12 -4 22 12Q12 28 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+            @if (visible()) {
+              <path d="M3 3L21 21" />
+            }
+          </svg>
+        </button>
+      </div>
+    </div>
+    @if (form.invalid && form.touched && !error()) {
+      <p role="alert">Enter your username and password.</p>
+    }
+    <a routerLink="/recover-username">Recover your account →</a>
+    <button type="submit" [disabled]="submitting()">
+      {{ submitting() ? 'Signing in…' : 'Sign in to workspace →' }}
+    </button>
+  </form>
+  <small
+    >Access is governed by your assigned account permissions. Need access? Contact your Platform
+    Administrator.</small
+  >
+</app-auth-layout>

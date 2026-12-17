@@ -1,0 +1,68 @@
+import { HEADERS } from '../shared/constants';
+import { BffError } from '../shared/errors';
+
+export interface HttpRequest {
+  readonly path: string;
+  readonly correlationId: string;
+  readonly method?: string;
+  readonly headers?: Record<string, string>;
+  readonly body?: unknown;
+}
+
+/**
+ * fetch with a timeout and the correlation id. Network errors and 5xx become
+ * 503; other non-2xx responses become BffError carrying the service's body.
+ */
+export class HttpClient {
+  private readonly baseUrl: string;
+  private readonly timeoutMs: number;
+
+  constructor(service: { readonly baseUrl: string; readonly timeoutMs: number }) {
+    this.baseUrl = service.baseUrl;
+    this.timeoutMs = service.timeoutMs;
+  }
+
+  async send(request: HttpRequest): Promise<Response> {
+    const headers: Record<string, string> = {
+      ...request.headers,
+      [HEADERS.correlationId]: request.correlationId,
+    };
+    if (request.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(this.baseUrl + request.path, {
+        method: request.method ?? 'GET',
+        headers,
+        body: request.body === undefined ? undefined : JSON.stringify(request.body),
+        redirect: 'manual',
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (error) {
+      throw BffError.backendUnavailable(error);
+    }
+
+    if (response.status >= 500) {
+      throw BffError.backendUnavailable(`${request.path} answered ${response.status}`);
+    }
+    if (!response.ok) {
+      throw BffError.backendRejected(response.status, await response.json().catch(() => null));
+    }
+    return response;
+  }
+}
+
+/** Value of a cookie the service set; a missing cookie is a contract breach (503). */
+export function setCookieValue(response: Response, name: string): string {
+  for (const header of response.headers.getSetCookie()) {
+    const [pair] = header.split(';');
+    const separator = pair.indexOf('=');
+    const value = pair.slice(separator + 1).trim();
+    if (separator > 0 && pair.slice(0, separator).trim() === name && value) {
+      return value;
+    }
+  }
+  throw BffError.backendUnavailable(`The service did not set the ${name} cookie`);
+}

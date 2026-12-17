@@ -24,12 +24,12 @@ public record QuoteViewResponse(
                 allowableValues = { "OPEN", "ISSUED", "EXPIRED" }) String status,
         @Schema(allowableValues = { "NOT_REQUIRED", "PENDING", "APPROVED", "REJECTED" }) String reviewStatus,
         @Schema(description = "Whether the quote was routed to manual review") boolean manualReviewRequired,
-        Instant reviewedAt,
+        @Schema(nullable = true) Instant reviewedAt,
         @Schema(description = "Market configuration identifier", example = "EXERCISE_EUR") String marketId,
         @Schema(description = "Immutable market configuration version used for rating", example = "1")
         int marketVersion,
-        @Schema(description = "Issued policy, if any") UUID policyId,
-        Instant issuedAt,
+        @Schema(description = "Issued policy, if any", nullable = true) UUID policyId,
+        @Schema(nullable = true) Instant issuedAt,
         @Schema(description = "Last aggregate version applied to this view", example = "2")
         long projectedAggregateVersion,
         Instant projectedAt,

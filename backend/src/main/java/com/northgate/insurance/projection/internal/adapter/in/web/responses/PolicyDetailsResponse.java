@@ -15,7 +15,7 @@ public record PolicyDetailsResponse(
         @Schema(example = "1") int marketVersion,
         UUID issuedBy,
         String issueReason,
-        PolicyCancellationResponse latestCancellation,
+        @Schema(nullable = true) PolicyCancellationResponse latestCancellation,
         @Schema(description = "All versions ordered by version number") List<PolicyVersionResponse> versions) {
 
     public static PolicyDetailsResponse of(PolicyDetailsView view) {

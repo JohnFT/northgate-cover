@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import type { CurrentUser, SessionView } from '../../../api/bff/shared/contracts/session.contract';
+import type { CurrentUser, SessionView } from '@shared/contracts/session.contract';
 import { SsrRequestContext } from './ssr-request-context';
 
 const SESSION_USER = makeStateKey<CurrentUser | null>('northgate.session.user');
@@ -27,7 +27,9 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly transferState = inject(TransferState);
-  private readonly requestContext = inject(REQUEST_CONTEXT, { optional: true }) as SsrRequestContext | null;
+  private readonly requestContext = inject(REQUEST_CONTEXT, {
+    optional: true,
+  }) as SsrRequestContext | null;
 
   private readonly currentUser = signal<CurrentUser | null>(null);
 
@@ -38,7 +40,13 @@ export class AuthService {
     return this.currentUser()?.permissions.includes(permission) ?? false;
   }
 
-  /** On the server: from the request. In the browser: from TransferState, else from the BFF. */
+  /**
+   * Runs once when the app starts.
+   * - Server: the user comes from the request (the BFF session cookie).
+   * - Browser: fetches the CSRF cookie once (GET /api/auth/csrf); the user
+   *   comes from the server render (TransferState), or from GET
+   *   /api/auth/session when the page was not server-rendered.
+   */
   async initialize(): Promise<void> {
     if (isPlatformServer(this.platformId)) {
       const user = this.requestContext?.user ?? null;
@@ -46,12 +54,14 @@ export class AuthService {
       this.transferState.set(SESSION_USER, user);
       return;
     }
+    const csrf = firstValueFrom(this.http.get('/api/auth/csrf'));
     if (this.transferState.hasKey(SESSION_USER)) {
       this.currentUser.set(this.transferState.get(SESSION_USER, null));
       this.transferState.remove(SESSION_USER);
-      return;
+    } else {
+      await this.reload();
     }
-    await this.reload();
+    await csrf.catch(() => undefined); // the server render also sets the cookie
   }
 
   async reload(): Promise<void> {
@@ -63,24 +73,24 @@ export class AuthService {
     }
   }
 
-  /** Rejects with the HttpErrorResponse (401, 429, 503...) on failure. */
+  /**
+   * Returns the session directly; no further call is needed. The response
+   * also renews the CSRF cookie for the new session.
+   * Rejects with the HttpErrorResponse (401, 429, 503...) on failure.
+   */
   async login(username: string, password: string): Promise<void> {
-    await this.ensureCsrfCookie();
-    const view = await firstValueFrom(this.http.post<SessionView>('/api/auth/login', { username, password }));
+    const view = await firstValueFrom(
+      this.http.post<SessionView>('/api/auth/login', { username, password }),
+    );
     this.currentUser.set(view.user);
   }
 
+  /** The response renews the CSRF cookie for the signed-out state. */
   async logout(): Promise<void> {
     try {
-      await this.ensureCsrfCookie();
       await firstValueFrom(this.http.post('/api/auth/logout', null));
     } finally {
       this.currentUser.set(null);
     }
-  }
-
-  /** Angular copies XSRF-TOKEN into X-XSRF-TOKEN on mutating same-origin requests. */
-  private async ensureCsrfCookie(): Promise<void> {
-    await firstValueFrom(this.http.get('/api/auth/csrf'));
   }
 }

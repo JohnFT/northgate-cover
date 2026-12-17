@@ -4,7 +4,22 @@ import { TestBed } from '@angular/core/testing';
 
 import { AuthService } from './auth.service';
 
-describe('AuthService CSRF', () => {
+const SESSION = {
+  user: {
+    userId: '11111111-1111-4111-8111-111111111111',
+    username: 'admin',
+    firstName: 'Ada',
+    lastName: 'Admin',
+    fullName: 'Ada Admin',
+    roles: ['ADMIN'],
+    permissions: ['QUOTE_READ'],
+  },
+  sessionExpiresAt: new Date().toISOString(),
+};
+
+const tick = () => new Promise((resolve) => setTimeout(resolve));
+
+describe('AuthService', () => {
   let http: HttpTestingController;
   let auth: AuthService;
 
@@ -12,7 +27,9 @@ describe('AuthService CSRF', () => {
     document.cookie = 'XSRF-TOKEN=server-issued-token; path=/';
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' })),
+        provideHttpClient(
+          withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
+        ),
         provideHttpClientTesting(),
       ],
     });
@@ -25,17 +42,38 @@ describe('AuthService CSRF', () => {
     document.cookie = 'XSRF-TOKEN=; path=/; max-age=0';
   });
 
-  it('sends the server-issued token on mutations and not on GET', async () => {
-    const login = auth.login('admin', 'secret');
+  it('fetches the CSRF cookie once when the app starts', async () => {
+    const started = auth.initialize();
 
-    const csrf = http.expectOne('/api/auth/csrf');
-    expect(csrf.request.headers.has('X-XSRF-TOKEN')).toBe(false);
-    csrf.flush(null, { status: 204, statusText: 'No Content' });
-    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/csrf').flush(null, { status: 204, statusText: 'No Content' });
+    await tick();
+    http.expectOne('/api/auth/session').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await started;
+
+    expect(auth.user()).toBeNull();
+  });
+
+  it('logs in with one request that returns the session and sends the CSRF header', async () => {
+    const login = auth.login('admin', 'secret');
 
     const post = http.expectOne('/api/auth/login');
     expect(post.request.headers.get('X-XSRF-TOKEN')).toBe('server-issued-token');
-    post.flush({ user: { fullName: 'Ada' }, sessionExpiresAt: new Date().toISOString() });
+    post.flush(SESSION);
     await login;
+
+    expect(auth.user()?.fullName).toBe('Ada Admin');
+    http.expectNone('/api/auth/csrf');
+    http.expectNone('/api/auth/session');
+  });
+
+  it('logs out with one request', async () => {
+    const logout = auth.logout();
+
+    const post = http.expectOne('/api/auth/logout');
+    expect(post.request.headers.get('X-XSRF-TOKEN')).toBe('server-issued-token');
+    post.flush(null, { status: 204, statusText: 'No Content' });
+    await logout;
+
+    expect(auth.user()).toBeNull();
   });
 });
