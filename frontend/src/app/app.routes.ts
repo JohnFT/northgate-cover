@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-import { authGuard, guestGuard } from './core/auth/guards';
+import { authGuard, guestGuard, permissionGuard } from './core/auth/guards';
 
 export const routes: Routes = [
   {
@@ -23,9 +23,23 @@ export const routes: Routes = [
   },
   {
     path: '',
-    pathMatch: 'full',
     canMatch: [authGuard],
-    loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
+    loadComponent: () => import('./pages/internal/shell').then((m) => m.Shell),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'Overview | Northgate Cover',
+        loadComponent: () => import('./pages/internal/overview').then((m) => m.Overview),
+      },
+      {
+        path: 'admin/users/new',
+        title: 'Create user | Northgate Cover',
+        canMatch: [permissionGuard],
+        data: { permissions: ['USER_CREATE', 'ROLE_ASSIGN'] },
+        loadComponent: () => import('./pages/internal/create-user').then((m) => m.CreateUser),
+      },
+    ],
   },
   { path: '**', redirectTo: '' },
 ];

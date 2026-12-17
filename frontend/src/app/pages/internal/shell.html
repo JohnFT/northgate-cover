@@ -1,0 +1,75 @@
+@if (auth.user(); as user) {
+  <div
+    class="frame"
+    [class.compact]="collapsed()"
+    [class.open]="open()"
+    (keydown.escape)="open.set(false)"
+  >
+    @if (open()) {
+      <button class="shade" aria-label="Close navigation" (click)="open.set(false)"></button>
+    }
+    <aside>
+      <strong
+        ><b>N</b><span>Northgate Cover<small>Admin Console</small></span></strong
+      >
+      <input
+        type="search"
+        aria-label="Filter navigation"
+        placeholder="Quick jump…"
+        [value]="query()"
+        (input)="query.set($any($event.target).value.trimStart().toLowerCase())"
+      />
+      <nav>
+        @for (link of links; track link.path) {
+          @if (link.label.toLowerCase().includes(query()) && allowed(link.permissions)) {
+            <h2>{{ link.group }}</h2>
+            <a
+              [routerLink]="link.path"
+              routerLinkActive="active"
+              [routerLinkActiveOptions]="{ exact: true }"
+              ariaCurrentWhenActive="page"
+              [attr.aria-label]="link.label"
+              [title]="link.label"
+              (click)="open.set(false)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="17"
+                height="17"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+              >
+                <path [attr.d]="link.icon" /></svg
+              ><span>{{ link.label }}</span></a
+            >
+          }
+        }
+      </nav>
+      <strong
+        ><b>{{ user.fullName.slice(0, 1) }}</b
+        ><span
+          >{{ user.fullName }}<small>{{ user.roles.join(', ') }}</small></span
+        ></strong
+      >
+      <button (click)="logout()" aria-label="Sign out">↪ <span>Sign out</span></button>
+    </aside>
+    <div class="content">
+      <header>
+        <button
+          class="desktop"
+          aria-label="Toggle sidebar"
+          (click)="collapsed.set(!collapsed()); query.set('')"
+        >
+          ☰
+        </button>
+        <button class="mobile" aria-label="Open navigation" (click)="open.set(true)">☰</button>
+        <a routerLink="/">Workspace</a>
+        @if (router.url.startsWith('/admin')) {
+          / Administration / Users
+        }
+      </header>
+      <main><router-outlet /></main>
+    </div>
+  </div>
+}
