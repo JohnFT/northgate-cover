@@ -154,6 +154,30 @@ export class FakeBackend {
       });
     });
 
+    // Bearer only (no CSRF), like the backend. Revokes every session of the user.
+    app.post('/api/auth/change-password', (req, res) => {
+      const session = this.accessTokens.get(
+        (req.get('Authorization') ?? '').replace(/^Bearer /, ''),
+      );
+      if (!session || this.revokedSessions.has(session)) {
+        problem(res, 401, 'AUTHENTICATION_FAILED');
+        return;
+      }
+      const { currentPassword, newPassword } = req.body as Record<string, string>;
+      if (this.users.get('admin') !== currentPassword) {
+        problem(res, 400, 'INVALID_PASSWORD');
+        return;
+      }
+      if (newPassword === currentPassword) {
+        problem(res, 400, 'PASSWORD_REUSE_NOT_ALLOWED');
+        return;
+      }
+      this.users.set('admin', newPassword);
+      this.revokeAllSessions();
+      res.append('Set-Cookie', 'northgate_refresh=; Path=/api/auth; Max-Age=0');
+      res.status(204).end();
+    });
+
     this.protectedApi(app);
     this.quoteRoutes(app);
     this.policyRoutes(app);

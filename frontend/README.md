@@ -39,13 +39,13 @@ src/api/bff/
 ├── shared/                errors.ts (BffError), caller.ts, encryption.ts, constants.ts
 ├── auth/
 │   ├── index.ts           createAuthModule(): router, guards, controller for SSR
-│   ├── auth.routes.ts     /api/auth: csrf, login, logout, session
+│   ├── auth.routes.ts     /api/auth: csrf, login, logout, session, change-password
 │   ├── controllers/       auth.controller.ts: cookies and status codes; currentUser() for SSR
-│   ├── services/          auth.service.ts: login, logout, single-flight refresh
+│   ├── services/          auth.service.ts: login, logout, change password, single-flight refresh
 │   ├── repositories/      auth.repository.ts (backend /api/auth), session.repository.ts (memory or Redis)
 │   ├── middlewares/       auth.middlewares.ts (csrfProtection, authenticate, requirePermissions, callerOf),
 │   │                      auth.cookies.ts (session cookie, session-bound CSRF tokens)
-│   ├── validators/        auth.validation.ts (Zod: loginBody)
+│   ├── validators/        auth.validation.ts (Zod: loginBody, changePasswordBody)
 │   ├── docs/              auth.openapi.ts
 │   └── tests/
 ├── quotes/
@@ -165,6 +165,7 @@ The built server loads `swagger-ui-express` and `swagger-ui-dist` from
 | POST | `/api/auth/login` | ✔ | 200 `{ user, sessionExpiresAt }`; sets the session cookie |
 | POST | `/api/auth/logout` | ✔ | 204; ends the BFF and backend sessions |
 | GET | `/api/auth/session` | | 200 `{ user, sessionExpiresAt }` or 401 |
+| POST | `/api/auth/change-password` | ✔ | Session, `{ currentPassword, newPassword }`. 204: the backend ends every session of the user, the cookie is cleared, sign in again. 400 `INVALID_PASSWORD`, `PASSWORD_POLICY_VIOLATION`, `PASSWORD_REUSE_NOT_ALLOWED`; limited like login |
 | GET | `/api/quotes` | | `QUOTE_READ`. 200 page of quotes; query `status`, `reviewStatus`, `businessType`, `businessName`, `page`, `size` (1–100) |
 | GET | `/api/quotes/{id}` | | `QUOTE_READ`. 200 quote, or 404 while not yet projected |
 | POST | `/api/quotes` | ✔ | `QUOTE_CREATE`, `Idempotency-Key`. 201 `{ quoteId, aggregateVersion }` and `Location` |

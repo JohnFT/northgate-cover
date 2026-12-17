@@ -187,6 +187,63 @@ describe('BFF token handler (ADR 0005)', () => {
     expect((await browser.request('GET', '/api/auth/session')).status).toBe(401);
   });
 
+  it('changes the password: every session ends and the user signs in with the new one', async () => {
+    backend.accessTokenTtlMs = 30_000; // inside the refresh margin: every request refreshes
+    const browser = new Browser(baseUrl);
+    await browser.login();
+    const otherDevice = new Browser(baseUrl);
+    await otherDevice.login();
+
+    const response = await browser.request('POST', '/api/auth/change-password', {
+      currentPassword: 'correct-password',
+      newPassword: 'N3w-password!',
+    });
+
+    expect(response.status).toBe(204);
+    expect(browser.cookies.has(SESSION_COOKIE)).toBe(false);
+    expect(backend.count('/api/auth/logout')).toBe(0); // already revoked by the backend
+    expect((await browser.request('GET', '/api/auth/session')).status).toBe(401);
+
+    // Another device: its session ends at its next refresh.
+    expect((await otherDevice.request('GET', '/api/auth/session')).status).toBe(401);
+    expect((await new Browser(baseUrl).login('admin', 'correct-password')).status).toBe(401);
+    expect((await new Browser(baseUrl).login('admin', 'N3w-password!')).status).toBe(200);
+  });
+
+  it('keeps the session when the backend rejects the change (wrong current password)', async () => {
+    const browser = new Browser(baseUrl);
+    await browser.login();
+
+    const wrong = await browser.request('POST', '/api/auth/change-password', {
+      currentPassword: 'wrong',
+      newPassword: 'N3w-password!',
+    });
+
+    expect(wrong.status).toBe(400);
+    expect((await wrong.json()).code).toBe('INVALID_PASSWORD');
+    expect((await browser.request('GET', '/api/auth/session')).status).toBe(200);
+  });
+
+  it('changing the password needs a session, the CSRF token and a valid body', async () => {
+    const body = { currentPassword: 'correct-password', newPassword: 'N3w-password!' };
+    const anonymous = new Browser(baseUrl);
+    await anonymous.csrf();
+    expect((await anonymous.request('POST', '/api/auth/change-password', body)).status).toBe(401);
+
+    const browser = new Browser(baseUrl);
+    await browser.login();
+    const forged = await browser.request('POST', '/api/auth/change-password', body, {
+      'X-XSRF-TOKEN': 'forged',
+    });
+    expect(forged.status).toBe(403);
+    const blank = await browser.request('POST', '/api/auth/change-password', {
+      ...body,
+      newPassword: ' ',
+    });
+    expect(blank.status).toBe(400);
+    expect(backend.count('/api/auth/change-password')).toBe(0);
+  });
+
   it('issues a new session id on every login', async () => {
     const browser = new Browser(baseUrl);
     await browser.login();

@@ -7,7 +7,12 @@ import {
 
 /** /api/auth in the OpenAPI document (core/docs.ts). Keep it in step with auth.routes.ts. */
 export const authOpenApi: OpenApiModuleDocs = {
-  tags: [{ name: 'Authentication', description: 'Login, logout and the current session' }],
+  tags: [
+    {
+      name: 'Authentication',
+      description: 'Login, logout, the current session and password change',
+    },
+  ],
   paths: {
     '/api/auth/csrf': {
       get: {
@@ -59,6 +64,35 @@ export const authOpenApi: OpenApiModuleDocs = {
         },
       },
     },
+    '/api/auth/change-password': {
+      post: {
+        tags: ['Authentication'],
+        summary: 'Change the password',
+        description:
+          'Changes the password of the signed-in user. The backend ends **every** session of the user, ' +
+          'this one included: the session cookie is cleared and the user signs in again. ' +
+          'Limited per client like login.',
+        security: [{ sessionCookie: [] }],
+        parameters: [csrfHeader, correlationHeader],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ChangePasswordRequest' } },
+          },
+        },
+        responses: {
+          '204': { description: 'Password changed; signed out' },
+          '400': problemResponse(
+            'VALIDATION_ERROR (BFF), INVALID_PASSWORD (wrong current password), ' +
+              'PASSWORD_POLICY_VIOLATION or PASSWORD_REUSE_NOT_ALLOWED',
+          ),
+          '401': problemResponse('AUTHENTICATION_FAILED'),
+          '403': problemResponse('CSRF_REJECTED, CREDENTIALS_LOCKED or USER_INACTIVE'),
+          '429': problemResponse('TOO_MANY_REQUESTS'),
+          '503': problemResponse('BACKEND_UNAVAILABLE or SESSION_STORE_UNAVAILABLE'),
+        },
+      },
+    },
     '/api/auth/session': {
       get: {
         tags: ['Authentication'],
@@ -86,6 +120,14 @@ export const authOpenApi: OpenApiModuleDocs = {
       properties: {
         username: { type: 'string', maxLength: 100 },
         password: { type: 'string', maxLength: 128, format: 'password' },
+      },
+    },
+    ChangePasswordRequest: {
+      type: 'object',
+      required: ['currentPassword', 'newPassword'],
+      properties: {
+        currentPassword: { type: 'string', maxLength: 128, format: 'password' },
+        newPassword: { type: 'string', maxLength: 128, format: 'password' },
       },
     },
     CurrentUser: {
