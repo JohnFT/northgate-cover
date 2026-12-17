@@ -33,6 +33,7 @@ src/api/bff/
 │   ├── schemas.ts         Zod building blocks: text, uuid, isoDate, queryParam, integerQueryParam
 │   ├── http-client.ts     fetch to the backend (timeout, correlation id, errors → BffError)
 │   ├── redis.ts           Redis connection and the refresh lock (Redis or in memory)
+│   ├── backend-api.ts     generated: the backend's types from its OpenAPI (npm run api:generate)
 │   └── docs.ts            Swagger UI and the OpenAPI document built from the modules' *.openapi.ts
 ├── shared/                errors.ts (BffError), caller.ts, encryption.ts, constants.ts
 ├── auth/
@@ -73,6 +74,10 @@ repositories unless there are two implementations (`SessionRepository`).
 Validators are Zod schemas, one per input: `createQuoteBody`,
 `quoteSearchQuery`, `quoteIdParam`, `idempotencyKeyHeader`. Each one
 `satisfies z.ZodType<Contract>`, so it cannot drift from `src/shared/contracts`.
+Repositories type the backend's responses with `core/backend-api.ts`, which
+`npm run api:generate` writes from `../backend/docs/api/openapi.json`; never edit
+it by hand. After the backend's `./gradlew exportOpenApi`, regenerate it;
+`npm run api:check` fails when it is out of date.
 Bodies are parsed by `validateBody(schema)` in the routes; path, query and
 headers by `parse(schema, value)` in the controller. An invalid input is a 400
 `VALIDATION_ERROR` naming every invalid field; the backend still validates.

@@ -1,3 +1,4 @@
+import type { components } from '../../core/backend-api';
 import { HttpClient, setCookieValue } from '../../core/http-client';
 import type { CurrentUser } from '@shared/contracts/session.contract';
 
@@ -67,23 +68,10 @@ export class AuthRepository {
   }
 }
 
-/** POST /api/auth/login and /api/auth/refresh response body. */
-interface TokenResponseDto {
-  readonly accessToken: string;
-  readonly expiresAt: string;
-  readonly sessionExpiresAt: string;
-}
-
-/** GET /api/auth/me response body. */
-interface CurrentUserDto {
-  readonly userId: string;
-  readonly username: string;
-  readonly firstName: string;
-  readonly lastName: string;
-  readonly fullName: string;
-  readonly roles: string[];
-  readonly permissions: string[];
-}
+// Backend DTOs, generated from the backend's OpenAPI (npm run api:generate).
+/** POST /api/auth/refresh response body; the login response adds userId and is read the same way. */
+type TokenResponseDto = components['schemas']['RefreshTokenResponse'];
+type CurrentUserDto = components['schemas']['CurrentUserResponse'];
 
 function toIssuedTokens(dto: TokenResponseDto, refreshToken: string): IssuedTokens {
   return {

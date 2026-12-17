@@ -1,16 +1,14 @@
+import type { components } from '../../core/backend-api';
 import type { HttpClient } from '../../core/http-client';
 import type { Caller } from '../../shared/caller';
 import { HEADERS } from '../../shared/constants';
 import type {
-  BusinessType,
   CreateQuoteRequest,
   Page,
   PolicyIssuedResult,
   QuoteCommandResult,
   QuoteDecisionRequest,
-  QuoteReviewStatus,
   QuoteSearchQuery,
-  QuoteStatus,
   QuoteView,
 } from '@shared/contracts/quote.contract';
 
@@ -29,9 +27,7 @@ export class QuotesRepository {
       Object.entries(query).map(([name, value]) => [name, String(value)]),
     );
     const search = params.size > 0 ? `?${params}` : '';
-    return QuoteMapper.toPage(
-      await this.get<PageDto<QuoteViewDto>>(caller, `/api/quotes${search}`),
-    );
+    return QuoteMapper.toPage(await this.get<PageDto>(caller, `/api/quotes${search}`));
   }
 
   async findById(caller: Caller, quoteId: string): Promise<QuoteView> {
@@ -130,55 +126,13 @@ function quotePath(quoteId: string): string {
   return `/api/quotes/${encodeURIComponent(quoteId)}`;
 }
 
-// Backend DTOs. They never reach the browser: QuoteMapper copies the documented fields only.
-
-interface MoneyDto {
-  readonly amount: number;
-  readonly currency: string;
-}
-
-/** GET /api/quotes/{id} response body (read model). */
-interface QuoteViewDto {
-  readonly quoteId: string;
-  readonly businessName: string;
-  readonly businessType: string;
-  readonly insuredValue: MoneyDto;
-  readonly annualPremium: MoneyDto;
-  readonly status: string;
-  readonly reviewStatus: string;
-  readonly manualReviewRequired: boolean;
-  readonly startDate: string;
-  readonly createdAt: string;
-  readonly expiresAt: string;
-  readonly reviewedAt?: string | null;
-  readonly issuedAt?: string | null;
-  readonly policyId?: string | null;
-  readonly marketId: string;
-  readonly marketVersion: number;
-  readonly projectedAggregateVersion: number;
-  readonly projectedAt: string;
-  readonly evaluatedAt: string;
-}
-
-interface PageDto<T> {
-  readonly content: T[];
-  readonly page: number;
-  readonly size: number;
-  readonly totalElements: number;
-  readonly totalPages: number;
-}
-
-/** POST /api/quotes, /approve and /reject response body. */
-interface QuoteCommandResultDto {
-  readonly quoteId: string;
-  readonly aggregateVersion: number;
-}
-
-/** POST /api/quotes/{id}/issue response body. */
-interface PolicyIssuedDto {
-  readonly policyId: string;
-  readonly aggregateVersion: number;
-}
+// Backend DTOs, generated from the backend's OpenAPI (npm run api:generate).
+// They never reach the browser: QuoteMapper copies the documented fields only.
+type QuoteViewDto = components['schemas']['QuoteView'];
+type PageDto = components['schemas']['PageResponseQuoteView'];
+/** POST /api/quotes, /approve and /reject response body (same shape). */
+type QuoteCommandResultDto = components['schemas']['CreateQuoteResponse'];
+type PolicyIssuedDto = components['schemas']['IssuePolicyResponse'];
 
 /** Backend DTOs → the browser's contracts. Copies only the documented fields. */
 const QuoteMapper = {
@@ -186,18 +140,18 @@ const QuoteMapper = {
     return {
       quoteId: dto.quoteId,
       businessName: dto.businessName,
-      businessType: dto.businessType as BusinessType,
+      businessType: dto.businessType,
       insuredValue: { amount: dto.insuredValue.amount, currency: dto.insuredValue.currency },
       annualPremium: { amount: dto.annualPremium.amount, currency: dto.annualPremium.currency },
-      status: dto.status as QuoteStatus,
-      reviewStatus: dto.reviewStatus as QuoteReviewStatus,
+      status: dto.status,
+      reviewStatus: dto.reviewStatus,
       manualReviewRequired: dto.manualReviewRequired,
       startDate: dto.startDate,
       createdAt: dto.createdAt,
       expiresAt: dto.expiresAt,
-      reviewedAt: dto.reviewedAt ?? null,
-      issuedAt: dto.issuedAt ?? null,
-      policyId: dto.policyId ?? null,
+      reviewedAt: dto.reviewedAt,
+      issuedAt: dto.issuedAt,
+      policyId: dto.policyId,
       marketId: dto.marketId,
       marketVersion: dto.marketVersion,
       projectedAggregateVersion: dto.projectedAggregateVersion,
@@ -206,7 +160,7 @@ const QuoteMapper = {
     };
   },
 
-  toPage(dto: PageDto<QuoteViewDto>): Page<QuoteView> {
+  toPage(dto: PageDto): Page<QuoteView> {
     return {
       content: dto.content.map(QuoteMapper.toView),
       page: dto.page,

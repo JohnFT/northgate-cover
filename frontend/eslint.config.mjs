@@ -47,7 +47,7 @@ const otherModule = (module) =>
     }));
 
 export default tseslint.config(
-  { ignores: ['dist/', 'node_modules/', '.angular/'] },
+  { ignores: ['dist/', 'node_modules/', '.angular/', 'src/api/bff/core/backend-api.ts'] },
 
   {
     files: ['**/*.ts'],
