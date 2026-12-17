@@ -1,7 +1,9 @@
 package com.northgate.insurance.platform.internal.configuration;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -14,6 +16,7 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.ArraySchema;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.JsonSchema;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
@@ -151,6 +154,75 @@ public class OpenApiConfiguration {
                 }
             }));
         };
+    }
+
+    /**
+     * Marks every property of a response body schema as required. Jackson
+     * writes null fields, so every property is always present; the ones that
+     * may be null say so with {@code @Schema(nullable = true)}. Generated
+     * clients then get exact types instead of all-optional ones. Request
+     * schemas keep the required list their validation declares.
+     */
+    @Bean
+    OpenApiCustomizer northgateResponseRequiredCustomizer() {
+
+        return openApi -> {
+            if (openApi.getPaths() == null || openApi.getComponents() == null
+                    || openApi.getComponents().getSchemas() == null) {
+                return;
+            }
+
+            Set<String> visited = new HashSet<>();
+            openApi.getPaths().values().forEach(path -> path.readOperations().forEach(operation -> {
+                if (operation.getResponses() == null) {
+                    return;
+                }
+                operation.getResponses().values().stream()
+                        .filter(response -> response.getContent() != null)
+                        .flatMap(response -> response.getContent().values().stream())
+                        .forEach(media -> requireProperties(media.getSchema(), openApi, visited));
+            }));
+        };
+    }
+
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    private static void requireProperties(Schema schema, OpenAPI openApi, Set<String> visited) {
+
+        if (schema == null) {
+            return;
+        }
+        if (schema.get$ref() != null) {
+            String name = schema.get$ref().substring(schema.get$ref().lastIndexOf('/') + 1);
+            if (!PROBLEM_SCHEMA.equals(name) && visited.add(name)) {
+                requireProperties(openApi.getComponents().getSchemas().get(name), openApi, visited);
+            }
+            return;
+        }
+        requireProperties(schema.getItems(), openApi, visited);
+        if (schema.getProperties() != null) {
+            Map<String, Schema> properties = schema.getProperties();
+            properties.replaceAll((name, property) -> nullableReference(property));
+            schema.setRequired(List.copyOf(properties.keySet()));
+            properties.values().forEach(property -> requireProperties(property, openApi, visited));
+        }
+    }
+
+    /**
+     * springdoc writes a nullable reference as {@code $ref} next to
+     * {@code type: null}, which no object matches. OpenAPI 3.1 spells it
+     * {@code oneOf: [$ref, {type: null}]}.
+     */
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    private static Schema nullableReference(Schema property) {
+
+        boolean nullable = "null".equals(property.getType())
+                || (property.getTypes() != null && property.getTypes().contains("null"));
+        if (property.get$ref() == null || !nullable) {
+            return property;
+        }
+        return new JsonSchema()
+                .description(property.getDescription())
+                .oneOf(List.of(new JsonSchema().$ref(property.get$ref()), new JsonSchema().types(Set.of("null"))));
     }
 
     private static ApiResponse problem(String description) {

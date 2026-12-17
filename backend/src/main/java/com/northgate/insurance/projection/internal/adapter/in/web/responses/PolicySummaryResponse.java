@@ -23,12 +23,12 @@ public record PolicySummaryResponse(
         @Schema(description = "Derived from the dates for asOf, never stored",
                 allowableValues = { "PENDING", "ACTIVE", "CANCELLATION_SCHEDULED", "CANCELLED", "EXPIRED" })
         String status,
-        @Schema(description = "Effective date of the outstanding cancellation") LocalDate scheduledCancellationDate,
+        @Schema(description = "Effective date of the outstanding cancellation", nullable = true) LocalDate scheduledCancellationDate,
         @Schema(description = "Most recently created policy version (may not be in force yet)", example = "2")
         long latestVersionNumber,
-        @Schema(description = "Version in force on asOf", example = "1") Long currentVersionNumber,
-        MoneyResponse currentInsuredValue,
-        @Schema(description = "Annual premium of the version in force") MoneyResponse currentAnnualPremium,
+        @Schema(description = "Version in force on asOf", example = "1", nullable = true) Long currentVersionNumber,
+        @Schema(nullable = true) MoneyResponse currentInsuredValue,
+        @Schema(description = "Annual premium of the version in force", nullable = true) MoneyResponse currentAnnualPremium,
         @Schema(description = "Sum of all premium movements (charges minus refunds); not the annual premium")
         MoneyResponse netPremium,
         Instant issuedAt,

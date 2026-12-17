@@ -11,7 +11,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(name = "PolicyVersion", description = "Immutable contractual version of a policy")
 public record PolicyVersionResponse(
         @Schema(example = "2") long versionNumber,
-        @Schema(example = "1") Long previousVersionNumber,
+        @Schema(example = "1", nullable = true) Long previousVersionNumber,
         MoneyResponse insuredValue,
         MoneyResponse annualPremium,
         @Schema(description = "First day the version is in force", example = "2027-06-01") LocalDate effectiveDate,
