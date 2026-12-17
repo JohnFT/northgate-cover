@@ -41,7 +41,12 @@ describe('BFF Swagger UI and OpenAPI document', () => {
       components: Record<string, Record<string, unknown>>;
     };
 
-    expect(doc.tags.map((tag) => tag.name)).toEqual(['Authentication', 'Quotations']);
+    expect(doc.tags.map((tag) => tag.name)).toEqual([
+      'Authentication',
+      'Quotations',
+      'Policies',
+      'Operations',
+    ]);
     for (const [path, operations] of Object.entries(doc.paths)) {
       for (const method of Object.keys(operations)) {
         const routed = await fetch(bff.baseUrl + path, {

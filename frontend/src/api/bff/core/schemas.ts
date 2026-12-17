@@ -15,6 +15,12 @@ export const text = (maxLength: number) =>
 /** Any UUID (any version), case-insensitive. */
 export const uuid = () => z.string({ error: 'must be a UUID' }).regex(UUID, 'must be a UUID');
 
+/** :id path parameter (any UUID), normalized to lower case. */
+export const idParam = () => uuid().transform((id) => id.toLowerCase());
+
+/** Idempotency-Key header: a UUID chosen by the browser, reused unchanged on retries. */
+export const idempotencyKeyHeader = uuid();
+
 /** A real calendar date, YYYY-MM-DD: 2026-02-30 is rejected. */
 export const isoDate = () =>
   z.string({ error: 'must be a date (YYYY-MM-DD)' }).refine((value) => {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
+import { BUSINESS_TYPES } from '@shared/contracts/common.contract';
 import {
-  BUSINESS_TYPES,
   QUOTE_REVIEW_STATUSES,
   QUOTE_STATUSES,
   type CreateQuoteRequest,
@@ -11,11 +11,11 @@ import {
 
 import {
   definedOnly,
+  idParam,
   integerQueryParam,
   isoDate,
   queryParam,
   text,
-  uuid,
 } from '../../core/schemas';
 
 // Limits match the backend's request records; the backend still validates everything.
@@ -53,7 +53,4 @@ export const quoteSearchQuery = z
   .transform(definedOnly) satisfies z.ZodType<QuoteSearchQuery>;
 
 /** :id path parameter, normalized to lower case. */
-export const quoteIdParam = uuid().transform((id) => id.toLowerCase());
-
-/** Idempotency-Key header: a UUID chosen by the browser, reused unchanged on retries. */
-export const idempotencyKeyHeader = uuid();
+export const quoteIdParam = idParam();

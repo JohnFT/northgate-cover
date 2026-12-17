@@ -5,11 +5,8 @@ import { HEADERS } from '../../shared/constants';
 import type { CreateQuoteRequest, QuoteDecisionRequest } from '@shared/contracts/quote.contract';
 import type { QuotesService } from '../services/quotes.service';
 import { parse } from '../../core/middlewares';
-import {
-  idempotencyKeyHeader,
-  quoteIdParam,
-  quoteSearchQuery,
-} from '../validators/quotes.validation';
+import { idempotencyKeyHeader } from '../../core/schemas';
+import { quoteIdParam, quoteSearchQuery } from '../validators/quotes.validation';
 
 /**
  * HTTP in, HTTP out. The body arrives validated (quotes.routes.ts); path,

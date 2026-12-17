@@ -46,11 +46,6 @@ const decision = (
     },
   },
 });
-const money = {
-  type: 'object',
-  required: ['amount', 'currency'],
-  properties: { amount: { type: 'number' }, currency: { type: 'string', example: 'EUR' } },
-};
 const commandResult = {
   type: 'object',
   required: ['quoteId', 'aggregateVersion'],
@@ -142,7 +137,6 @@ export const quotesOpenApi: OpenApiModuleDocs = {
     ),
   },
   schemas: {
-    Money: money,
     QuoteView: {
       type: 'object',
       properties: {
