@@ -61,6 +61,11 @@ public class PolicyContext {
             return versions.getLast();
         }
 
+        /** The highest version not withdrawn (withdrawn endorsements never take effect). */
+        public PolicyVersion latestStandingVersion() {
+            return versions.reversed().stream().filter(v -> v.withdrawnAt() == null).findFirst().orElseThrow();
+        }
+
         public long termDays() {
             return ProrationService.termDays(policy.startDate(), policy.endDate());
         }
@@ -71,16 +76,16 @@ public class PolicyContext {
 
         /** Endorsements and cancellations need an active policy and a date from today to the term end. */
         public void requireChangeable(LocalDate effectiveDate, String operation) {
+            if (openCancellation != null) {
+                throw ApiException.conflict("CANCELLATION_ALREADY_SCHEDULED",
+                        "Policy already has a scheduled cancellation");
+            }
             if ("Endorsement".equals(operation)) {
                 versions.stream().filter(v -> v.versionNumber() > 1 && v.withdrawnAt() == null && v.effectiveDate().isAfter(today))
                         .max(Comparator.comparingInt(PolicyVersion::versionNumber)).ifPresent(v -> {
                             throw new ApiException(409, "ENDORSEMENT_ALREADY_SCHEDULED", "An endorsement is pending",
                                     java.util.Map.of("versionNumber", v.versionNumber(), "effectiveDate", v.effectiveDate()));
                         });
-            }
-            if (openCancellation != null) {
-                throw ApiException.conflict("CANCELLATION_ALREADY_SCHEDULED",
-                        "Policy already has a scheduled cancellation");
             }
             if (status() != PolicyStatus.ACTIVE) {
                 throw ApiException.conflict("POLICY_NOT_ACTIVE", "Only active policies can be changed");

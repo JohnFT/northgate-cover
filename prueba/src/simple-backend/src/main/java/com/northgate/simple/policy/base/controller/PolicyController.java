@@ -130,9 +130,9 @@ public class PolicyController {
 
     @PostMapping("/{id}/endorsements/{versionNumber}/withdraw")
     @PreAuthorize("hasAuthority('POLICY_ENDORSE')")
-    public WithdrawEndorsementResponse withdrawEndorsement(@PathVariable long versionNumber, @org.springframework.web.bind.annotation.RequestHeader("Idempotency-Key") UUID key, @PathVariable UUID id, @Valid @RequestBody ReasonRequest request,
-            @AuthenticationPrincipal Jwt jwt) {
-        return withdrawal.execute(id, versionNumber, key, request.reason(), Actor.of(jwt));
+    public WithdrawEndorsementResponse withdrawEndorsement(@PathVariable UUID id, @PathVariable long versionNumber,
+            @Valid @RequestBody ReasonRequest request, @AuthenticationPrincipal Jwt jwt) {
+        return withdrawal.execute(id, versionNumber, request.reason(), Actor.of(jwt));
     }
 
     @PostMapping("/{id}/cancellation/withdraw")

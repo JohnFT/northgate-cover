@@ -196,6 +196,39 @@ describe('BFF policies (/api/policies)', () => {
     expect(backend.requests.map((request) => request.headers.idempotencyKey)).toEqual([key, key]);
   });
 
+  it('withdraws the pending endorsement; the version must be a positive integer', async () => {
+    const policy = backend.addPolicy();
+    const browser = await signedIn();
+    const base = `/api/policies/${idOf(policy)}`;
+
+    const notPending = await command(browser, `${base}/endorsements/1/withdraw`, { reason: 'x' });
+    expect(notPending.status).toBe(409);
+    expect((await notPending.json()).code).toBe('ENDORSEMENT_NOT_PENDING');
+
+    await command(browser, `${base}/endorsements`, {
+      insuredValue: 250000,
+      effectiveDate: '2027-03-01',
+      reason: 'Extension',
+    });
+    const withdraw = await command(browser, `${base}/endorsements/2/withdraw`, {
+      reason: 'Entered by mistake',
+    });
+    expect(withdraw.status).toBe(200);
+    expect(await withdraw.json()).toMatchObject({
+      versionNumber: 2,
+      reversalAmount: -250.12,
+      currency: 'EUR',
+    });
+
+    expect(
+      (await command(browser, `${base}/endorsements/0/withdraw`, { reason: 'x' })).status,
+    ).toBe(400);
+    expect(
+      (await command(browser, `${base}/endorsements/abc/withdraw`, { reason: 'x' })).status,
+    ).toBe(400);
+    expect((await command(browser, `${base}/endorsements/2/withdraw`, {})).status).toBe(400);
+  });
+
   it('schedules and withdraws a cancellation; backend conflicts pass through', async () => {
     const policy = backend.addPolicy();
     const browser = await signedIn();

@@ -22,7 +22,12 @@ export type PolicyStatus = (typeof POLICY_STATUSES)[number];
 export type PolicyCancellationStatus = 'SCHEDULED' | 'EFFECTIVE' | 'WITHDRAWN';
 
 export type PremiumMovementType =
-  'ISSUE' | 'ENDORSEMENT' | 'CANCELLATION' | 'ENDORSEMENT_REVERSAL' | 'CANCELLATION_REVERSAL' | 'ADJUSTMENT';
+  | 'ISSUE'
+  | 'ENDORSEMENT'
+  | 'CANCELLATION'
+  | 'ENDORSEMENT_REVERSAL'
+  | 'CANCELLATION_REVERSAL'
+  | 'ADJUSTMENT';
 
 /**
  * A projected policy evaluated for `asOf` (read model). It may lag behind a

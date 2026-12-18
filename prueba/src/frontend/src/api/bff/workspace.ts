@@ -88,7 +88,7 @@ export async function workspace(
       };
     const id = policyIdParam.safeParse(
       path.match(
-        /^\/policies\/([^/]+)(?:\/(?:endorse|cancel|withdraw|endorsements\/\d+|movements\/[^/]+))?$/,
+        /^\/policies\/([^/]+)(?:\/(?:endorse|cancel|withdraw|endorsements\/\d+(?:\/withdraw)?|movements\/[^/]+))?$/,
       )?.[1],
     );
     if (id.success)

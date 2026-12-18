@@ -419,12 +419,13 @@ public class Policy {
         Objects.requireNonNull(effectiveDate);
         Objects.requireNonNull(today);
 
+        rejectOutstandingCancellation(today);
+        // One pending endorsement at a time: every endorsement is rated against the version in force.
         versions.stream().filter(v -> !v.isInitialVersion() && v.withdrawnAt() == null && v.effectiveDate().isAfter(today))
                 .max(Comparator.comparingLong(PolicyVersion::versionNumber)).ifPresent(v -> {
                     throw new BusinessException(ErrorCode.ENDORSEMENT_ALREADY_SCHEDULED, "An endorsement is pending",
                             Map.of("effectiveDate", v.effectiveDate().toString(), "versionNumber", v.versionNumber()));
                 });
-        rejectOutstandingCancellation(today);
 
         if (!getStatus(today).allowsEndorsement()) {
             throw new BusinessException(
@@ -561,8 +562,11 @@ public class Policy {
     }
 
     public PolicyVersion withdrawEndorsement(long number, UserId actor, String reason, LocalDate today, Instant now) {
-        var v = getLatestVersion();
-        if (number != v.versionNumber() || v.isInitialVersion() || v.withdrawnAt() != null || !v.effectiveDate().isAfter(today)) {
+        // The latest version still standing: withdrawn ones are skipped so that, after withdrawing it, an older
+        // pending endorsement (created before the one-pending rule) can be withdrawn too.
+        var v = versions.stream().filter(candidate -> candidate.withdrawnAt() == null)
+                .max(Comparator.comparingLong(PolicyVersion::versionNumber)).orElseThrow();
+        if (number != v.versionNumber() || v.isInitialVersion() || !v.effectiveDate().isAfter(today)) {
             throw new BusinessException(ErrorCode.ENDORSEMENT_NOT_PENDING, "Only the latest pending endorsement can be withdrawn");
         }
         if (reason.isBlank()) throw new IllegalArgumentException("Withdrawal reason required");

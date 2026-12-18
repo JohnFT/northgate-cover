@@ -54,7 +54,9 @@ const command = (
     security,
     parameters: [
       policyId,
-      ...(result === 'WithdrawEndorsementResult' ? [{name:'version', in:'path', required:true, schema:integer}] : []),
+      ...(result === 'WithdrawEndorsementResult'
+        ? [{ name: 'version', in: 'path', required: true, schema: integer }]
+        : []),
       ...(simulation ? [] : [idempotencyHeader]),
       csrfHeader,
       correlationHeader,
@@ -226,7 +228,9 @@ export const policiesOpenApi: OpenApiModuleDocs = {
     PolicyVersion: object({
       versionNumber: integer,
       previousVersionNumber: nullable(integer),
-      withdrawnAt: nullable(dateTime), withdrawnBy: nullable(uuid), withdrawalReason: nullable({ type:'string' }),
+      withdrawnAt: nullable(dateTime),
+      withdrawnBy: nullable(uuid),
+      withdrawalReason: nullable({ type: 'string' }),
       effectiveDate: date,
       insuredValue: money,
       annualPremium: money,
@@ -261,7 +265,14 @@ export const policiesOpenApi: OpenApiModuleDocs = {
       movementId: uuid,
       type: {
         type: 'string',
-        enum: ['ISSUE', 'ENDORSEMENT', 'CANCELLATION', 'ENDORSEMENT_REVERSAL', 'CANCELLATION_REVERSAL', 'ADJUSTMENT'],
+        enum: [
+          'ISSUE',
+          'ENDORSEMENT',
+          'CANCELLATION',
+          'ENDORSEMENT_REVERSAL',
+          'CANCELLATION_REVERSAL',
+          'ADJUSTMENT',
+        ],
       },
       amount: money,
       effectiveDate: date,

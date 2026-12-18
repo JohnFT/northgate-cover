@@ -20,17 +20,37 @@
         @let span = store.period(m.policyVersionNumber);
         @let days = span ? (u.span | fill: { n: span.remainingDays, total: span.termDays }) : '';
         @if (v && prev) {
-@if (v.withdrawnAt) {
-  <span class="chip">{{ u.voided }}</span> {{ v.withdrawnAt.slice(0,10) | day: f }} · {{ v.withdrawalReason }}
-} @else if (c.permissions.endorsePolicy && store.pending() === v) {
-  <a class="link" [routerLink]="['/policies',s.policyId,'endorsements',v.versionNumber,'withdraw']">{{u.withdrawEndorsement}}</a>
-}
           <result-banner
             [heading]="u.detailsFor | fill: { name: name }"
             [message]="u.policy + ' · ' + s.policyNumber"
-            ><status-chip [label]="v.withdrawnAt ? u.voided : store.pending() === v ? u.futureVersion : u.applied"
+            ><status-chip
+              [label]="
+                v.withdrawnAt ? u.voided : store.pending() === v ? u.futureVersion : u.applied
+              "
           /></result-banner>
-          <div [class.opacity-60]="!!v.withdrawnAt" class="grid gap-5 lg:grid-cols-[3fr_2fr] items-start">
+          @if (v.withdrawnAt) {
+            <p class="alert mb-5">
+              {{ u.voided }} · {{ v.withdrawnAt | day: f }} · {{ v.withdrawalReason }}
+            </p>
+          } @else if (c.permissions.endorsePolicy && store.pending() === v) {
+            <div class="mb-5 flex justify-end">
+              <a
+                class="btn border-ink px-5 py-2.5"
+                [routerLink]="[
+                  '/policies',
+                  s.policyId,
+                  'endorsements',
+                  v.versionNumber,
+                  'withdraw',
+                ]"
+                >{{ u.withdrawEndorsement }}</a
+              >
+            </div>
+          }
+          <div
+            [class.opacity-60]="!!v.withdrawnAt"
+            class="grid gap-5 lg:grid-cols-[3fr_2fr] items-start"
+          >
             <div class="grid gap-5 min-w-0">
               <summary-card [heading]="u.comparison" [hint]="u.compareHint">
                 <div class="overflow-auto">

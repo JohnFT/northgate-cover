@@ -171,6 +171,7 @@ export const es: Catalog = {
       },
       breadcrumbs: {
         withdraw: 'Retirar cancelación',
+        withdrawEndorsement: 'Anular endoso',
         endorsement: 'Detalles del endoso',
         movement: 'Detalles del movimiento',
         endorse: 'Crear endoso',
@@ -558,7 +559,14 @@ export const es: Catalog = {
         voided: 'Anulado',
         enteredMistake: 'Registrado por error',
         confirmEndorsementWithdrawal: 'Confirmo la anulación del endoso programado.',
-        pendingEndorsement: 'Ya hay un endoso programado para el {date} (versión {n}). Anúlalo o espera a que entre en vigor.',
+        pendingEndorsement:
+          'Ya hay un endoso programado para el {date} (versión {n}). Anúlalo o espera a que entre en vigor.',
+        withdrawEndorsementLead:
+          'Anula el endoso programado de {name} antes de que entre en vigor.',
+        withdrawEndorsementNote:
+          'La versión no entrará en vigor y se registra un movimiento compensatorio por el importe contrario. El libro de movimientos no se modifica.',
+        withdrawEndorsementDone:
+          'La versión {n} queda anulada. Movimiento compensatorio registrado: {amount}.',
         withdrawLead: 'Retira la cancelación programada de {name} para mantener la póliza activa.',
         withdrawHint: 'Datos de la cancelación programada que vas a retirar.',
         date: 'Fecha de efecto programada',
@@ -719,8 +727,8 @@ export const es: Catalog = {
           INVALID_INSURED_VALUE: 'El valor asegurado está fuera de los límites del mercado.',
           POLICY_NOT_ACTIVE: 'La póliza no está vigente hoy.',
           ENDORSEMENT_ALREADY_SCHEDULED: 'Ya hay un endoso programado.',
-        ENDORSEMENT_NOT_PENDING: 'Este endoso ya no está pendiente.',
-        CANCELLATION_ALREADY_SCHEDULED: 'Ya hay una cancelación programada.',
+          ENDORSEMENT_NOT_PENDING: 'Este endoso ya no está pendiente.',
+          CANCELLATION_ALREADY_SCHEDULED: 'Ya hay una cancelación programada.',
           CANCELLATION_NOT_SCHEDULED: 'No hay una cancelación programada que retirar.',
           CANCELLATION_ALREADY_EFFECTIVE: 'La cancelación ya surtió efecto.',
           CONCURRENT_MODIFICATION: 'La póliza cambió entretanto. Recarga e inténtalo de nuevo.',
@@ -741,7 +749,7 @@ export const es: Catalog = {
             ENDORSEMENT: 'Endoso',
             CANCELLATION: 'Devolución por cancelación',
             ENDORSEMENT_REVERSAL: 'Anulación de endoso',
-        CANCELLATION_REVERSAL: 'Reversión de devolución',
+            CANCELLATION_REVERSAL: 'Reversión de devolución',
             ADJUSTMENT: 'Ajuste',
           },
         },

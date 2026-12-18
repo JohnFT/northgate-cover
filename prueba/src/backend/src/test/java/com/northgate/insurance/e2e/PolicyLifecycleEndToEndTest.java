@@ -163,6 +163,72 @@ class PolicyLifecycleEndToEndTest extends MessagingIntegrationTest {
     }
 
     @Test
+    void pendingEndorsementCanBeWithdrawnBeforeItTakesEffect() throws Exception {
+
+        LocalDate start = LocalDate.now(clock.withZone(ZoneOffset.UTC));
+        var created = api.command(agent, "/api/quotes", Map.of(
+                "businessIdType", "VAT", "businessIdNumber", "ES1234",
+                "businessName", "Trattoria Withdraw",
+                "businessType", "RESTAURANT",
+                "insuredValue", new BigDecimal("100000"),
+                "startDate", start.toString(),
+                "reason", "New business"), UUID.randomUUID());
+        UUID quoteId = UUID.fromString(api.read(created).get("quoteId").asString());
+        var issued = api.command(agent, "/api/quotes/" + quoteId + "/issue",
+                Map.of("reason", "Customer accepted"), UUID.randomUUID());
+        UUID policyId = UUID.fromString(api.read(issued).get("policyId").asString());
+        String path = "/api/policies/" + policyId;
+
+        var endorsed = api.command(agent, path + "/endorsements", Map.of(
+                "insuredValue", new BigDecimal("150000"),
+                "effectiveDate", start.plusDays(30).toString(),
+                "reason", "Extension"), UUID.randomUUID());
+        assertThat(endorsed.getStatus()).isEqualTo(201);
+        BigDecimal impact = api.read(endorsed).get("financialImpact").decimalValue();
+
+        // Version 1 is not an endorsement and is not pending.
+        var notPending = api.command(agent, path + "/endorsements/1/withdraw",
+                Map.of("reason", "Mistake"), UUID.randomUUID());
+        assertThat(notPending.getStatus()).isEqualTo(409);
+        assertThat(api.read(notPending).get("code").asString()).isEqualTo("ENDORSEMENT_NOT_PENDING");
+
+        UUID key = UUID.randomUUID();
+        var withdrawn = api.command(agent, path + "/endorsements/2/withdraw",
+                Map.of("reason", "Entered by mistake"), key);
+        assertThat(withdrawn.getStatus()).isEqualTo(200);
+        assertThat(api.read(withdrawn).get("financialImpact").decimalValue()).isEqualByComparingTo(impact.negate());
+        long policyVersion = api.read(withdrawn).get("aggregateVersion").asLong();
+
+        // Same key and body: same answer, nothing new recorded.
+        var replay = api.command(agent, path + "/endorsements/2/withdraw",
+                Map.of("reason", "Entered by mistake"), key);
+        assertThat(replay.getStatus()).isEqualTo(200);
+        assertThat(api.read(replay).get("aggregateVersion").asLong()).isEqualTo(policyVersion);
+
+        JsonNode policy = awaitProjected(agent, path, policyVersion);
+        JsonNode version2 = policy.get("versions").valueStream()
+                .filter(v -> v.get("versionNumber").asLong() == 2).findFirst().orElseThrow();
+        assertThat(version2.get("withdrawalReason").asString()).isEqualTo("Entered by mistake");
+        assertThat(policy.get("summary").get("netPremium").get("amount").decimalValue()).isEqualByComparingTo("340.00");
+
+        JsonNode movements = api.read(api.get(agent, path + "/movements"));
+        assertThat(movements.get("content").valueStream().map(m -> m.get("type").asString()).toList())
+                .containsExactly("ISSUE", "ENDORSEMENT", "ENDORSEMENT_REVERSAL");
+
+        // On day 40 the insured value is still the original one.
+        JsonNode later = api.read(api.get(agent, path + "?asOf=" + start.plusDays(40)));
+        assertThat(later.get("summary").get("currentInsuredValue").get("amount").decimalValue()).isEqualByComparingTo("100000");
+
+        // With nothing pending, a new endorsement is accepted again as version 3.
+        var again = api.command(agent, path + "/endorsements", Map.of(
+                "insuredValue", new BigDecimal("120000"),
+                "effectiveDate", start.plusDays(30).toString(),
+                "reason", "Right value"), UUID.randomUUID());
+        assertThat(again.getStatus()).isEqualTo(201);
+        assertThat(api.read(again).get("policyVersionNumber").asLong()).isEqualTo(3);
+    }
+
+    @Test
     void highValueQuoteRequiresApprovalBeforeIssuance() throws Exception {
 
         LocalDate start = LocalDate.now(clock.withZone(ZoneOffset.UTC)).plusDays(5);

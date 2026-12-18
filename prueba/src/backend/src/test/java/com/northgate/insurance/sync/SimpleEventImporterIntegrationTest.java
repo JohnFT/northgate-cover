@@ -110,6 +110,38 @@ class SimpleEventImporterIntegrationTest extends ApplicationIntegrationTest {
                 SELECT payload->>'createdBy' FROM write_model.outbox_messages
                 WHERE aggregate_id = ? AND routing_key = 'quote.quote.created'
                 """, String.class, quoteId)).isEqualTo(SimpleEventImporter.SYNC_USER.toString());
+
+        // An endorsement withdrawn in the simple backend: the version is marked and its premium change reversed.
+        LocalDate endorseOn = start.plusMonths(1);
+        importer.importEvent(event("PolicyEndorsed", "POLICY", policyId, 4, 1, 2, "policy.policy.endorsed",
+                Map.of("policyId", policyId.toString(), "versionNumber", 2, "previousVersionNumber", 1,
+                        "newInsuredValue", 150000, "newAnnualPremium", 315.00, "currency", "EUR",
+                        "effectiveDate", endorseOn.toString(), "performedBy", simpleUser.toString(),
+                        "reason", "Expansion")));
+        UUID endorsementMovement = UUID.randomUUID();
+        importer.importEvent(movements(4, 2, "ENDORSEMENT", 96.33, 2, null, null, endorsementMovement));
+        var withdrawn = event("EndorsementWithdrawn", "POLICY", policyId, 5, 1, 2,
+                "policy.endorsement.withdrawn", Map.of("policyId", policyId.toString(), "versionNumber", 2,
+                        "effectiveDate", endorseOn.toString(), "withdrawnAt", java.time.Instant.now().toString(),
+                        "withdrawnBy", simpleUser.toString(), "withdrawalReason", "Entered by mistake"));
+        assertThat(importer.importEvent(withdrawn)).isTrue();
+        assertThat(importer.importEvent(withdrawn)).as("redelivery").isFalse();
+        importer.importEvent(movements(5, 2, "ENDORSEMENT_REVERSAL", -96.33, 2, null, endorsementMovement));
+
+        assertThat(jdbc.queryForMap("""
+                SELECT withdrawn_by, withdrawal_reason FROM write_model.policy_versions
+                WHERE policy_id = ? AND version_number = 2
+                """, policyId)).containsEntry("withdrawn_by", SimpleEventImporter.SYNC_USER)
+                .containsEntry("withdrawal_reason", "Entered by mistake");
+        assertThat(jdbc.queryForObject("SELECT version FROM write_model.policies WHERE id = ?", Long.class,
+                policyId)).isEqualTo(5L);
+        assertThat(jdbc.queryForObject("SELECT sum(amount) FROM write_model.premium_movements WHERE policy_id = ?",
+                BigDecimal.class, policyId)).isEqualByComparingTo("210.00");
+        assertThat(jdbc.queryForList("""
+                SELECT routing_key FROM write_model.outbox_messages
+                WHERE aggregate_id = ? AND aggregate_version = 5 ORDER BY event_sequence
+                """, String.class, policyId)).containsExactly(
+                "policy.endorsement.withdrawn", "policy.premium.movements.registered");
     }
 
     @Test

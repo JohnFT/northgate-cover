@@ -18,11 +18,23 @@
         >
       </div>
       <p class="my-1">{{ v.insuredValue | money: f }} · {{ v.annualPremium | money: f }}</p>
-      @if (!v.withdrawnAt) { <span class="text-sm text-muted">{{ u[store.versionStatus(s, v)] }}</span> } @if (v.withdrawnAt) {
-  <span class="chip">{{ u.voided }}</span> {{ v.withdrawnAt.slice(0,10) | day: f }} · {{ v.withdrawalReason }}
-} @else if (c.permissions.endorsePolicy && store.pending() === v) {
-  <a class="link" [routerLink]="['/policies',s.policyId,'endorsements',v.versionNumber,'withdraw']">{{u.withdrawEndorsement}}</a>
-}
+      @if (v.withdrawnAt) {
+        <p class="flex flex-wrap items-center gap-2 text-sm text-muted">
+          <span class="chip">{{ u.voided }}</span>
+          {{ v.withdrawnAt | day: f }} · {{ v.withdrawalReason }}
+        </p>
+      } @else {
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-sm text-muted">{{ u[store.versionStatus(s, v)] }}</span>
+          @if (c.permissions.endorsePolicy && store.pending() === v) {
+            <a
+              class="link text-sm"
+              [routerLink]="['/policies', s.policyId, 'endorsements', v.versionNumber, 'withdraw']"
+              >{{ u.withdrawEndorsement }}</a
+            >
+          }
+        </div>
+      }
     </div>
   }
 </aside>

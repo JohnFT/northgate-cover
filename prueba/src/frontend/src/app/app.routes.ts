@@ -85,7 +85,7 @@ export const routes: Routes = [
         path: 'policies/:id/endorsements/:version/withdraw',
         canMatch: [permissionGuard],
         data: {
-          breadcrumb: ['policies', 'policy', 'withdraw'],
+          breadcrumb: ['policies', 'policy', 'withdrawEndorsement'],
           permissions: ['POLICY_READ', 'POLICY_ENDORSE'],
         },
         loadComponent: () =>

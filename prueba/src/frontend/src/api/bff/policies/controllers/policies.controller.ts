@@ -12,7 +12,8 @@ import { parse } from '../../core/middlewares';
 import { idempotencyKeyHeader } from '../../core/schemas';
 import {
   policyDetailsQuery,
-  policyIdParam, versionParam,
+  policyIdParam,
+  versionParam,
   policySearchQuery,
   premiumMovementsQuery,
 } from '../validators/policies.validation';
@@ -69,7 +70,8 @@ export class PoliciesController {
     res.json(
       await this.policies.withdrawEndorsement(
         callerOf(res),
-        idOf(req), parse(versionParam, req.params['version']),
+        idOf(req),
+        parse(versionParam, req.params['version']),
         keyOf(req),
         req.body as WithdrawCancellationRequest,
       ),

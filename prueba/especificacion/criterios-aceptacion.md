@@ -15,6 +15,8 @@ Se usa la [numeración de alcance](alcance.md). Salvo indicación contraria, el 
 | R03.4 | Inicio el 01/03/2023 | Se calcula el término anual | Termina el 29/02/2024 inclusive y suma 366 días | [Prorrateo][pr] |
 | R04.1 | Póliza activa de restaurante por 100.000 EUR | Se endosa a 150.000 EUR | Se devuelve 201, el impacto es positivo y se ven dos versiones | [Ciclo][c], [Pólizas BFF][p] |
 | R04.2 | Prima que sube de 340 a 510 EUR y quedan 183 de 366 días | Se aplica el endoso | El ajuste es +85,00 EUR | [Prorrateo][pr] |
+| R04.3 | Póliza con un endoso programado (aún no vigente) | Se intenta otro endoso o su simulación, con cualquier fecha | Se devuelve 409 ENDORSEMENT_ALREADY_SCHEDULED | [Póliza][d], [Simulación][ps] |
+| R04.4 | Póliza con un endoso programado | Se anula antes de su fecha efectiva | La versión queda anulada y no entra en vigor, un movimiento ENDORSEMENT_REVERSAL compensa el ajuste y se admite un endoso nuevo | [Ciclo][c], [Póliza][d] |
 | R05.1 | Prima anual de 340 EUR y término del 01/03/2023 al 29/02/2024 | Se cancela con efecto el 01/09/2023 | Quedan 182 días y el impacto es −169,07 EUR | [Prorrateo][pr] |
 | R05.2 | Póliza activa | Se programa una cancelación y se retira antes de su efecto | El impacto inicial es negativo y la póliza vuelve a ACTIVE | [Ciclo][c], [Pólizas BFF][p] |
 | R04.S | Póliza activa | POST /api/policies/{id}/endorsements/simulation | Anticipa el impacto sin cambiar la póliza ni el libro | [Simulación][ps] |

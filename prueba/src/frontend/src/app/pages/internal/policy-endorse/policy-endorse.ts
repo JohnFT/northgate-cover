@@ -15,7 +15,8 @@ import { EndorseResult } from './components/endorse-result/endorse-result';
 import { EndorseSimulationPanel } from './components/endorse-simulation-panel/endorse-simulation-panel';
 @Component({
   selector: 'app-policy-endorse',
-  imports: [InfoNote,
+  imports: [
+    InfoNote,
     PolicyLoadStatus,
     PageHeader,
     PolicyStrip,

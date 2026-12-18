@@ -79,7 +79,8 @@ export class PoliciesService {
 
   withdrawEndorsement(
     caller: Caller,
-    policyId: string, version: number,
+    policyId: string,
+    version: number,
     idempotencyKey: string,
     request: WithdrawCancellationRequest,
   ): Promise<WithdrawEndorsementResult> {

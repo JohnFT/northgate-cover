@@ -109,16 +109,64 @@ class PolicyTest {
         }
 
         @Test
-        void supportsFutureAndOutOfOrderEndorsements() {
+        void allowsOnlyOnePendingEndorsement() {
             endorse(policy, "300000", TODAY.plusDays(60), TODAY);
-            endorse(policy, "200000", TODAY.plusDays(30), TODAY);
+
+            // Later, earlier and same-day dates are all rejected while version 2 is pending.
+            for (int day : new int[] {90, 30, 60}) {
+                var exception = assertCode(ErrorCode.ENDORSEMENT_ALREADY_SCHEDULED,
+                        () -> endorse(policy, "200000", TODAY.plusDays(day), TODAY));
+                assertEquals(TODAY.plusDays(60).toString(), exception.getMetadata().get("effectiveDate"));
+                assertEquals(2L, exception.getMetadata().get("versionNumber"));
+            }
+            assertEquals(2, policy.getVersions().size());
+
+            // Once it is in force, the next endorsement is accepted again.
+            endorse(policy, "200000", TODAY.plusDays(70), TODAY.plusDays(60));
+            assertEquals(3, policy.getVersions().size());
+        }
+
+        @Test
+        void endorsementEffectiveTodayIsNotPending() {
+            endorse(policy, "300000", TODAY, TODAY);
+            endorse(policy, "200000", TODAY.plusDays(10), TODAY);
 
             assertEquals(3, policy.getVersions().size());
-            assertEquals(3, policy.getVersion());
+        }
 
-            // Value applicable on day 60 is 300000: endorsing it to 300000 again is a no-change.
-            assertCode(ErrorCode.INSURED_VALUE_UNCHANGED,
-                    () -> endorse(policy, "300000", TODAY.plusDays(60), TODAY));
+        @Test
+        void withdrawnEndorsementNeverTakesEffect() {
+            endorse(policy, "300000", TODAY.plusDays(60), TODAY);
+
+            var withdrawn = policy.withdrawEndorsement(2, ACTOR, "Entered by mistake", TODAY, instantOf(TODAY));
+
+            assertEquals("Entered by mistake", withdrawn.withdrawalReason());
+            assertEquals(3, policy.getVersion());
+            assertEquals(1, policy.getVersionAt(TODAY.plusDays(90)).orElseThrow().versionNumber());
+            assertEquals(0, new BigDecimal("100000").compareTo(
+                    policy.getInsuredValue(TODAY.plusDays(90)).orElseThrow().amount()));
+
+            // No longer pending: a new endorsement is allowed, rated against version 1, numbered 3.
+            var next = endorse(policy, "100001", TODAY.plusDays(60), TODAY);
+            assertEquals(3, next.versionNumber());
+        }
+
+        @Test
+        void onlyTheLatestPendingEndorsementCanBeWithdrawn() {
+            assertCode(ErrorCode.ENDORSEMENT_NOT_PENDING,
+                    () -> policy.withdrawEndorsement(1, ACTOR, "Mistake", TODAY, instantOf(TODAY)));
+
+            endorse(policy, "300000", TODAY.plusDays(10), TODAY);
+            assertCode(ErrorCode.ENDORSEMENT_NOT_PENDING,
+                    () -> policy.withdrawEndorsement(1, ACTOR, "Mistake", TODAY, instantOf(TODAY)));
+
+            // Already in force on day 10.
+            assertCode(ErrorCode.ENDORSEMENT_NOT_PENDING,
+                    () -> policy.withdrawEndorsement(2, ACTOR, "Mistake", TODAY.plusDays(10), instantOf(TODAY.plusDays(10))));
+
+            policy.withdrawEndorsement(2, ACTOR, "Mistake", TODAY, instantOf(TODAY));
+            assertCode(ErrorCode.ENDORSEMENT_NOT_PENDING,
+                    () -> policy.withdrawEndorsement(2, ACTOR, "Again", TODAY, instantOf(TODAY)));
         }
 
         @Test
@@ -255,13 +303,13 @@ class PolicyTest {
                 NOW);
     }
 
-    private static void endorse(
+    private static com.northgate.insurance.policy.internal.domain.entities.PolicyVersion endorse(
             Policy policy,
             String insuredValue,
             LocalDate effectiveDate,
             LocalDate today) {
 
-        policy.endorse(
+        return policy.endorse(
                 insured(insuredValue),
                 new Money(new BigDecimal("500"), EUR),
                 effectiveDate,

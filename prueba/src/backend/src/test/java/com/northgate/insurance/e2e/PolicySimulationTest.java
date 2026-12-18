@@ -76,10 +76,19 @@ class PolicySimulationTest extends ApplicationIntegrationTest {
         UUID policyId = UUID.fromString(api.read(issued).get("policyId").asString());
 
         var path = "/api/policies/" + policyId;
+        // An endorsement effective today is in force at once, so another one can follow it.
+        compare(policyId, path + "/endorsements", Map.of("insuredValue", 120000,
+                "effectiveDate", start), "financialImpact", 201);
         compare(policyId, path + "/endorsements", Map.of("insuredValue", 150000,
                 "effectiveDate", start.plusDays(10)), "financialImpact", 201);
-        compare(policyId, path + "/endorsements", Map.of("insuredValue", 120000,
-                "effectiveDate", start.plusDays(5)), "financialImpact", 201);
+        // One pending endorsement at a time: the simulation and the command are both rejected.
+        for (var suffix : new String[] {"/endorsements/simulation", "/endorsements"}) {
+            var rejected = api.command(agent, path + suffix, Map.of("insuredValue", 130000,
+                    "effectiveDate", start.plusDays(5), "reason", "Second change"),
+                    suffix.endsWith("simulation") ? null : UUID.randomUUID());
+            assertThat(rejected.getStatus()).isEqualTo(409);
+            assertThat(api.read(rejected).get("code").asString()).isEqualTo("ENDORSEMENT_ALREADY_SCHEDULED");
+        }
         compare(policyId, path + "/cancel", Map.of("effectiveDate", start.plusDays(20)), "refund", 200);
     }
 
