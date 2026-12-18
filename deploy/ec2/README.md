@@ -957,26 +957,41 @@ aws dlm update-lifecycle-policy --policy-id policy-0123456789abcdef0 --state DIS
 ## Step 20. Real email for forgotten passwords (optional)
 
 **What it does.** By default Mailpit catches password reset emails inside
-the server and nobody receives them. This sends them through Brevo instead
-([300 emails a day for free](https://help.brevo.com/hc/en-us/articles/208580669)).
+the server and nobody receives them. This sends them through Amazon SES, in
+the same AWS account. Cost: USD 0.10 per 1,000 emails, taken from the account
+credits like the machine.
 
-You cannot add DNS records to your `sslip.io` host. Resend needs a verified
-domain, while Brevo accepts one verified sender address. [Amazon SES](https://docs.aws.amazon.com/ses/latest/dg/verify-addresses-and-domains.html)
-also accepts individual addresses, but in the sandbox you must verify
-recipients too. With your own domain later, authenticate it in Brevo or use
-SES for better delivery. Mail sent through a third party from a free address
-like Gmail may land in spam. Ask the recipient to check there.
+Two SES rules shape this step:
 
-**20.1 Verify the sender.** Sign up at https://www.brevo.com. Go to
-**Senders, domains & dedicated IPs → Senders → Add a sender**. Enter
-**Northgate Cover** and the address the emails will come from. Follow the
-[instructions](https://help.brevo.com/hc/en-us/articles/208836149) to enter
-the code Brevo emails to that address.
+- **Sender.** With an `sslip.io` host you cannot add DNS records, so you
+  verify one email address (yours) instead of a domain. Mail from a free
+  address like Gmail sent through SES may land in spam. With your own domain
+  later, verify the domain instead (SES gives three DNS records).
+- **Sandbox.** A new SES account sends only *to* verified addresses, at most
+  200 a day. That is enough to test with your own addresses (20.1). To email
+  any user, request production access (20.4); AWS answers within a day.
 
-**20.2 Get the SMTP credentials.** Open **SMTP & API → SMTP → Generate a new
-SMTP key**. Note the **Login** (like `8a1b2c001@smtp-brevo.com`) and the key
-(`xsmtpsib-...`, shown only once). **The key is a secret.** Save it only in
-the server's `.env`. Never paste it into chats or commit it.
+Run the commands from your Mac with the same profile and region as the rest
+of the guide.
+
+**20.1 Verify the sender** (and, in the sandbox, every test recipient).
+SES emails a link to the address: click it.
+
+```sh
+aws sesv2 create-email-identity --email-identity you@example.com
+aws sesv2 get-email-identity --email-identity you@example.com --query VerifiedForSendingStatus
+```
+
+The second command prints `true` after you click the link.
+
+**20.2 Create the SMTP credentials** in the console: **Amazon SES → SMTP
+settings → Create SMTP credentials → Create user**. It creates an IAM user
+that can only send email and shows its **SMTP user name** (`AKIA…`) and
+**SMTP password** once: download the `.csv`. **The password is a secret.**
+Save it only in the server's `.env`. Never paste it into chats or commit it.
+Note the **SMTP endpoint** on the same page:
+`email-smtp.<region>.amazonaws.com` (for us-east-1,
+`email-smtp.us-east-1.amazonaws.com`).
 
 **20.3 Copy Compose to the server and restart.** Run this from the repository
 on your Mac after setting up HTTPS (step 17).
@@ -985,18 +1000,19 @@ on your Mac after setting up HTTPS (step 17).
 scp -i ~/.ssh/northgate.pem deploy/ec2/compose.yaml ec2-user@${IP}:northgate/
 ```
 
-Then run this: it asks for the login, the key and the sender. Enter them as
-Brevo shows them. Python URL-encodes the login and key and passes them to SSH without putting the key in shell
-history. Enter just the verified email address for the sender.
+Then run this: it asks for the user name, the password and the verified
+sender. Python URL-encodes the credentials (the password can contain `+` or
+`/`) and passes them to SSH without putting them in shell history.
 
 ```sh
 python3 -c '
 from getpass import getpass
 from urllib.parse import quote
-login = quote(getpass("SMTP login: "), safe="")
-key = quote(getpass("SMTP key: "), safe="")
+user = quote(getpass("SMTP user name: "), safe="")
+password = quote(getpass("SMTP password: "), safe="")
 sender = getpass("Verified sender address: ")
-print(f"SMTP_URL=smtp://{login}:{key}@smtp-relay.brevo.com:587")
+region = getpass("Region (e.g. us-east-1): ")
+print(f"SMTP_URL=smtp://{user}:{password}@email-smtp.{region}.amazonaws.com:587")
 print(f"MAIL_FROM=\x27Northgate Cover <{sender}>\x27")
 ' | ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cd northgate &&
 read -r smtp && read -r sender &&
@@ -1006,16 +1022,31 @@ sh update.sh'
 ```
 
 The two lines look like this. Compose removes the single quotes around the
-sender. Nodemailer automatically uses STARTTLS on port 587 with Brevo.
+sender. Nodemailer switches to TLS (STARTTLS) on port 587 by itself.
 
 ```dotenv
-SMTP_URL=smtp://<encoded-login>:<encoded-key>@smtp-relay.brevo.com:587
-MAIL_FROM='Northgate Cover <your-verified-sender>'
+SMTP_URL=smtp://<encoded-user>:<encoded-password>@email-smtp.us-east-1.amazonaws.com:587
+MAIL_FROM='Northgate Cover <you@example.com>'
 ```
 
+**20.4 Leave the sandbox** (to email any user). Describe the use honestly:
+transactional email only, a few messages a day.
+
+```sh
+aws sesv2 put-account-details --production-access-enabled --mail-type TRANSACTIONAL \
+  --website-url "https://$HOST" --contact-language EN \
+  --use-case-description "Password reset emails for the users of a small insurance web application. Transactional only, a few messages a day, no marketing. Bounces and complaints are monitored in SES."
+aws sesv2 get-account --query '[ProductionAccessEnabled,Details.ReviewDetails.Status]'
+```
+
+`[true, "GRANTED"]` means approved. AWS may ask for more detail by email, or
+refuse while the site has no domain of its own; then keep the sandbox and
+verify each recipient (20.1).
+
 **What you will see.** Choose **Forgot password** at `https://$HOST/login`
-and enter a real user's email address. Check the inbox and spam folder.
-Brevo shows the message under **Transactional → Logs**.
+and enter the email of a user whose address is verified (in the sandbox) or
+any user (after 20.4). Check the inbox and the spam folder. In the console,
+**Amazon SES → Account dashboard** counts the sent emails.
 
 **If it fails.** On the server, in `~/northgate`, run:
 
@@ -1023,9 +1054,12 @@ Brevo shows the message under **Transactional → Logs**.
 docker compose logs --tail 30 frontend | grep -i -e smtp -e mail
 ```
 
-**Invalid login** means the login or key is wrong or was not URL-encoded.
-**Sender not valid** means the address in `MAIL_FROM` is not a verified
-sender. To go back to Mailpit, run this in the same directory.
+- **535 Authentication Credentials Invalid**: wrong user name or password
+  (use the SMTP ones from 20.2, not an access key), or the region in the URL
+  is not the one where you created them.
+- **Email address is not verified**: in the sandbox, the *recipient* must be
+  verified too (20.1); otherwise the sender in `MAIL_FROM` is not verified.
+- To go back to Mailpit, run this in the same directory:
 
 ```sh
 sed -i '/^SMTP_URL=/d; /^MAIL_FROM=/d' .env && sh update.sh
