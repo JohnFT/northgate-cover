@@ -544,13 +544,12 @@ charges.
 
 ## Step 15. Continuous deployment from GitHub (optional)
 
-**What it does:** every merge into `main` runs the tests, builds the images and
-deploys them to this machine by itself
+**What it does:** every merge into `main` builds the images and deploys them to this machine by itself
 ([.github/workflows/deploy.yml](../../.github/workflows/deploy.yml)). Same
 result as step 12, without your Mac.
 
 ```
-merge into main ─► CI (tests + regression) ─► 3 ARM images to ECR ─► SSM: update.sh <commit> ─► check /login
+PR into main ─► CI (tests + regression) ─► merge ─► 3 ARM images to ECR ─► SSM: update.sh <commit> ─► check /login
 ```
 
 **Why it is safe:**
@@ -641,8 +640,9 @@ gh variable set PUBLIC_URL --repo $REPO --body "http://$IP"
 ```
 
 **15.6 Protect `main`** (GitHub → Settings → Branches → Add branch ruleset for
-`main`): require a pull request, and require the CI checks to pass. Then only
-reviewed, green code reaches production.
+`main`): require a pull request, and require the CI checks to pass. The deploy
+does not run the tests again (they ran on the pull request), so this rule is
+what keeps untested code out of production.
 
 **15.7 First deploy:** merge a pull request into `main`, or run it by hand:
 `gh workflow run Deploy --repo $REPO --ref main`. Follow it with

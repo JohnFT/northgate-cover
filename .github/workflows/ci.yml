@@ -2,14 +2,13 @@
 # Runs every test suite in parallel, then starts the whole stack in Docker
 # (./preview.sh) and runs the end-to-end checks against it.
 # Only for what is about to reach main, to save Actions minutes: pull requests
-# into main, the deploy on merge (deploy.yml reuses this file) and manual runs.
+# into main and manual runs. The deploy after the merge does not repeat it.
 name: CI
 
 on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-  workflow_call: # reused by deploy.yml before deploying
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
