@@ -14,7 +14,7 @@ out of the account credits, so you pay nothing. Each step has four parts:
 ```
  Browser ──► Umami Cloud and Hotjar (optional, step 18)
                  Internet
-                    │  http://203.0.113.10   (fixed IP, step 8)
+                    │
                     ▼
  ┌──────── EC2 t4g.small (2 GB + 2 GB swap, ARM) ──────┐
  │  firewall: 80 (web), 22 (SSH, your IP)              │
