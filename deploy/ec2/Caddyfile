@@ -1,0 +1,8 @@
+# Reverse proxy in front of the frontend (EC2 guide, step 17).
+# SITE_ADDRESS=":80" (default): plain HTTP, as before.
+# SITE_ADDRESS=<hostname>: Caddy gets a free Let's Encrypt certificate,
+# serves HTTPS on 443 and redirects port 80 to it.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+	reverse_proxy frontend:4000
+}
