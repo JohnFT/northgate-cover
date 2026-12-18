@@ -43,6 +43,9 @@ export const quoteDecisionBody = z.object({
 /** GET /api/quotes query; unknown parameters are dropped. */
 export const quoteSearchQuery = z
   .object({
+    readyToIssue: queryParam()
+      .pipe(z.enum(['true', 'false']).optional())
+      .transform((v) => (v === undefined ? undefined : v === 'true')),
     status: queryParam().pipe(z.enum(QUOTE_STATUSES).optional()),
     reviewStatus: queryParam().pipe(z.enum(QUOTE_REVIEW_STATUSES).optional()),
     businessType: queryParam().pipe(z.enum(BUSINESS_TYPES).optional()),

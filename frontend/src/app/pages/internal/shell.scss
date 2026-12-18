@@ -136,3 +136,71 @@ button:hover {
     z-index: 2;
   }
 }
+.frame {
+  --surface: #fff;
+  --soft: #f5f5f6;
+  --ink: #18181b;
+  --line: #e4e4e7;
+  --muted: #62626d;
+  min-height: 100dvh;
+  background: var(--surface);
+  color: var(--ink);
+}
+.theme-toggle {
+  margin-left: auto;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.sun {
+  display: none;
+}
+@media (max-width: 400px) {
+  header {
+    gap: 5px;
+    padding: 0 8px;
+  }
+}
+@mixin dark {
+  .sun {
+    display: block;
+  }
+  .moon {
+    display: none;
+  }
+  & {
+    color-scheme: dark;
+    --surface: #131316;
+    --soft: #232328;
+    --ink: #fafafa;
+    --line: #333339;
+    --muted: #acacb7;
+  }
+  aside,
+  header,
+  input {
+    background: var(--surface);
+    border-color: var(--line);
+    color: var(--ink);
+  }
+  small,
+  h2 {
+    color: var(--muted);
+  }
+  .active,
+  button:hover,
+  a:not(.home-link):hover {
+    background: var(--soft);
+  }
+  app-brand {
+    --brand-color: var(--ink);
+  }
+}
+
+.frame[data-theme='dark'] {
+  @include dark;
+}
+@media (prefers-color-scheme: dark) {
+  .frame:not([data-theme]) {
+    @include dark;
+  }
+}

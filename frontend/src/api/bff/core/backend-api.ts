@@ -1766,6 +1766,8 @@ export interface operations {
                 status?: string;
                 /** @description NOT_REQUIRED, PENDING, APPROVED or REJECTED */
                 reviewStatus?: string;
+                /** @description Only open quotes eligible for issuance today */
+                readyToIssue?: boolean;
                 /** @description OFFICE, RETAIL_SHOP, RESTAURANT or WORKSHOP */
                 businessType?: string;
                 /** @description Case-insensitive business name prefix */

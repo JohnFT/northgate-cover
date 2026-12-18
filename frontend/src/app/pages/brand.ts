@@ -11,7 +11,7 @@ import { Component } from '@angular/core';
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      color: #000000;
+      color: var(--brand-color, #000000);
       font:
         600 16px/1.5 Inter,
         system-ui,

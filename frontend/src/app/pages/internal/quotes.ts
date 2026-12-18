@@ -1,30 +1,20 @@
-import { CurrencyPipe, DatePipe, isPlatformServer, TitleCasePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import {
-  Component,
-  DestroyRef,
-  PLATFORM_ID,
-  REQUEST_CONTEXT,
-  TransferState,
-  inject,
-  makeStateKey,
-  signal,
-} from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  BUSINESS_TYPES,
   QUOTE_STATUSES,
   QUOTE_REVIEW_STATUSES,
-  type Page,
   type QuoteView,
 } from '@shared/contracts/quote.contract';
-import type { SsrRequestContext } from '../../core/auth/ssr-request-context';
+import { BUSINESS_TYPES, type Page } from '@shared/contracts/common.contract';
+import { initialData } from './render-data';
 
 @Component({
   selector: 'app-quotes',
-  imports: [CurrencyPipe, DatePipe, TitleCasePipe, FormsModule],
+  imports: [CurrencyPipe, DatePipe, TitleCasePipe, FormsModule, RouterLink],
   templateUrl: './quotes.html',
   styleUrl: './quotes.scss',
 })
@@ -45,29 +35,30 @@ export class Quotes {
   protected type = '';
   private filters: Record<string, string> = {};
 
+  protected ready = false;
   constructor() {
-    const state = inject(TransferState);
-    const key = makeStateKey<Page<QuoteView> | null>(this.review ? 'risk.queue' : 'quotes.list');
-    const server = isPlatformServer(inject(PLATFORM_ID));
-    if (server) {
-      const context = inject(REQUEST_CONTEXT) as SsrRequestContext | null;
-      state.set(key, context?.quotes ?? null);
-    }
-    if (state.hasKey(key)) {
-      this.page.set(state.get(key, null));
-      if (!server) state.remove(key);
-      if (!this.page()) this.error.set('Unable to load quotations.');
-    } else this.load();
+    const params = inject(ActivatedRoute).snapshot.queryParams;
+    this.ready = params['readyToIssue'] === 'true';
+    this.status = params['status'] || '';
+    this.reviewStatus = params['reviewStatus'] || '';
+    this.collect();
+    const first = initialData('quotes');
+    if (first === undefined) this.load();
+    else if (first) this.page.set(first);
+    else this.error.set('Unable to load quotations.');
   }
-
   protected search() {
     if (this.loading()) return;
+    this.collect();
+    this.load();
+  }
+  private collect() {
     this.filters = {};
+    if (this.ready) this.filters['readyToIssue'] = 'true';
     if (this.name.trim()) this.filters['businessName'] = this.name.trim();
     if (this.type) this.filters['businessType'] = this.type;
-    if (this.status) this.filters['status'] = this.status;
-    if (this.reviewStatus) this.filters['reviewStatus'] = this.reviewStatus;
-    this.load();
+    if (!this.ready && this.status) this.filters['status'] = this.status;
+    if (!this.ready && this.reviewStatus) this.filters['reviewStatus'] = this.reviewStatus;
   }
 
   protected load(page = 0) {

@@ -67,9 +67,15 @@ class QuoteProjectionProcessorTest {
         assertThat(pending.expiresAt()).isEqualTo(EXPIRES);
         assertThat(pending.marketId()).isEqualTo("EXERCISE_EUR");
 
+        var ready = new QuoteSearchCriteria(null, null, null, null, true);
+        var first = new PageQuery(0, 1);
+        assertThat(queries.search(ready, first, CREATED).totalElements()).isZero();
         processor.process(QUOTE, quote.approved(2, approvedAt));
+        assertThat(queries.search(ready, first, approvedAt).totalElements()).isEqualTo(1);
+        assertThat(queries.search(ready, first, EXPIRES).totalElements()).isZero();
         processor.process(QUOTE, quote.issued(3, issuedAt, policyId));
 
+        assertThat(queries.search(ready, first, issuedAt).totalElements()).isZero();
         var issued = queries.findById(quote.quoteId(), EXPIRES.plusSeconds(1)).orElseThrow();
         assertThat(issued.status()).as("issued is final, even after expiry").isEqualTo(QuoteStatus.ISSUED);
         assertThat(issued.reviewStatus()).isEqualTo(QuoteReviewStatus.APPROVED);

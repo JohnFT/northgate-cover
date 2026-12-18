@@ -29,7 +29,7 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        title: 'Overview | Northgate Cover',
+        title: 'Dashboard | Northgate Cover',
         loadComponent: () => import('./pages/internal/overview').then((m) => m.Overview),
       },
       {
@@ -45,6 +45,34 @@ export const routes: Routes = [
         canMatch: [permissionGuard],
         data: { permissions: ['QUOTE_READ'], review: true },
         loadComponent: () => import('./pages/internal/quotes').then((m) => m.Quotes),
+      },
+      {
+        path: 'quotes/new',
+        title: 'New quotation | Northgate Cover',
+        canMatch: [permissionGuard],
+        data: { permissions: ['QUOTE_CREATE'], create: true },
+        loadComponent: () => import('./pages/internal/record').then((m) => m.RecordPage),
+      },
+      {
+        path: 'quotes/:id',
+        title: 'Quotation details | Northgate Cover',
+        canMatch: [permissionGuard],
+        data: { permissions: ['QUOTE_READ'] },
+        loadComponent: () => import('./pages/internal/record').then((m) => m.RecordPage),
+      },
+      {
+        path: 'policies',
+        title: 'Policies | Northgate Cover',
+        canMatch: [permissionGuard],
+        data: { permissions: ['POLICY_READ'] },
+        loadComponent: () => import('./pages/internal/policies').then((m) => m.Policies),
+      },
+      {
+        path: 'policies/:id',
+        title: 'Policy details | Northgate Cover',
+        canMatch: [permissionGuard],
+        data: { permissions: ['POLICY_READ'], policy: true },
+        loadComponent: () => import('./pages/internal/record').then((m) => m.RecordPage),
       },
       {
         path: 'admin/users/new',

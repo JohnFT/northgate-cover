@@ -54,8 +54,8 @@ describe('BFF quotes (/api/quotes)', () => {
     expect(text).not.toContain('eyJ');
     expect(text).not.toContain('internalNote');
     await browser.request('GET', '/risk-review');
-    expect(backend.quoteRequests[1].path).toContain('reviewStatus=PENDING');
-    expect(backend.quoteRequests[1].path).toContain('status=OPEN');
+    expect(backend.requests[1].path).toContain('reviewStatus=PENDING');
+    expect(backend.requests[1].path).toContain('status=OPEN');
   });
 
   it('skips SSR quote requests without read permission', async () => {
@@ -63,7 +63,7 @@ describe('BFF quotes (/api/quotes)', () => {
     const browser = await signedIn();
     const context = await (await browser.request('GET', '/quotes')).json();
     expect(context.quotes).toBeUndefined();
-    expect(backend.quoteRequests).toHaveLength(0);
+    expect(backend.requests).toHaveLength(0);
   });
 
   function command(

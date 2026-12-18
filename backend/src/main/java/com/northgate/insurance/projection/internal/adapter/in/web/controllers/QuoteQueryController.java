@@ -73,6 +73,8 @@ public class QuoteQueryController {
             @Parameter(description = "OPEN, ISSUED or EXPIRED") @RequestParam(required = false) String status,
             @Parameter(description = "NOT_REQUIRED, PENDING, APPROVED or REJECTED")
             @RequestParam(required = false) String reviewStatus,
+            @Parameter(description = "Only open quotes eligible for issuance today")
+            @RequestParam(required = false) Boolean readyToIssue,
             @Parameter(description = "OFFICE, RETAIL_SHOP, RESTAURANT or WORKSHOP")
             @RequestParam(required = false) String businessType,
             @Parameter(description = "Case-insensitive business name prefix")
@@ -88,7 +90,8 @@ public class QuoteQueryController {
                 QueryParameters.enumValue("status", status, QuoteStatus.class),
                 QueryParameters.enumValue("reviewStatus", reviewStatus, QuoteReviewStatus.class),
                 QueryParameters.text("businessType", businessType),
-                QueryParameters.text("businessName", businessName));
+                QueryParameters.text("businessName", businessName),
+                Boolean.TRUE.equals(readyToIssue));
 
         var pageQuery = QueryParameters.page(page, size,
                 properties.query().defaultPageSize(), properties.query().maxPageSize());

@@ -1041,6 +1041,14 @@
             "type" : "string"
           }
         }, {
+          "description" : "Only open quotes eligible for issuance today",
+          "in" : "query",
+          "name" : "readyToIssue",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
           "description" : "OFFICE, RETAIL_SHOP, RESTAURANT or WORKSHOP",
           "in" : "query",
           "name" : "businessType",

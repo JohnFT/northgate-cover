@@ -25,6 +25,14 @@
   >
   @if (!review) {
     <label
+      >Eligibility<select name="ready" [(ngModel)]="ready">
+        <option [ngValue]="false">Any</option>
+        <option [ngValue]="true">Ready to issue</option>
+      </select></label
+    >
+  }
+  @if (!review && !ready) {
+    <label
       >Status<select name="status" [(ngModel)]="status">
         <option value="">All statuses</option>
         @for (s of statuses; track s) {
@@ -72,8 +80,9 @@
                   (click)="selected.set(selected() === q ? null : q)"
                   [attr.aria-expanded]="selected() === q"
                 >
-                  {{ q.businessName }}</button
-                ><small>{{ q.businessType.replaceAll('_', ' ').toLowerCase() | titlecase }}</small>
+                  {{ q.businessName }}</button><small>{{
+                  q.businessType.replaceAll('_', ' ').toLowerCase() | titlecase
+                }}</small>
               </td>
               <td>{{ q.insuredValue.amount | currency: q.insuredValue.currency : 'code' }}</td>
               <td>{{ q.annualPremium.amount | currency: q.annualPremium.currency : 'code' }}</td>
@@ -91,6 +100,8 @@
               <tr>
                 <td colspan="6">
                   <dl>
+                    <dt>Details</dt>
+                    <dd><a [routerLink]="['/quotes', q.quoteId]">Open quotation →</a></dd>
                     <dt>Quote ID</dt>
                     <dd>{{ q.quoteId }}</dd>
                     <dt>Created (UTC)</dt>

@@ -36,7 +36,24 @@ await request("/api/auth/login", { username: "admin", password });
 try {
   await request("/api/auth/session");
   await request("/api/quotes?size=10");
-  for (const path of ["/", "/quotes", "/risk-review", "/admin/users/new"]) {
+  for (const theme of ["light", "dark"]) {
+    cookies.set("ng-theme", theme);
+    const html = await request("/");
+    assert(html.includes('data-theme="' + theme + '"'));
+    assert(
+      html.includes("Requires attention") && html.includes("Recent policies"),
+    );
+    assert(!html.includes(">Unavailable<") && !html.includes('role="alert"'));
+  }
+  for (const path of [
+    "/quotes",
+    "/quotes?readyToIssue=true",
+    "/quotes/new",
+    "/policies?status=ACTIVE",
+    "/policies?status=CANCELLATION_SCHEDULED",
+    "/risk-review",
+    "/admin/users/new",
+  ]) {
     const html = await request(path);
     assert.match(html, /<h1/);
     assert(!html.includes("Unable to load quotations"));
