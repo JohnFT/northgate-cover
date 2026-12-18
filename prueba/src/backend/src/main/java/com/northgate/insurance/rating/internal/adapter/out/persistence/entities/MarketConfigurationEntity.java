@@ -27,6 +27,9 @@ public class MarketConfigurationEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "created_by", updatable = false)
+    private java.util.UUID createdBy;
+
     protected MarketConfigurationEntity() {
     }
 
@@ -37,6 +40,19 @@ public class MarketConfigurationEntity {
         this.id = Objects.requireNonNull(id);
         this.configuration = Objects.requireNonNull(configuration);
         this.createdAt = Objects.requireNonNull(createdAt);
+    }
+
+    public MarketConfigurationEntity(
+            MarketConfigurationEntityId id,
+            String configuration,
+            Instant createdAt,
+            java.util.UUID createdBy) {
+        this(id, configuration, createdAt);
+        this.createdBy = createdBy;
+    }
+
+    public java.util.UUID getCreatedBy() {
+        return createdBy;
     }
 
     public MarketConfigurationEntityId getId() {

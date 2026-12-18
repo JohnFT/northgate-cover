@@ -30,6 +30,8 @@ public enum Permission {
     POLICY_CANCEL,
     POLICY_WITHDRAW_CANCELLATION,
 
+    // Rating (market configurations)
+    MARKET_MANAGE,
     // Audit Management
     AUDIT_READ,
 

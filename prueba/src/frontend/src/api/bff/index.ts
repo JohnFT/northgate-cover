@@ -9,6 +9,7 @@ import { HttpClient } from './core/http-client';
 import { consoleMailer, createSmtpMailer, type Mailer } from './core/mailer';
 import { apiVersion, correlationId, errorHandler, noStore, notFound } from './core/middlewares';
 import { RedisConnection } from './core/redis';
+import { createMarketsModule } from './markets';
 import { createOperationsModule } from './operations';
 import { createPoliciesModule } from './policies';
 import { createQuotesModule } from './quotes';
@@ -49,6 +50,7 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
   const policies = createPoliciesModule({ backend });
   const operations = createOperationsModule({ backend });
   const users = createUsersModule({ backend });
+  const markets = createMarketsModule({ backend });
   const content = createContentModule({
     settings: config.content,
     userOf: async (req) => (await auth.controller.sessionForRender(req))?.user ?? null,
@@ -58,13 +60,21 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
   // /api. Middleware scope: all of /api here; per module at its mount
   // (authenticate); per endpoint in each *.routes.ts (permissions, body).
   const router = Router()
-    .use(correlationId, apiVersion, noStore, cookieParser(), csrfProtection, express.json({ limit: '16kb' }))
+    .use(
+      correlationId,
+      apiVersion,
+      noStore,
+      cookieParser(),
+      csrfProtection,
+      express.json({ limit: '16kb' }),
+    )
     .use('/auth', auth.router) // public endpoints; /session authenticates itself
     .use('/content', content.router) // public: the login pages need their texts
     .use('/quotes', authenticate, quotes.router)
     .use('/policies', authenticate, policies.router)
     .use('/operations', authenticate, operations.router)
-    .use('/users', authenticate, users.router);
+    .use('/users', authenticate, users.router)
+    .use('/markets', authenticate, markets.router);
 
   if (config.server.swaggerEnabled) {
     router.use(
@@ -77,6 +87,7 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
           policies.openApi,
           operations.openApi,
           users.openApi,
+          markets.openApi,
         ],
         (req, res, next) => {
           auth.controller.ensureCsrfCookie(req, res);

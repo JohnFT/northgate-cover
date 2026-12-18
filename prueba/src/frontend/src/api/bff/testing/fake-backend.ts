@@ -40,6 +40,9 @@ export class FakeBackend {
   readonly policies = new Map<string, Record<string, unknown>>();
   /** FAILED outbox messages by event id. */
   readonly failedMessages = new Map<string, Record<string, unknown>>();
+  /** /api/markets: versions and the periods in which they are in force. */
+  readonly marketVersions: Record<string, unknown>[] = [];
+  readonly marketPeriods = new Map<string, Record<string, unknown>>();
   /** Slows /api/operations/projections/rebuild down. */
   rebuildDelayMs = 0;
 
@@ -261,6 +264,7 @@ export class FakeBackend {
     this.quoteRoutes(app);
     this.policyRoutes(app);
     this.operationRoutes(app);
+    this.marketRoutes(app);
     this.userRoutes(app);
 
     await new Promise<void>((resolve) => {
@@ -312,7 +316,14 @@ export class FakeBackend {
   /** Bearer token on every business route; Idempotency-Key on quote, policy and user commands. */
   private protectedApi(app: express.Express): void {
     app.use(
-      ['/api/quotes', '/api/policies', '/api/operations', '/api/roles', '/api/users'],
+      [
+        '/api/quotes',
+        '/api/policies',
+        '/api/operations',
+        '/api/roles',
+        '/api/users',
+        '/api/markets',
+      ],
       (req, res, next) => {
         this.requests.push({
           method: req.method,
@@ -671,6 +682,134 @@ export class FakeBackend {
         currency: 'EUR',
         aggregateVersion: nextVersion(policy),
       });
+    });
+  }
+
+  /** Adds a version of a market (and, with inForce, an open-ended period from 2000). */
+  addMarketVersion(
+    overrides: Record<string, unknown> = {},
+    inForce = false,
+  ): Record<string, unknown> {
+    const version = {
+      marketId: 'EXERCISE_EUR',
+      version: 1,
+      currency: 'EUR',
+      minimumInsuredValue: 10000,
+      maximumInsuredValue: 2000000,
+      minimumPremium: 150,
+      riskLoadingThreshold: 500000,
+      riskLoadingFactor: 1.1,
+      manualReviewThreshold: 500000,
+      rates: { OFFICE: 1.2, RETAIL_SHOP: 2.1, RESTAURANT: 3.4, WORKSHOP: 4.5 },
+      createdAt: '2026-12-01T00:00:00Z',
+      createdBy: null,
+      internalNote: 'backend only',
+      ...overrides,
+    };
+    this.marketVersions.push(version);
+    if (inForce) {
+      this.addMarketPeriod({
+        marketId: version.marketId,
+        version: version.version,
+        currency: version.currency,
+      });
+    }
+    return version;
+  }
+
+  addMarketPeriod(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    const period = {
+      activationId: randomUUID(),
+      marketId: 'EXERCISE_EUR',
+      version: 1,
+      currency: 'EUR',
+      validFrom: '2000-01-01T00:00:00Z',
+      validTo: null,
+      status: 'ACTIVE',
+      createdAt: '2026-12-01T00:00:00Z',
+      createdBy: null,
+      endedAt: null,
+      endedBy: null,
+      ...overrides,
+    };
+    this.marketPeriods.set(period.activationId as string, period);
+    return period;
+  }
+
+  private marketRoutes(app: express.Express): void {
+    app.get('/api/markets', (_req, res) => {
+      res.json({
+        now: new Date().toISOString(),
+        versions: this.marketVersions,
+        periods: [...this.marketPeriods.values()],
+      });
+    });
+
+    app.post('/api/markets/versions', (req, res) => {
+      const body = req.body as Record<string, unknown>;
+      const latest = this.marketVersions.filter((v) => v['marketId'] === body['marketId']).length;
+      res.status(201).json(this.addMarketVersion({ ...body, version: latest + 1 }));
+    });
+
+    app.post('/api/markets/periods', (req, res) => {
+      const body = req.body as Record<string, unknown>;
+      const version = this.marketVersions.find(
+        (v) => v['marketId'] === body['marketId'] && v['version'] === body['version'],
+      );
+      if (!version) {
+        problem(res, 404, 'MARKET_VERSION_NOT_FOUND');
+        return;
+      }
+      const open = [...this.marketPeriods.values()].filter(
+        (p) => p['currency'] === version['currency'] && p['status'] !== 'ENDED',
+      );
+      if (open.length > 0 && body['replace'] !== true) {
+        problem(res, 409, 'MARKET_ACTIVATION_OVERLAP');
+        return;
+      }
+      const validFrom = (body['validFrom'] as string | undefined) ?? new Date().toISOString();
+      for (const period of open) {
+        period['validTo'] = validFrom;
+      }
+      const period = this.addMarketPeriod({
+        marketId: version['marketId'],
+        version: version['version'],
+        currency: version['currency'],
+        validFrom,
+        validTo: body['validTo'] ?? null,
+        status: Date.parse(validFrom) > Date.now() ? 'SCHEDULED' : 'ACTIVE',
+      });
+      res.status(201).json(period);
+    });
+
+    app.post('/api/markets/periods/:id/end', (req, res) => {
+      const period = this.marketPeriods.get(req.params.id);
+      if (!period) {
+        problem(res, 404, 'MARKET_ACTIVATION_NOT_FOUND');
+        return;
+      }
+      const endAt = (req.body as Record<string, unknown> | undefined)?.['endAt'] as
+        string | undefined;
+      Object.assign(period, {
+        validTo: endAt ?? new Date().toISOString(),
+        status: endAt ? period['status'] : 'ENDED',
+        endedAt: new Date().toISOString(),
+      });
+      res.json(period);
+    });
+
+    app.delete('/api/markets/periods/:id', (req, res) => {
+      const period = this.marketPeriods.get(req.params.id);
+      if (!period) {
+        problem(res, 404, 'MARKET_ACTIVATION_NOT_FOUND');
+        return;
+      }
+      if (period['status'] !== 'SCHEDULED') {
+        problem(res, 409, 'MARKET_ACTIVATION_NOT_CHANGEABLE');
+        return;
+      }
+      this.marketPeriods.delete(req.params.id);
+      res.status(204).end();
     });
   }
 

@@ -144,6 +144,106 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/markets': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List market versions and their periods
+     * @description Requires MARKET_MANAGE.
+     */
+    get: operations['overview'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/markets/periods': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Put a market version in force for a period
+     * @description Requires MARKET_MANAGE. At most one version per currency is in force at a time (409 MARKET_ACTIVATION_OVERLAP); with replace, periods that started earlier end at validFrom.
+     */
+    post: operations['schedule'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/markets/periods/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Cancel a period that has not started
+     * @description Requires MARKET_MANAGE.
+     */
+    delete: operations['cancel'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/markets/periods/{id}/end': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * End a market period early
+     * @description Requires MARKET_MANAGE. endAt defaults to now; a period can only be shortened and never into the past.
+     */
+    post: operations['end'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/markets/versions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create the next version of a market
+     * @description Requires MARKET_MANAGE. Versions are immutable: a change is always a new version, which is not in force until a period is scheduled for it.
+     */
+    post: operations['createVersion'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/operations/outbox': {
     parameters: {
       query?: never;
@@ -677,6 +777,19 @@ export interface components {
       currentPassword: string;
       newPassword: string;
     };
+    CreateMarketVersionRequest: {
+      currency: string;
+      manualReviewThreshold: number;
+      marketId: string;
+      maximumInsuredValue: number;
+      minimumInsuredValue: number;
+      minimumPremium: number;
+      rates: {
+        [key: string]: number;
+      };
+      riskLoadingFactor: number;
+      riskLoadingThreshold: number;
+    };
     CreateQuoteRequest: {
       businessIdNumber: string;
       /** @enum {string} */
@@ -742,6 +855,10 @@ export interface components {
       /** Format: uuid */
       userId: string;
       username: string;
+    };
+    EndMarketPeriodRequest: {
+      /** Format: date-time */
+      endAt?: string;
     };
     EndorsePolicyRequest: {
       /** Format: date */
@@ -828,9 +945,56 @@ export interface components {
       /** Format: int32 */
       startDateWindowDays: number;
     };
+    MarketPeriod: {
+      /** Format: uuid */
+      activationId: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      createdBy: string;
+      currency: string;
+      /** Format: date-time */
+      endedAt: string;
+      /** Format: uuid */
+      endedBy: string;
+      marketId: string;
+      /** @enum {string} */
+      status: 'SCHEDULED' | 'ACTIVE' | 'ENDED';
+      /** Format: date-time */
+      validFrom: string;
+      /** Format: date-time */
+      validTo: string;
+      /** Format: int32 */
+      version: number;
+    };
+    MarketVersion: {
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      createdBy: string;
+      currency: string;
+      manualReviewThreshold: number;
+      marketId: string;
+      maximumInsuredValue: number;
+      minimumInsuredValue: number;
+      minimumPremium: number;
+      rates: {
+        [key: string]: number;
+      };
+      riskLoadingFactor: number;
+      riskLoadingThreshold: number;
+      /** Format: int32 */
+      version: number;
+    };
     Markets: {
       defaultCurrency: string;
       markets: components['schemas']['Market'][];
+    };
+    MarketsOverview: {
+      /** Format: date-time */
+      now: string;
+      periods: components['schemas']['MarketPeriod'][];
+      versions: components['schemas']['MarketVersion'][];
     };
     /** @description Monetary amount with its ISO 4217 currency. Amounts are JSON numbers with the currency's minor-unit scale (2 decimals for EUR) and must be handled as decimals, never as binary floats. */
     Money: {
@@ -1399,6 +1563,7 @@ export interface components {
         | 'POLICY_ENDORSE'
         | 'POLICY_CANCEL'
         | 'POLICY_WITHDRAW_CANCELLATION'
+        | 'MARKET_MANAGE'
         | 'AUDIT_READ'
         | 'OUTBOX_READ'
         | 'OUTBOX_REPLAY'
@@ -1406,6 +1571,16 @@ export interface components {
       )[];
       /** @enum {string} */
       role: 'ADMIN' | 'AGENT' | 'RISK_ANALYST';
+    };
+    ScheduleMarketPeriodRequest: {
+      marketId: string;
+      replace?: boolean;
+      /** Format: date-time */
+      validFrom?: string;
+      /** Format: date-time */
+      validTo?: string;
+      /** Format: int32 */
+      version: number;
     };
     Simulation: {
       annualPremiumDifference: number;
@@ -1737,6 +1912,159 @@ export interface operations {
         };
       };
       400: components['responses']['BadRequest'];
+      403: components['responses']['Forbidden'];
+    };
+  };
+  overview: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Optional request correlation id (generated when absent, echoed in the response and in Problem Details) */
+        'X-Correlation-ID'?: components['parameters']['CorrelationId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Every version and period */
+      200: {
+        headers: {
+          'X-Correlation-ID': components['headers']['X-Correlation-ID'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MarketsOverview'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+    };
+  };
+  schedule: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Optional request correlation id (generated when absent, echoed in the response and in Problem Details) */
+        'X-Correlation-ID'?: components['parameters']['CorrelationId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ScheduleMarketPeriodRequest'];
+      };
+    };
+    responses: {
+      /** @description Period scheduled */
+      201: {
+        headers: {
+          'X-Correlation-ID': components['headers']['X-Correlation-ID'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MarketPeriod'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  cancel: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Optional request correlation id (generated when absent, echoed in the response and in Problem Details) */
+        'X-Correlation-ID'?: components['parameters']['CorrelationId'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Period cancelled */
+      204: {
+        headers: {
+          'X-Correlation-ID': components['headers']['X-Correlation-ID'];
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  end: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Optional request correlation id (generated when absent, echoed in the response and in Problem Details) */
+        'X-Correlation-ID'?: components['parameters']['CorrelationId'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['EndMarketPeriodRequest'];
+      };
+    };
+    responses: {
+      /** @description Period ended */
+      200: {
+        headers: {
+          'X-Correlation-ID': components['headers']['X-Correlation-ID'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MarketPeriod'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  createVersion: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Optional request correlation id (generated when absent, echoed in the response and in Problem Details) */
+        'X-Correlation-ID'?: components['parameters']['CorrelationId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateMarketVersionRequest'];
+      };
+    };
+    responses: {
+      /** @description Version created */
+      201: {
+        headers: {
+          'X-Correlation-ID': components['headers']['X-Correlation-ID'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MarketVersion'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
     };
   };

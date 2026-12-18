@@ -86,6 +86,7 @@ describe('BFF page content (/api/content)', () => {
       policies: false,
       riskReview: true,
       createUser: false,
+      markets: false,
     });
   });
 

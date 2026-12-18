@@ -32,6 +32,8 @@ public final class HttpErrorMapper {
                     INVALID_PASSWORD,
                     INVALID_BUSINESS_ID,
                     UNSUPPORTED_CURRENCY,
+                    INVALID_MARKET_CONFIGURATION,
+                    INVALID_MARKET_ACTIVATION,
                     PASSWORD_POLICY_VIOLATION,
                     PASSWORD_REUSE_NOT_ALLOWED,
                     INSURED_VALUE_UNCHANGED ->
@@ -62,7 +64,9 @@ public final class HttpErrorMapper {
                     USER_NOT_FOUND,
                     CREDENTIALS_NOT_FOUND,
                     QUOTE_NOT_FOUND,
-                    POLICY_NOT_FOUND ->
+                    POLICY_NOT_FOUND,
+                    MARKET_VERSION_NOT_FOUND,
+                    MARKET_ACTIVATION_NOT_FOUND ->
                 HttpStatus.NOT_FOUND;
 
             // 409 — Conflict
@@ -89,7 +93,9 @@ public final class HttpErrorMapper {
                     CANCELLATION_NOT_SCHEDULED,
                     CANCELLATION_ALREADY_EFFECTIVE,
                     OUTBOX_MESSAGE_NOT_FAILED,
-                    OUTBOX_MESSAGE_NOT_REPLAYABLE ->
+                    OUTBOX_MESSAGE_NOT_REPLAYABLE,
+                    MARKET_ACTIVATION_OVERLAP,
+                    MARKET_ACTIVATION_NOT_CHANGEABLE ->
                 HttpStatus.CONFLICT;
 
             // 500 — Internal Server Error

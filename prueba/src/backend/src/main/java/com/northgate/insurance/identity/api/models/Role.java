@@ -27,7 +27,8 @@ public enum Role {
             Permission.AUDIT_READ,
             Permission.OUTBOX_READ,
             Permission.OUTBOX_REPLAY,
-            Permission.PROJECTION_ADMINISTER)),
+            Permission.PROJECTION_ADMINISTER,
+            Permission.MARKET_MANAGE)),
 
     AGENT(Set.of(
             Permission.QUOTE_CREATE,

@@ -48,6 +48,7 @@ describe('BFF Swagger UI and OpenAPI document', () => {
       'Policies',
       'Operations',
       'Users',
+      'Markets',
     ]);
     for (const [path, operations] of Object.entries(doc.paths)) {
       for (const method of Object.keys(operations)) {
