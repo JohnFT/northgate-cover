@@ -16,6 +16,7 @@ import type {
   ChangePasswordRequest,
   CurrentUser,
   SessionView,
+  BackendName,
 } from '@shared/contracts/session.contract';
 import { SsrRequestContext } from './ssr-request-context';
 
@@ -86,9 +87,10 @@ export class AuthService {
    * also renews the CSRF cookie for the new session.
    * Rejects with the HttpErrorResponse (401, 429, 503...) on failure.
    */
-  async login(username: string, password: string): Promise<void> {
+  /** {@code backend}: which Spring backend this session uses; the BFF default when omitted. */
+  async login(username: string, password: string, backend?: BackendName): Promise<void> {
     const view = await firstValueFrom(
-      this.http.post<SessionView>('/api/auth/login', { username, password }),
+      this.http.post<SessionView>('/api/auth/login', { username, password, backend }),
     );
     this.currentUser.set(view.user);
   }

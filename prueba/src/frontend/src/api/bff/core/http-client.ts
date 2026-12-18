@@ -1,4 +1,6 @@
+import { BACKEND_NAMES, type BackendName } from '@shared/contracts/session.contract';
 import type { Caller } from '../shared/caller';
+import type { BackendsConfig } from './config';
 import { HEADERS } from '../shared/constants';
 import { BffError } from '../shared/errors';
 
@@ -10,6 +12,8 @@ export interface HttpRequest {
   readonly body?: unknown;
   /** Overrides the service timeout, for calls known to be slow. */
   readonly timeoutMs?: number;
+  /** Backend to call; the default one when omitted. */
+  readonly backend?: BackendName;
 }
 
 /**
@@ -17,12 +21,33 @@ export interface HttpRequest {
  * 503; other non-2xx responses become BffError carrying the service's body.
  */
 export class HttpClient {
-  private readonly baseUrl: string;
   private readonly timeoutMs: number;
 
-  constructor(service: { readonly baseUrl: string; readonly timeoutMs: number }) {
-    this.baseUrl = service.baseUrl;
-    this.timeoutMs = service.timeoutMs;
+  constructor(private readonly backends: BackendsConfig) {
+    this.timeoutMs = backends.timeoutMs;
+  }
+
+  /** Backends with a URL, the default first. */
+  get available(): readonly BackendName[] {
+    const configured = BACKEND_NAMES.filter((name) => this.backends.baseUrls[name]);
+    return [this.backends.defaultBackend, ...configured.filter((n) => n !== this.backends.defaultBackend)];
+  }
+
+  get defaultBackend(): BackendName {
+    return this.backends.defaultBackend;
+  }
+
+  /**
+   * Both backends serve the same contract under /api/v1 (the main one keeps
+   * /api as an alias), so repositories keep writing /api/... paths.
+   */
+  private urlOf(backend: BackendName | undefined, path: string): string {
+    const name = backend ?? this.backends.defaultBackend;
+    const baseUrl = this.backends.baseUrls[name];
+    if (!baseUrl) {
+      throw BffError.backendUnavailable(`Backend ${name} is not configured`);
+    }
+    return baseUrl + path.replace(/^\/api\//, '/api/v1/');
   }
 
   async send(request: HttpRequest): Promise<Response> {
@@ -36,7 +61,7 @@ export class HttpClient {
 
     let response: Response;
     try {
-      response = await fetch(this.baseUrl + request.path, {
+      response = await fetch(this.urlOf(request.backend, request.path), {
         method: request.method ?? 'GET',
         headers,
         body: request.body === undefined ? undefined : JSON.stringify(request.body),
@@ -62,6 +87,7 @@ export class HttpClient {
       path,
       correlationId: caller.correlationId,
       headers: { Authorization: `Bearer ${caller.accessToken}` },
+      backend: caller.backend,
     });
     return response.json() as Promise<T>;
   }
@@ -88,6 +114,7 @@ export class HttpClient {
       body,
       headers,
       timeoutMs: options.timeoutMs,
+      backend: caller.backend,
     });
     return response.json() as Promise<T>;
   }

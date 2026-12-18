@@ -1,3 +1,4 @@
+import { BACKEND_NAMES } from '@shared/contracts/session.contract';
 import { z } from 'zod';
 
 import type {
@@ -12,6 +13,7 @@ import { text } from '../../core/schemas';
 export const loginBody = z.object({
   username: text(254),
   password: text(128),
+  backend: z.enum(BACKEND_NAMES).optional(),
 }) satisfies z.ZodType<LoginRequest>;
 
 /**
