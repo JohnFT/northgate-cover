@@ -12,6 +12,7 @@ both builds for no gain. This folder indexes them and holds the manual tests.
 | Angular (Vitest) | `src/frontend/src/app/**/*.spec.ts` | SPA components, stores and services | `(cd prueba/src/frontend && npm test)` |
 | Preview smoke test | [`preview/check.mjs`](../../preview/check.mjs) | Sign-in, queries, SSR and sign-out against the running preview | `node preview/check.mjs` |
 | Preview sync test | [`preview/sync-check.mjs`](../../preview/sync-check.mjs) | A policy created in each backend reaches the other and can be endorsed there | `node preview/sync-check.mjs` |
+| Browser (Playwright) | [`tests/e2e`](e2e/README.md) | Main flows in Chromium: sign-in, quote (R01), risk review (R02), issue (R03), endorse and withdraw (R04), cancel and withdraw (R05), ledger (R06), plus screenshots of key panels | `prueba/tests/e2e/run-in-docker.sh` |
 | Manual | [casos-manuales.md](casos-manuales.md) | Browser walkthroughs with the expected result | With `./preview.sh` |
 
 The backend and BFF tests that use Testcontainers need Docker; the Colima setup

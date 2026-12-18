@@ -604,8 +604,15 @@ If it answers *"EntityAlreadyExists"*, it was already there: go on.
 
 **15.4 The role GitHub assumes, with only those permissions:**
 
+GitHub names the caller in the token's `sub` claim. New repositories use an
+immutable form with numeric ids (`repo:owner@123/name@456`), older ones
+`repo:owner/name`. Ask GitHub which one yours uses:
+
 ```sh
-sed -e "s/ACCOUNT_ID/$ACCOUNT/" -e "s#GITHUB_REPO#$REPO#" \
+SUB=$(gh api "repos/$REPO/actions/oidc/customization/sub" -q '.sub_claim_prefix // empty')
+SUB=${SUB:-repo:$REPO}
+echo "$SUB"
+sed -e "s/ACCOUNT_ID/$ACCOUNT/" -e "s#SUB_PREFIX#${SUB}#g" \
   deploy/ec2/github/github-trust-policy.json > /tmp/northgate-trust.json
 sed -e "s/ACCOUNT_ID/$ACCOUNT/g" -e "s/REGION/$AWS_REGION/g" -e "s/INSTANCE_ID/$INSTANCE/" \
   deploy/ec2/github/github-deploy-policy.json > /tmp/northgate-deploy.json
@@ -616,6 +623,13 @@ aws iam put-role-policy --role-name northgate-github-deploy --policy-name northg
 ```
 
 `create-role` prints `arn:aws:iam::123456789012:role/northgate-github-deploy`.
+
+The trust policy lists two subjects: the image jobs run as `ref:refs/heads/main`
+and the deploy job, which uses the `production` environment, as
+`environment:production`. If a run fails with *"Not authorized to perform
+sts:AssumeRoleWithWebIdentity"*, the subject does not match: rebuild the file
+as above and apply it with
+`aws iam update-assume-role-policy --role-name northgate-github-deploy --policy-document file:///tmp/northgate-trust.json`.
 
 **15.5 Tell GitHub where to deploy.** These are identifiers, not secrets:
 
@@ -654,7 +668,7 @@ to go back, run step 12's `update.sh` with an older tag.
 | `ec2-trust-policy.json` | Your Mac, step 4 | Lets the EC2 machine use the role |
 | `../aws/push-images.sh` | Your Mac | Builds the images and pushes them to ECR |
 | `github/ssm-update-document.json` | AWS, step 15 | The only command GitHub may run on the machine |
-| `github/github-trust-policy.json` | AWS, step 15 | Lets only this repository's `main` assume the deploy role |
+| `github/github-trust-policy.json` | AWS, step 15 | Lets only this repository's `main` and its `production` environment assume the deploy role |
 | `github/github-deploy-policy.json` | AWS, step 15 | Push `northgate-*` images and run that document on this instance |
 
 ## Next step: domain and HTTPS
