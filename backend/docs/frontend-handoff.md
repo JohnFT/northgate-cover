@@ -89,7 +89,7 @@ endpoints. Bearer-authenticated business endpoints do not need the CSRF header; 
   password and locked credentials. After 5 failed attempts the credentials lock for 15 minutes, and the
   response stays the same generic 401. The UI cannot and should not tell these cases apart. Show "Invalid
   username or password, or the account is temporarily locked."
-- **Password rules:** 15–128 characters (server-enforced). Rejections:
+- **Password rules:** 8–128 characters (server-enforced). Rejections:
   - 400 `PASSWORD_POLICY_VIOLATION`;
   - 400 `PASSWORD_REUSE_NOT_ALLOWED`;
   - 400 `INVALID_PASSWORD` (wrong current password).

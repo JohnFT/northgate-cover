@@ -88,7 +88,7 @@ describe('Change password page', () => {
     fill('newPassword', 'short');
     fill('confirmPassword', 'short');
     await submit();
-    expect(page.querySelector('[role=alert]')?.textContent).toContain('at least 15');
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('at least 8');
 
     fill('newPassword', 'a-brand-new-password');
     fill('confirmPassword', 'a-different-password');
