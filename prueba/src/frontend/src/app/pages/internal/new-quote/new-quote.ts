@@ -1,3 +1,4 @@
+import { CurrencyInput } from '../../../shared/ui/currency-input';
 import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, PLATFORM_ID, computed, inject, signal } from '@angular/core';
@@ -37,7 +38,7 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 @Component({
   selector: 'app-new-quote',
-  imports: [NgTemplateOutlet, RouterLink, ...FORMAT_PIPES],
+  imports: [CurrencyInput, NgTemplateOutlet, RouterLink, ...FORMAT_PIPES],
   templateUrl: './new-quote.html',
 })
 export class NewQuote {
@@ -160,7 +161,7 @@ export class NewQuote {
   private readonly source = inject(ActivatedRoute).snapshot.queryParams['from'];
   protected readonly result = signal<QuoteSimulation | null>(null);
   protected readonly limits = this.market;
-  protected readonly values = signal<number[]>([]);
+  protected readonly values = signal<(number | null)[]>([]);
   protected readonly selected = signal(1);
   protected readonly letters = ['A', 'B', 'C'];
   protected readonly budget = signal<number | null>(null);
@@ -168,7 +169,7 @@ export class NewQuote {
   protected readonly simulationFailed = signal(false);
   protected readonly invalidValues = computed(() =>
     this.values().some(
-      (n) => !Number.isFinite(n) || n < this.limits().min || n > this.limits().max,
+      (n) => n === null || !Number.isFinite(n) || n < this.limits().min || n > this.limits().max,
     ),
   );
   private readonly requests = new Subject<number | null>();
@@ -230,10 +231,7 @@ export class NewQuote {
   protected rate(factor: number) {
     return Number(((factor - 1) * 100).toFixed(4));
   }
-  protected optional(n: number) {
-    return Number.isFinite(n) ? n : null;
-  }
-  protected updateOption(i: number, n: number) {
+  protected updateOption(i: number, n: number | null) {
     this.values.update((old) => old.map((v, j) => (j === i ? n : v)));
     this.recalculate(400);
   }
@@ -244,7 +242,7 @@ export class NewQuote {
   }
   private simulate() {
     const { min, max } = this.limits();
-    const values = this.values();
+    const values = this.values().filter((n) => n !== null);
     const start = Math.max(min, Math.floor(Math.min(...values) / 2));
     const points = this.market().known
       ? Array.from({ length: 12 }, (_, i) => Math.round(start + ((max - start) * i) / 11))

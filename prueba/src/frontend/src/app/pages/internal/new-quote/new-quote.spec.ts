@@ -141,7 +141,7 @@ it('gates each step, preserves edits, and prompts only after changes', async () 
   type('reason', 'note');
   click('Back');
   click('Back');
-  expect(input('insuredValue').value).toBe('2000000');
+  expect(input('insuredValue').value).toBe('€2,000,000');
   click('Back');
   expect(input('businessName').value).toBe(' Studio ');
   click('Continue');
@@ -232,7 +232,7 @@ it.each([true, false])('prefills only with read access (%s)', async (allowed) =>
   }
   expect(input('businessName').value).toBe(allowed ? 'Studio' : '');
   coverage();
-  expect(input('insuredValue').value).toBe(allowed ? '10000' : '');
+  expect(input('insuredValue').value).toBe(allowed ? '€10,000' : '');
   http.verify();
 });
 
@@ -359,7 +359,7 @@ it('switches to COP, proposes NIT and simulates clamped amounts', async () => {
   currency.value = 'COP';
   currency.dispatchEvent(new Event('change'));
   detect();
-  expect(input('insuredValue').value).toBe('38000000');
+  expect(input('insuredValue').value).toContain('38,000,000');
   expect(input('insuredValue').max).toBe('7500000000');
   // Only the length of the number is checked, so changing the type keeps it valid
   expect(input('businessIdNumber')).toBeNull();

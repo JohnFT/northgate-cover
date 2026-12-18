@@ -284,8 +284,9 @@ public class PolicyCommandController {
 
     public record EndorsePreview(@NotNull @Positive BigDecimal insuredValue, @NotNull LocalDate effectiveDate) {}
 
-    @Operation(summary = "Simulate endorsements", description = "Read-only calculation. Requires POLICY_ENDORSE.")
-    @ApiResponse(responseCode = "200", description = "Calculated premium impact")
+    @Operation(summary = "Simulate endorsements", description = "Returns both premium breakdowns using historical market rates, the annual difference and the prorated financial impact including reconciliation. Requires POLICY_ENDORSE.")
+    @ApiResponse(responseCode = "200", description = "Calculated premium impact",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = EndorsePolicyCommandHandler.Simulation.class)))
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
@@ -301,7 +302,8 @@ public class PolicyCommandController {
     public record CancelPreview(@NotNull LocalDate effectiveDate) {}
 
     @Operation(summary = "Simulate cancel", description = "Read-only calculation. Requires POLICY_CANCEL.")
-    @ApiResponse(responseCode = "200", description = "Calculated premium impact")
+    @ApiResponse(responseCode = "200", description = "Calculated premium impact",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CancelPolicyCommandHandler.CancellationSimulation.class)))
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")

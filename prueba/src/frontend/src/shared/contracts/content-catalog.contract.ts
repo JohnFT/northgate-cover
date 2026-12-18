@@ -498,6 +498,11 @@ export interface Catalog {
         readonly cancelHint: string;
         readonly currentValue: string;
         readonly adjustment: string;
+        readonly calculation: string;
+        readonly riskCharge: string;
+        readonly minimumAdjustment: string;
+        readonly difference: string;
+        readonly bothMinimum: string;
         readonly adjustmentHint: string;
         readonly currentPremium: string;
         readonly newPremium: string;

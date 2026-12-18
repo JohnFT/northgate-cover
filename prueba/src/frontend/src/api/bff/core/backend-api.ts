@@ -372,6 +372,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/policies/{id}/cancel/simulation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Simulate cancel
+     * @description Read-only calculation. Requires POLICY_CANCEL.
+     */
+    post: operations['simulateCancel'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/policies/{id}/endorsements/simulation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Simulate endorsements
+     * @description Returns both premium breakdowns using historical market rates, the annual difference and the prorated financial impact including reconciliation. Requires POLICY_ENDORSE.
+     */
+    post: operations['simulateEndorse'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/policies/{id}/movements': {
     parameters: {
       query?: never;
@@ -644,6 +684,69 @@ export interface components {
     Markets: {
       defaultCurrency: string;
       markets: components['schemas']['Market'][];
+    };
+    CancelPreview: {
+      /** Format: date */
+      effectiveDate: string;
+    };
+    EndorsePreview: {
+      insuredValue: number;
+      /** Format: date */
+      effectiveDate: string;
+    };
+    EndorsementBreakdown: {
+      insuredValue: number;
+      basePremium: number;
+      riskLoading: number;
+      riskLoadingApplied: boolean;
+      minimumPremiumAdjustment: number;
+      annualPremium: number;
+    };
+    Simulation: {
+      /** Format: uuid */
+      policyId: string;
+      currentInsuredValue: number;
+      newInsuredValue: number;
+      currentAnnualPremium: number;
+      newAnnualPremium: number;
+      /** Format: date */
+      effectiveDate: string;
+      /** Format: date */
+      termStart: string;
+      /** Format: date */
+      termEnd: string;
+      /** Format: int64 */
+      termDays: number;
+      /** Format: int64 */
+      remainingDays: number;
+      financialImpact: number;
+      currency: string;
+      /** @enum {string} */
+      businessType: 'OFFICE' | 'RETAIL_SHOP' | 'RESTAURANT' | 'WORKSHOP';
+      ratePerMille: number;
+      minimumPremium: number;
+      riskLoadingThreshold: number;
+      riskLoadingFactor: number;
+      annualPremiumDifference: number;
+      currentBreakdown: components['schemas']['EndorsementBreakdown'];
+      newBreakdown: components['schemas']['EndorsementBreakdown'];
+    };
+    CancellationSimulation: {
+      /** Format: uuid */
+      policyId: string;
+      annualPremium: number;
+      /** Format: date */
+      effectiveDate: string;
+      /** Format: date */
+      termStart: string;
+      /** Format: date */
+      termEnd: string;
+      /** Format: int64 */
+      termDays: number;
+      /** Format: int64 */
+      remainingDays: number;
+      refund: number;
+      currency: string;
     };
     QuoteSimulationOption: {
       insuredValue: number;
@@ -1996,6 +2099,76 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['EndorsePolicyResponse'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  simulateCancel: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Optional request correlation id (generated when absent, echoed in the response and in Problem Details) */
+        'X-Correlation-ID'?: components['parameters']['CorrelationId'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CancelPreview'];
+      };
+    };
+    responses: {
+      /** @description Calculated premium impact */
+      200: {
+        headers: {
+          'X-Correlation-ID': components['headers']['X-Correlation-ID'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CancellationSimulation'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  simulateEndorse: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Optional request correlation id (generated when absent, echoed in the response and in Problem Details) */
+        'X-Correlation-ID'?: components['parameters']['CorrelationId'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EndorsePreview'];
+      };
+    };
+    responses: {
+      /** @description Calculated premium impact */
+      200: {
+        headers: {
+          'X-Correlation-ID': components['headers']['X-Correlation-ID'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Simulation'];
         };
       };
       400: components['responses']['BadRequest'];

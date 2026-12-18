@@ -92,6 +92,14 @@ const object = (properties: Record<string, unknown>) => ({
 });
 
 /** /api/policies in the OpenAPI document (core/docs.ts). Keep it in step with policies.routes.ts. */
+const breakdown = object({
+  insuredValue: { type: 'number' },
+  basePremium: { type: 'number' },
+  riskLoading: { type: 'number' },
+  riskLoadingApplied: { type: 'boolean' },
+  minimumPremiumAdjustment: { type: 'number' },
+  annualPremium: { type: 'number' },
+});
 export const policiesOpenApi: OpenApiModuleDocs = {
   tags: [{ name: 'Policies', description: 'Search policies, endorse, cancel and withdraw' }],
   paths: {
@@ -272,6 +280,14 @@ export const policiesOpenApi: OpenApiModuleDocs = {
       currency: { type: 'string' },
       currentInsuredValue: { type: 'number' },
       newInsuredValue: { type: 'number' },
+      businessType: { type: 'string' },
+      ratePerMille: { type: 'number' },
+      minimumPremium: { type: 'number' },
+      riskLoadingThreshold: { type: 'number' },
+      riskLoadingFactor: { type: 'number' },
+      annualPremiumDifference: { type: 'number' },
+      currentBreakdown: breakdown,
+      newBreakdown: breakdown,
       currentAnnualPremium: { type: 'number' },
       newAnnualPremium: { type: 'number' },
       financialImpact: { type: 'number' },
