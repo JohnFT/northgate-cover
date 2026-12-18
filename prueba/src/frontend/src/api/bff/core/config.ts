@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto';
 
 import { LOCALES, type Locale } from '@shared/contracts/content.contract';
-import { BACKEND_NAMES, type BackendName } from '@shared/contracts/session.contract';
 
 /** Everything the BFF reads from the environment, loaded once at startup. */
 export interface BffConfig {
@@ -36,12 +35,8 @@ export interface BffConfig {
     readonly currency: string;
   };
   readonly services: {
-    /**
-     * The Spring backends, on the private network: the main one
-     * (BFF_BACKEND_URL) and the simple one (BFF_SIMPLE_BACKEND_URL, optional).
-     * BFF_DEFAULT_BACKEND picks the one a sign-in uses when none is chosen.
-     */
-    readonly northgate: BackendsConfig;
+    /** Spring backend (BFF_BACKEND_URL), on the private network. */
+    readonly northgate: { readonly baseUrl: string; readonly timeoutMs: number };
     /** Redis (BFF_REDIS_URL) for sessions and the refresh lock. Unset: in memory, one instance only. */
     readonly redis: { readonly url?: string };
     /**
@@ -82,7 +77,10 @@ export function loadBffConfig(): BffConfig {
       currency: envCurrency('BFF_CURRENCY', 'EUR'),
     },
     services: {
-      northgate: backends(),
+      northgate: {
+        baseUrl: (env('BFF_BACKEND_URL') ?? 'http://127.0.0.1:8080').replace(/\/$/, ''),
+        timeoutMs: 10_000,
+      },
       redis: { url: env('BFF_REDIS_URL') },
       mail: {
         smtpUrl: requiredInProduction('BFF_SMTP_URL'),
@@ -90,25 +88,6 @@ export function loadBffConfig(): BffConfig {
       },
     },
   };
-}
-
-export interface BackendsConfig {
-  readonly baseUrls: Readonly<Partial<Record<BackendName, string>>>;
-  readonly defaultBackend: BackendName;
-  readonly timeoutMs: number;
-}
-
-function backends(): BackendsConfig {
-  const simple = env('BFF_SIMPLE_BACKEND_URL');
-  const baseUrls: Partial<Record<BackendName, string>> = {
-    current: (env('BFF_BACKEND_URL') ?? 'http://127.0.0.1:8080').replace(/\/$/, ''),
-    ...(simple ? { simple: simple.replace(/\/$/, '') } : {}),
-  };
-  const defaultBackend = envChoice('BFF_DEFAULT_BACKEND', BACKEND_NAMES, 'current');
-  if (!baseUrls[defaultBackend]) {
-    throw new Error(`BFF_DEFAULT_BACKEND=${defaultBackend} needs its URL (BFF_SIMPLE_BACKEND_URL)`);
-  }
-  return { baseUrls, defaultBackend, timeoutMs: 10_000 };
 }
 
 /** An environment variable; empty counts as unset. */

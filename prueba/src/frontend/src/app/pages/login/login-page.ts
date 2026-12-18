@@ -4,7 +4,6 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import type { PageTexts } from '@shared/contracts/content.contract';
-import type { BackendName } from '@shared/contracts/session.contract';
 import { AuthService } from '../../core/auth/auth.service';
 import { injectPageContent } from '../../core/content/page-content';
 import { AuthLayout } from '../auth-layout';
@@ -25,7 +24,6 @@ export class LoginPage {
   protected readonly form = inject(FormBuilder).nonNullable.group({
     username: ['', [Validators.required, Validators.maxLength(254)]],
     password: ['', [Validators.required, Validators.maxLength(128)]],
-    backend: [''],
   });
   /** Set by /change-password after a successful change (?passwordChanged=1). */
   protected readonly passwordChanged =
@@ -42,8 +40,8 @@ export class LoginPage {
     this.submitting.set(true);
     this.error.set(null);
     try {
-      const { username, password, backend } = this.form.getRawValue();
-      await this.auth.login(username, password, (backend || undefined) as BackendName | undefined);
+      const { username, password } = this.form.getRawValue();
+      await this.auth.login(username, password);
       // A temporary password must be replaced before anything else
       await this.router.navigateByUrl(
         this.auth.passwordChangeRequired() ? '/change-password' : '/',

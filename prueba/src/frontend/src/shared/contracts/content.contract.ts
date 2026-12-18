@@ -1,4 +1,3 @@
-import type { BackendName } from './session.contract';
 import type { Catalog } from './content-catalog.contract';
 
 export type { AuthPanel, Catalog } from './content-catalog.contract';
@@ -78,6 +77,4 @@ export interface PageContent<P extends PageId = PageId> {
   readonly common: CommonTexts;
   readonly format: ContentFormat;
   readonly permissions: PagePermissions<P>;
-  /** Backends a sign-in can choose, the default first. */
-  readonly backends: readonly BackendName[];
 }

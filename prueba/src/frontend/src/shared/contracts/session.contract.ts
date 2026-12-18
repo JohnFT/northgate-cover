@@ -4,17 +4,7 @@
  */
 
 /** The signed-in user. Permissions are UI hints: the backend authorizes every call. */
-/**
- * The two Spring backends with the same API: the main one (hexagonal,
- * event-sourced) and the simple one (n-layer). Chosen at sign-in.
- */
-export type BackendName = 'current' | 'simple';
-
-export const BACKEND_NAMES: readonly BackendName[] = ['current', 'simple'];
-
 export interface CurrentUser {
-  /** Backend this session signed in to; every call of the session goes there. */
-  readonly backend: BackendName;
   readonly userId: string;
   readonly username: string;
   /** Lower-cased; null for users created before emails existed. */
@@ -52,8 +42,6 @@ export interface LoginRequest {
   /** Username or email address. */
   readonly username: string;
   readonly password: string;
-  /** Backend to sign in to; the BFF default (BFF_DEFAULT_BACKEND) when omitted. */
-  readonly backend?: BackendName;
 }
 
 /**

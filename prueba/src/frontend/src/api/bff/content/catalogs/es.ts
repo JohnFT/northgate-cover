@@ -66,8 +66,6 @@ export const es: Catalog = {
       usernamePlaceholder: 'nombre@northgatecover.com',
       password: 'Contraseña',
       passwordPlaceholder: 'Escribe tu contraseña',
-      backend: 'Sistema',
-      backends: { current: 'Principal (hexagonal)', simple: 'Simple (n capas)' },
       forgot: '¿Olvidaste tu contraseña?',
       showPassword: 'Mostrar contraseña',
       hidePassword: 'Ocultar contraseña',

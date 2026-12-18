@@ -11,8 +11,6 @@ export function testConfig(
     server?: Partial<BffConfig['server']>;
     security?: Partial<BffConfig['security']>;
     redisUrl?: string;
-    /** URL of a second (simple) backend; only the main one when omitted. */
-    simpleBackendUrl?: string;
   } = {},
 ): BffConfig {
   return {
@@ -33,14 +31,7 @@ export function testConfig(
     },
     content: { defaultLocale: 'es', currency: 'EUR' },
     services: {
-      northgate: {
-        baseUrls: {
-          current: backendUrl,
-          ...(overrides.simpleBackendUrl ? { simple: overrides.simpleBackendUrl } : {}),
-        },
-        defaultBackend: 'current',
-        timeoutMs: 2_000,
-      },
+      northgate: { baseUrl: backendUrl, timeoutMs: 2_000 },
       redis: { url: overrides.redisUrl },
       mail: { from: 'Northgate Cover <no-reply@northgate.test>' },
     },

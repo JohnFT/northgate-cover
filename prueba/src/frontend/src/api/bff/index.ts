@@ -50,7 +50,7 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
   const operations = createOperationsModule({ backend });
   const users = createUsersModule({ backend });
   const content = createContentModule({
-    settings: { ...config.content, backends: backend.available },
+    settings: config.content,
     userOf: async (req) => (await auth.controller.sessionForRender(req))?.user ?? null,
   });
   const { csrfProtection, authenticate } = auth.guards;

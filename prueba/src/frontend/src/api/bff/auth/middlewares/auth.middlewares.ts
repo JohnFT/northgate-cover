@@ -74,6 +74,5 @@ export function callerOf(res: Response): Caller {
   return {
     accessToken: sessionOf(res).accessToken,
     correlationId: res.locals['correlationId'] as string,
-    backend: sessionOf(res).user.backend,
   };
 }

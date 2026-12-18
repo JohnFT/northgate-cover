@@ -1,4 +1,3 @@
-import type { BackendName } from '@shared/contracts/session.contract';
 import type { components } from '../../core/backend-api';
 import { HttpClient, setCookieValue } from '../../core/http-client';
 import { BffError } from '../../shared/errors';
@@ -11,8 +10,6 @@ export interface IssuedTokens {
   readonly sessionExpiresAt: number;
   /** The backend's northgate_refresh cookie value. */
   readonly refreshToken: string;
-  /** Backend that issued the tokens. */
-  readonly backend: BackendName;
 }
 
 /** Where to send a temporary password the backend just stored. */
@@ -34,25 +31,20 @@ export class AuthRepository {
     private readonly serviceKey?: string,
   ) {}
 
-  async login(
-    username: string,
-    password: string,
-    correlationId: string,
-    backend: BackendName,
-  ): Promise<IssuedTokens> {
-    const response = await this.authPost('/api/auth/login', correlationId, backend, {
+  async login(username: string, password: string, correlationId: string): Promise<IssuedTokens> {
+    const response = await this.authPost('/api/auth/login', correlationId, {
       body: { username, password },
     });
-    return toIssuedTokens(await response.json(), setCookieValue(response, 'northgate_refresh'), backend);
+    return toIssuedTokens(await response.json(), setCookieValue(response, 'northgate_refresh'));
   }
 
-  async refresh(refreshToken: string, correlationId: string, backend: BackendName): Promise<IssuedTokens> {
-    const response = await this.authPost('/api/auth/refresh', correlationId, backend, { refreshToken });
-    return toIssuedTokens(await response.json(), setCookieValue(response, 'northgate_refresh'), backend);
+  async refresh(refreshToken: string, correlationId: string): Promise<IssuedTokens> {
+    const response = await this.authPost('/api/auth/refresh', correlationId, { refreshToken });
+    return toIssuedTokens(await response.json(), setCookieValue(response, 'northgate_refresh'));
   }
 
-  async logout(refreshToken: string, correlationId: string, backend: BackendName): Promise<void> {
-    await this.authPost('/api/auth/logout', correlationId, backend, { refreshToken });
+  async logout(refreshToken: string, correlationId: string): Promise<void> {
+    await this.authPost('/api/auth/logout', correlationId, { refreshToken });
   }
 
   /** Bearer only: the backend requires no CSRF here. It answers 204 and revokes every session. */
@@ -60,7 +52,6 @@ export class AuthRepository {
     accessToken: string,
     request: ChangePasswordRequest,
     correlationId: string,
-    backend: BackendName,
   ): Promise<void> {
     const body: ChangePasswordRequestDto = {
       currentPassword: request.currentPassword,
@@ -72,22 +63,10 @@ export class AuthRepository {
       method: 'POST',
       body,
       headers: { Authorization: `Bearer ${accessToken}` },
-      backend,
     });
   }
 
   /** False without BFF_SERVICE_KEY: forgotten passwords are off. */
-  /** The requested backend if it is configured, else the default one. */
-  backendFor(requested?: BackendName): BackendName {
-    if (requested === undefined) {
-      return this.http.defaultBackend;
-    }
-    if (!this.http.available.includes(requested)) {
-      throw BffError.backendUnavailable(`Backend ${requested} is not configured`);
-    }
-    return requested;
-  }
-
   get canIssueTemporaryPasswords(): boolean {
     return !!this.serviceKey;
   }
@@ -120,29 +99,23 @@ export class AuthRepository {
     return { email: dto.email, firstName: dto.firstName, expiresAt: Date.parse(dto.expiresAt) };
   }
 
-  async getCurrentUser(
-    accessToken: string,
-    correlationId: string,
-    backend: BackendName,
-  ): Promise<CurrentUser> {
+  async getCurrentUser(accessToken: string, correlationId: string): Promise<CurrentUser> {
     const response = await this.http.send({
       path: '/api/auth/me',
       correlationId,
       headers: { Authorization: `Bearer ${accessToken}` },
-      backend,
     });
-    return toCurrentUser(await response.json(), backend);
+    return toCurrentUser(await response.json());
   }
 
   /** The backend requires CSRF on its cookie-authenticated /api/auth endpoints. */
   private async authPost(
     path: string,
     correlationId: string,
-    backend: BackendName,
     options: { body?: unknown; refreshToken?: string },
   ): Promise<Response> {
     const csrf = setCookieValue(
-      await this.http.send({ path: '/api/auth/csrf', correlationId, backend }),
+      await this.http.send({ path: '/api/auth/csrf', correlationId }),
       'XSRF-TOKEN',
     );
     const cookies = [`XSRF-TOKEN=${csrf}`];
@@ -155,7 +128,6 @@ export class AuthRepository {
       method: 'POST',
       body: options.body,
       headers: { Cookie: cookies.join('; '), 'X-XSRF-TOKEN': csrf },
-      backend,
     });
   }
 }
@@ -168,9 +140,8 @@ type ChangePasswordRequestDto = components['schemas']['ChangePasswordRequest'];
 type IssueTemporaryPasswordRequestDto = components['schemas']['IssueTemporaryPasswordRequest'];
 type TemporaryPasswordRecipientDto = components['schemas']['TemporaryPasswordRecipientResponse'];
 
-function toIssuedTokens(dto: TokenResponseDto, refreshToken: string, backend: BackendName): IssuedTokens {
+function toIssuedTokens(dto: TokenResponseDto, refreshToken: string): IssuedTokens {
   return {
-    backend,
     accessToken: dto.accessToken,
     accessTokenExpiresAt: Date.parse(dto.expiresAt),
     sessionExpiresAt: Date.parse(dto.sessionExpiresAt),
@@ -179,9 +150,8 @@ function toIssuedTokens(dto: TokenResponseDto, refreshToken: string, backend: Ba
 }
 
 /** Copies only the documented fields. */
-function toCurrentUser(dto: CurrentUserDto, backend: BackendName): CurrentUser {
+function toCurrentUser(dto: CurrentUserDto): CurrentUser {
   return {
-    backend,
     userId: dto.userId,
     username: dto.username,
     email: dto.email,

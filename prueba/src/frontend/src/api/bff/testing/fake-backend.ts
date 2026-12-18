@@ -18,9 +18,6 @@ export const ADMIN_EMAIL = 'ada@northgate.test';
  * stored response).
  */
 export class FakeBackend {
-  /** Calls that skipped /api/v1 (should stay empty). */
-  readonly unversionedCalls: string[] = [];
-
   accessTokenTtlMs = 15 * 60_000;
   /** Slows /api/auth/refresh down, so concurrent refreshes overlap. */
   refreshDelayMs = 0;
@@ -91,13 +88,6 @@ export class FakeBackend {
     const app = express();
     app.use(express.json());
     app.use((req, _res, next) => {
-      // The BFF calls the versioned contract (/api/v1/...); routes here are unversioned.
-      if (req.url.startsWith('/api/v1/')) {
-        req.url = req.url.replace('/api/v1/', '/api/');
-        req.originalUrl = req.url;
-      } else if (req.url.startsWith('/api/')) {
-        this.unversionedCalls.push(req.url);
-      }
       this.calls.push(req.path);
       next();
     });
