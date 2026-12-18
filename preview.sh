@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+# Compose prefers shell variables over --env-file: never let the development
+# environment (DB_PASSWORD...) leak into the preview.
+unset PREVIEW_UID PREVIEW_GID DB_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD \
+  BFF_SESSION_SECRET PREVIEW_PASSWORD BFF_SERVICE_KEY
 compose() {
   docker compose --env-file secrets/preview/.env -f compose.preview.yaml "$@"
 }
@@ -24,6 +28,8 @@ BFF_SESSION_SECRET=$(openssl rand -base64 32)
 PREVIEW_PASSWORD=Ng!$(openssl rand -hex 12)7
 ENV
   fi
+  # Added after the first version: appended to existing .env files too
+  grep -q '^BFF_SERVICE_KEY=' .env || echo "BFF_SERVICE_KEY=$(openssl rand -hex 32)" >> .env
   if [ ! -f jwt/private.pem ]; then
     openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out jwt/private.pem
   fi
@@ -40,4 +46,9 @@ compose config -q
   (cd dist/frontend/server && npm ci --omit=dev --ignore-scripts --prefer-offline --no-audit --no-fund)
 )
 compose up -d --build --wait --wait-timeout 240
-echo 'http://127.0.0.1:4201/login — admin (PREVIEW_PASSWORD in secrets/preview/.env)'
+# The bootstrap only creates the admin on an empty database: give an admin
+# created before emails existed the preview address (idempotent).
+compose exec -T postgres psql -q -U northgate -d northgate -c \
+  "UPDATE write_model.users SET email = 'admin@northgate.test' WHERE username = 'admin' AND email IS NULL"
+echo 'http://127.0.0.1:4201/login — admin or admin@northgate.test (PREVIEW_PASSWORD in secrets/preview/.env)'
+echo 'http://127.0.0.1:8026 — Mailpit: the emails the preview sends'

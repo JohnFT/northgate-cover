@@ -30,7 +30,10 @@ async function request(path, body) {
   assert(response.ok, path + " failed");
   return response.text();
 }
-await request("/login");
+// Spanish is the default; the checks below read the English texts
+assert((await request("/login")).includes("Bienvenido de nuevo"));
+cookies.set("ng-locale", "en");
+assert((await request("/login")).includes("Welcome back"));
 await request("/api/auth/csrf");
 await request("/api/auth/login", { username: "admin", password });
 try {
@@ -56,7 +59,8 @@ try {
   ]) {
     const html = await request(path);
     assert.match(html, /<h1/);
-    assert(!html.includes("Unable to load quotations"));
+    // The texts travel with the page (TanStack state): look for a rendered alert
+    assert(!html.includes('role="alert"'), path + " shows an error");
   }
 } finally {
   await request("/api/auth/logout", {});
