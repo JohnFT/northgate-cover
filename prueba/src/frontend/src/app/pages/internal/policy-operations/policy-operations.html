@@ -311,15 +311,7 @@
                   <p class="rounded-lg bg-soft p-3">{{ u.bothMinimum }}</p>
                 }
               }
-              <p class="font-semibold">
-                {{ 'financialImpact' in p ? u.difference : t.policy.annualPremium }}
-                {{
-                  {
-                    amount: 'financialImpact' in p ? p.annualPremiumDifference : p.annualPremium,
-                    currency: p.currency,
-                  } | money: f
-                }}
-                ×
+              <p>
                 {{
                   u.remainingSpan
                     | fill
@@ -329,7 +321,27 @@
                           to: (p.termEnd | day: f),
                         }
                 }}
-                / {{ u.termSpan | fill: { n: p.termDays } }} =
+              </p>
+              <p>
+                {{
+                  u.termSpan
+                    | fill
+                      : {
+                          n: p.termDays,
+                          from: (p.termStart | day: f),
+                          to: (p.termEnd | day: f),
+                        }
+                }}
+              </p>
+              <p class="font-semibold">
+                {{ 'financialImpact' in p ? u.difference : t.policy.annualPremium }}
+                {{
+                  {
+                    amount: 'financialImpact' in p ? p.annualPremiumDifference : p.annualPremium,
+                    currency: p.currency,
+                  } | money: f
+                }}
+                × {{ p.remainingDays }} / {{ p.termDays }} =
                 {{
                   {
                     amount: 'financialImpact' in p ? p.financialImpact : p.refund,
