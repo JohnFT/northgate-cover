@@ -1,23 +1,23 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { RouterLink, ActivatedRoute, Router } from '@angular/router';
-import { FormsModule } from '@angular/forms';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AuthService } from '../../core/auth/auth.service';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { PolicyDetails } from '@shared/contracts/policy.contract';
 import type {
+  PolicyIssuedResult,
   QuoteCommandResult,
   QuoteView,
-  PolicyIssuedResult,
 } from '@shared/contracts/quote.contract';
-import { FORMAT_PIPES } from '../../core/content/format.pipes';
-import { ICONS } from './icons';
-import { injectPageContent } from '../../core/content/page-content';
-import { initialData } from './render-data';
-import { ProjectionTracker } from './projection-tracker';
-import { PolicyMovements } from './policy-movements';
-import { PolicyOperations } from './policy-operations';
+import { AuthService } from '../../../core/auth/auth.service';
+import { FORMAT_PIPES } from '../../../core/content/format.pipes';
+import { injectPageContent } from '../../../core/content/page-content';
+import { ICONS } from '../icons';
+import { PolicyMovements } from '../policy-movements/policy-movements';
+import { PolicyOperations } from '../policy-operations/policy-operations';
+import { ProjectionTracker } from '../projection-tracker';
+import { initialData } from '../render-data';
 
 @Component({
   selector: 'app-record',

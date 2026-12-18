@@ -356,6 +356,7 @@ export const en: Catalog = {
         information: 'Quotation information',
         informationHint: 'Data recorded and assessed by the insurance system.',
         policyInformation: 'Policy information',
+        policyOverview: 'Policy overview',
         policyHint: 'Coverage in force and issuance data.',
         state: 'Status',
         stateHint: 'What happens next with this quotation.',

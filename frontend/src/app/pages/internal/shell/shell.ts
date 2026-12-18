@@ -8,10 +8,10 @@ import {
 } from '@angular/router';
 
 import type { PageContent } from '@shared/contracts/content.contract';
-import { AuthService } from '../../core/auth/auth.service';
-import { injectPageContent } from '../../core/content/page-content';
-import { Brand } from '../brand';
-import { LanguagePicker } from '../language-picker';
+import { AuthService } from '../../../core/auth/auth.service';
+import { injectPageContent } from '../../../core/content/page-content';
+import { Brand } from '../../brand';
+import { LanguagePicker } from '../../language-picker';
 
 type ShellContent = PageContent<'shell'>;
 type LinkKey = keyof ShellContent['texts']['links'];

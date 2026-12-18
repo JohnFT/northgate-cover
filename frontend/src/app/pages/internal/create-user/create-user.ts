@@ -14,9 +14,9 @@ import {
   type DocumentType,
   type Role,
 } from '@shared/contracts/user.contract';
-import { DayPipe, FillPipe } from '../../core/content/format.pipes';
-import { injectPageContent } from '../../core/content/page-content';
-import { injectRoleCatalog } from '../../core/users/role-catalog';
+import { DayPipe, FillPipe } from '../../../core/content/format.pipes';
+import { injectPageContent } from '../../../core/content/page-content';
+import { injectRoleCatalog } from '../../../core/users/role-catalog';
 
 type Texts = PageTexts<'createUser'>;
 type Permission = keyof Texts['permissions'];

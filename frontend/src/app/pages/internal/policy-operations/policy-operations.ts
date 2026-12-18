@@ -11,9 +11,9 @@ import type {
   PolicyDetails,
   WithdrawCancellationResult,
 } from '@shared/contracts/policy.contract';
-import { FORMAT_PIPES } from '../../core/content/format.pipes';
-import { ICONS } from './icons';
-import { ProjectionTracker } from './projection-tracker';
+import { FORMAT_PIPES } from '../../../core/content/format.pipes';
+import { ICONS } from '../icons';
+import { ProjectionTracker } from '../projection-tracker';
 
 export type PolicyAction = 'endorse' | 'cancel' | 'withdraw';
 type Result = EndorsePolicyResult | CancelPolicyResult | WithdrawCancellationResult;

@@ -1,19 +1,19 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BUSINESS_TYPES, type Page } from '@shared/contracts/common.contract';
 import {
-  QUOTE_STATUSES,
   QUOTE_REVIEW_STATUSES,
+  QUOTE_STATUSES,
   type QuoteView,
 } from '@shared/contracts/quote.contract';
-import { BUSINESS_TYPES, type Page } from '@shared/contracts/common.contract';
-import { FORMAT_PIPES } from '../../core/content/format.pipes';
-import { injectPageContent } from '../../core/content/page-content';
-import { ICONS } from './icons';
-import { initialData } from './render-data';
+import { FORMAT_PIPES } from '../../../core/content/format.pipes';
+import { injectPageContent } from '../../../core/content/page-content';
+import { ICONS } from '../icons';
+import { initialData } from '../render-data';
 
 @Component({
   selector: 'app-quotes',

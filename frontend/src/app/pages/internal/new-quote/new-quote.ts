@@ -3,24 +3,24 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { type Subscription, Subject, EMPTY, of, timer, switchMap, catchError } from 'rxjs';
 import { BUSINESS_TYPES, type BusinessType } from '@shared/contracts/common.contract';
 import {
   BUSINESS_ID_TYPES,
   normalizedBusinessId,
   type BusinessIdType,
-  type QuoteMarkets,
   type CreateQuoteRequest,
   type QuoteCommandResult,
-  type QuoteView,
+  type QuoteMarkets,
   type QuoteSimulation,
+  type QuoteView,
 } from '@shared/contracts/quote.contract';
-import { AuthService } from '../../core/auth/auth.service';
-import { fill, FORMAT_PIPES } from '../../core/content/format.pipes';
-import { injectPageContent } from '../../core/content/page-content';
-import { ICONS } from './icons';
-import { ProjectionTracker } from './projection-tracker';
-import { initialData } from './render-data';
+import { EMPTY, Subject, catchError, of, switchMap, timer, type Subscription } from 'rxjs';
+import { AuthService } from '../../../core/auth/auth.service';
+import { FORMAT_PIPES, fill } from '../../../core/content/format.pipes';
+import { injectPageContent } from '../../../core/content/page-content';
+import { ICONS } from '../icons';
+import { ProjectionTracker } from '../projection-tracker';
+import { initialData } from '../render-data';
 
 const blank = {
   businessName: '',

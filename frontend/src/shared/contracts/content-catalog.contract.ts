@@ -328,6 +328,7 @@ export interface Catalog {
         readonly information: string;
         readonly informationHint: string;
         readonly policyInformation: string;
+        readonly policyOverview: string;
         readonly policyHint: string;
         readonly state: string;
         readonly stateHint: string;
