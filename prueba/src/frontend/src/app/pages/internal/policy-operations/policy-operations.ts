@@ -1,3 +1,14 @@
+import { rememberPeriod } from '../policy/endorsement-period';
+import { Location } from '@angular/common';
+import { afterNextRender } from '@angular/core';
+import {
+  PolicyHeading,
+  PolicyStrip,
+  ReasonSelect,
+  PolicyNote,
+  SummaryCard,
+  ResultBanner,
+} from '../../../shared/ui/policy-ui';
 import { CurrencyInput } from '../../../shared/ui/currency-input';
 import { RouterLink } from '@angular/router';
 import { Subscription, switchMap, timer } from 'rxjs';
@@ -24,6 +35,7 @@ type Result = EndorsePolicyResult | CancelPolicyResult | WithdrawCancellationRes
 /** What the last accepted command did, for the confirmation message. */
 interface Done {
   readonly result: Result;
+  readonly reason: string;
   readonly comparison: EndorseSimulation | null;
 }
 type Codes = keyof PageContent<'record'>['texts']['operations']['codes'];
@@ -40,7 +52,18 @@ const PATHS: Record<PolicyAction, string> = {
  */
 @Component({
   selector: 'app-policy-operations',
-  imports: [CurrencyInput, FormsModule, RouterLink, ...FORMAT_PIPES],
+  imports: [
+    PolicyHeading,
+    PolicyStrip,
+    ReasonSelect,
+    PolicyNote,
+    SummaryCard,
+    ResultBanner,
+    CurrencyInput,
+    FormsModule,
+    RouterLink,
+    ...FORMAT_PIPES,
+  ],
   templateUrl: './policy-operations.html',
 })
 export class PolicyOperations {
@@ -63,6 +86,19 @@ export class PolicyOperations {
   readonly operation = input.required<PolicyAction>();
   readonly refund = input<Money | null>(null);
   protected confirming = false;
+  private location = inject(Location);
+  constructor() {
+    afterNextRender(() => {
+      const saved = (this.location.getState() as { receipt?: Done })?.receipt;
+      if (!saved || saved.result.policyId !== this.details().summary.policyId) return;
+      const result = saved.result;
+      if (this.operation() !== ('policyVersionNumber' in result ? 'endorse' : 'withdraw')) return;
+      this.done.set(saved);
+      if (this.details().summary.projectedAggregateVersion >= result.aggregateVersion)
+        this.refreshed.set(this.details());
+      else this.refresh(result.aggregateVersion);
+    });
+  }
   protected readonly refreshed = signal<PolicyDetails | null>(null);
   protected readonly allowed = computed(() => {
     const can = this.content().permissions;
@@ -71,7 +107,8 @@ export class PolicyOperations {
       return (
         can.withdrawCancellation &&
         summary.status === 'CANCELLATION_SCHEDULED' &&
-        latestCancellation?.status === 'SCHEDULED'
+        latestCancellation?.status === 'SCHEDULED' &&
+        latestCancellation.effectiveDate > summary.asOf
       );
     return (
       summary.status === 'ACTIVE' &&
@@ -126,7 +163,9 @@ export class PolicyOperations {
           this.calculating.set(false);
           this.previewError.set(
             e.status >= 500 || !e.status
-              ? this.content().texts.wizard.simulationError
+              ? action === 'endorse'
+                ? this.content().texts.screen.errorMessage
+                : this.content().texts.wizard.simulationError
               : this.problem(e),
           );
         },
@@ -167,7 +206,6 @@ export class PolicyOperations {
       return;
     }
     if (action === 'withdraw' && !this.confirming) {
-      this.confirming = true;
       return;
     }
     // Same action and body → same key: a retry after an unknown outcome is safe.
@@ -189,9 +227,18 @@ export class PolicyOperations {
         next: (result) => {
           this.busy.set(false);
           this.done.set({
+            reason: body.reason,
             result,
             comparison: preview && 'financialImpact' in preview ? preview : null,
           });
+          if ('policyVersionNumber' in result && preview && 'financialImpact' in preview)
+            rememberPeriod(id, result.policyVersionNumber, preview);
+          if (action !== 'cancel') {
+            this.location.replaceState(this.location.path(true), '', {
+              ...(this.location.getState() as object),
+              receipt: this.done(),
+            });
+          }
           this.refresh(result.aggregateVersion);
         },
         error: (e: HttpErrorResponse) => {

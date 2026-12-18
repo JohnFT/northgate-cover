@@ -1,74 +1,69 @@
+@let scheduled = policy().status === 'CANCELLATION_SCHEDULED';
+@let u = content().texts.screen;
 @let c = content();
 @let m = c.texts.operations.movements;
 @let f = c.format;
 <section class="card" data-testid="policy-movements">
   <header class="border-b border-line px-6 py-4">
-    <h2 class="text-xl font-semibold tracking-tight">{{ m.heading }}</h2>
-    <p class="text-muted">{{ m.hint }}</p>
+    <h2 class="text-xl font-semibold tracking-tight">{{ scheduled ? u.movements : m.heading }}</h2>
+    @if (!scheduled) {
+      <p class="text-muted">{{ m.hint }}</p>
+    }
   </header>
   @if (page(); as p) {
     <div class="overflow-auto px-4 pb-3">
       <table class="data-table">
         <thead>
           <tr>
-            <th>{{ m.date }}</th>
-            <th>{{ m.type }}</th>
-            <th class="text-right">{{ m.amount }}</th>
-            <th>{{ m.version }}</th>
-            <th>{{ m.reason }}</th>
+            @if (scheduled) {
+              <th>{{ u.dateLabel }}</th>
+              <th>{{ u.movementLabel }}</th>
+              <th>{{ u.detailsLabel }}</th>
+            } @else {
+              <th>{{ m.date }}</th>
+              <th>{{ m.type }}</th>
+              <th class="text-right">{{ m.amount }}</th>
+              <th>{{ m.version }}</th>
+              <th>{{ m.reason }}</th>
+            }
           </tr>
         </thead>
         <tbody>
           @for (x of p.content; track x.movementId) {
-            @let open = expanded === x.movementId;
-            <tr class="cursor-pointer" (click)="expanded = open ? null : x.movementId">
+            <tr class="relative hover:bg-soft">
               <td>
-                <button class="link" [attr.aria-expanded]="open">
-                  {{ open ? '▾' : '▸' }} {{ x.effectiveDate | day: f }}
-                </button>
+                <a
+                  class="link after:absolute after:inset-0"
+                  [routerLink]="['/policies', policy().policyId, 'movements', x.movementId]"
+                  >{{ (scheduled ? x.createdAt : x.effectiveDate) | day: f }}</a
+                >
               </td>
               <td>
-                <span class="chip">{{ m.types[x.type] }}</span>
+                @if (scheduled) {
+                  <b>{{ x.type === 'CANCELLATION' ? u.scheduled : m.types[x.type] }}</b>
+                } @else {
+                  <span class="chip">{{ m.types[x.type] }}</span>
+                }
               </td>
-              <td
-                class="text-right font-semibold tabular-nums"
-                [class.text-destructive]="x.amount.amount < 0"
-              >
-                {{ x.amount | money: f }}
-              </td>
-              <td>{{ x.policyVersionNumber ?? c.common.none }}</td>
-              <td>{{ x.reason }}</td>
-            </tr>
-            @if (open) {
-              @let o = c.texts.operations;
-              <tr>
-                <td colspan="5" class="bg-soft">
-                  <dl class="grid gap-2 p-3 sm:grid-cols-2">
-                    @for (
-                      row of [
-                        [o.movementId, x.movementId],
-                        [m.type, m.types[x.type]],
-                        [m.amount, x.amount | money: f],
-                        [m.date, x.effectiveDate | day: f],
-                        [m.version, x.policyVersionNumber],
-                        [m.reason, x.reason],
-                        [o.aggregate, x.aggregateVersion],
-                        [m.recorded, x.createdAt],
-                        [o.actor, x.performedBy],
-                        [o.cancelId, x.cancellationId],
-                        [o.related, x.relatedMovementId],
-                      ];
-                      track $index
-                    ) {
-                      <div>
-                        <dt class="text-muted">{{ row[0] }}</dt>
-                        <dd>{{ row[1] ?? c.common.none }}</dd>
-                      </div>
-                    }
-                  </dl>
+              @if (scheduled) {
+                <td>
+                  {{
+                    x.type === 'CANCELLATION'
+                      ? (c.texts.operations.scheduled | fill: { date: x.effectiveDate | day: f })
+                      : x.reason
+                  }}
                 </td>
-              </tr>
-            }
+              } @else {
+                <td
+                  class="text-right font-semibold tabular-nums"
+                  [class.text-destructive]="x.amount.amount < 0"
+                >
+                  {{ x.amount | money: f }}
+                </td>
+                <td>{{ x.policyVersionNumber ?? c.common.none }}</td>
+                <td>{{ x.reason }}</td>
+              }
+            </tr>
           } @empty {
             <tr>
               <td colspan="5" class="text-muted">{{ m.empty }}</td>
