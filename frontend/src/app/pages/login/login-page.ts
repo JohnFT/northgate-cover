@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthLayout } from '../auth-layout';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
 
@@ -17,9 +17,12 @@ export class LoginPage {
   private readonly router = inject(Router);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
-    username: ['', [Validators.required, Validators.maxLength(100)]],
+    username: ['', [Validators.required, Validators.maxLength(254)]],
     password: ['', [Validators.required, Validators.maxLength(128)]],
   });
+  /** Set by /change-password after a successful change (?passwordChanged=1). */
+  protected readonly passwordChanged =
+    inject(ActivatedRoute).snapshot.queryParamMap.get('passwordChanged') === '1';
   protected readonly visible = signal(false);
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -34,7 +37,10 @@ export class LoginPage {
     try {
       const { username, password } = this.form.getRawValue();
       await this.auth.login(username, password);
-      await this.router.navigateByUrl('/');
+      // A temporary password must be replaced before anything else
+      await this.router.navigateByUrl(
+        this.auth.passwordChangeRequired() ? '/change-password' : '/',
+      );
     } catch (error) {
       this.error.set(messageFor(error));
       this.form.controls.password.reset();

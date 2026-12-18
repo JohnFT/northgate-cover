@@ -6,13 +6,15 @@
   <form [formGroup]="form" (ngSubmit)="submit()" method="post">
     @if (error()) {
       <p role="alert">{{ error() }}</p>
+    } @else if (passwordChanged) {
+      <p role="status">Your password was changed. Sign in with your new password.</p>
     }
     <label
       >Username or work email
       <input
         formControlName="username"
         required
-        maxlength="100"
+        maxlength="254"
         autocomplete="username"
         placeholder="name@northgatecover.com"
       />
@@ -58,7 +60,6 @@
     @if (form.invalid && form.touched && !error()) {
       <p role="alert">Enter your username and password.</p>
     }
-    <a routerLink="/recover-username">Recover your account →</a>
     <button type="submit" [disabled]="submitting()">
       {{ submitting() ? 'Signing in…' : 'Sign in to workspace →' }}
     </button>

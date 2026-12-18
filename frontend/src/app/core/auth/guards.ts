@@ -7,6 +7,14 @@ import { AuthService } from './auth.service';
 export const authGuard: CanMatchFn = () =>
   inject(AuthService).isAuthenticated() || inject(Router).createUrlTree(['/login']);
 
+/**
+ * Keeps a user who signed in with a temporary password on /change-password:
+ * the backend refuses everything else until the password is changed.
+ */
+export const passwordChangedGuard: CanMatchFn = () =>
+  !inject(AuthService).passwordChangeRequired() ||
+  inject(Router).createUrlTree(['/change-password']);
+
 /** Signed-out users only (the login page). */
 export const guestGuard: CanMatchFn = () =>
   !inject(AuthService).isAuthenticated() || inject(Router).createUrlTree(['/']);

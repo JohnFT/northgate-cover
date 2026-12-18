@@ -1,65 +1,37 @@
-<app-auth-layout [mode]="account ? 'account' : 'password'">
+<app-auth-layout mode="password">
   <a routerLink="/login">← Back to sign in</a>
   <div>
-    <h1>{{ account ? 'Recover your account' : 'Reset your password' }}</h1>
+    <h1>Reset your password</h1>
     <p>
-      {{
-        account
-          ? 'Account recovery requires your username and identity document number.'
-          : 'We email a temporary password, valid for 30 minutes, to your registered address. You will choose a new password right after signing in with it.'
-      }}
+      We email a temporary password, valid for 30 minutes, to your registered address. You will
+      choose a new password right after signing in with it.
     </p>
   </div>
   @if (sent()) {
     <p role="status">
-      @if (account) {
-        If the details match an active account, check your registered email for recovery
-        instructions.
-      } @else {
-        If the details match an active account, check your registered email for a temporary
-        password. Your current password keeps working until you use it.
-      }
+      If the details match an active account, check your registered email for a temporary password.
+      Your current password keeps working until you use it.
     </p>
     <button type="button" (click)="sent.set(false)">Try again</button>
   } @else {
     <form [formGroup]="form" (ngSubmit)="submit()" method="post">
       <label
-        >{{ account ? 'Username' : 'Username or email'
-        }}<input
-          formControlName="username"
+        >Username or email<input
+          formControlName="login"
           required
-          [attr.maxlength]="account ? 100 : 254"
+          maxlength="254"
           autocomplete="username"
           [readOnly]="pending()"
           placeholder="e.g. elena.vanbergen"
       /></label>
-      @if (account) {
-        <label
-          >Document number<input
-            formControlName="documentNumber"
-            required
-            autocomplete="off"
-            [readOnly]="pending()"
-            placeholder="National ID or passport number"
-        /></label>
-      }
       @if (form.invalid && form.touched) {
-        <p role="alert">
-          {{
-            account ? 'Enter your username and document number.' : 'Enter your username or email.'
-          }}
-        </p>
+        <p role="alert">Enter your username or email.</p>
       } @else if (error()) {
         <p role="alert">{{ error() }}</p>
       }
       <button type="submit" [disabled]="pending()">
-        {{
-          pending() ? 'Sending…' : account ? 'Verify & recover →' : 'Email a temporary password →'
-        }}
+        {{ pending() ? 'Sending…' : 'Email a temporary password →' }}
       </button>
     </form>
-  }
-  @if (account) {
-    <a routerLink="/forgot-password">Reset password →</a>
   }
 </app-auth-layout>
