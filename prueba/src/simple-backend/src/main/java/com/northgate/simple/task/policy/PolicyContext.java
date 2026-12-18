@@ -1,0 +1,89 @@
+package com.northgate.simple.task.policy;
+
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Component;
+
+import com.northgate.simple.bean.entity.Cancellation;
+import com.northgate.simple.bean.entity.Policy;
+import com.northgate.simple.bean.entity.PolicyVersion;
+import com.northgate.simple.bean.model.Enums.PolicyStatus;
+import com.northgate.simple.exception.ApiException;
+import com.northgate.simple.repository.CancellationRepository;
+import com.northgate.simple.repository.PolicyRepository;
+import com.northgate.simple.repository.PolicyVersionRepository;
+import com.northgate.simple.rules.PolicyStatusRules;
+import com.northgate.simple.rules.ProrationRules;
+
+/** Loads what the policy tasks need and answers the shared questions about it. */
+@Component
+public class PolicyContext {
+
+    private final PolicyRepository policies;
+    private final PolicyVersionRepository versions;
+    private final CancellationRepository cancellations;
+
+    public PolicyContext(PolicyRepository policies, PolicyVersionRepository versions,
+            CancellationRepository cancellations) {
+        this.policies = policies;
+        this.versions = versions;
+        this.cancellations = cancellations;
+    }
+
+    public Loaded load(UUID policyId, LocalDate today) {
+        var policy = policies.findById(policyId)
+                .orElseThrow(() -> ApiException.notFound("POLICY_NOT_FOUND", "Policy " + policyId + " not found"));
+        return new Loaded(policy, versions.findByPolicyIdOrderByVersionNumber(policyId), cancellations.findOpen(policyId).orElse(null),
+                today);
+    }
+
+    /** A policy with its versions (oldest first) and the cancellation still in place, on a business date. */
+    public record Loaded(Policy policy, List<PolicyVersion> versions, Cancellation openCancellation,
+            LocalDate today) {
+
+        public PolicyStatus status() {
+            return PolicyStatusRules.status(policy, openCancellation, today);
+        }
+
+        /** The version in force on the date: the highest version already effective. */
+        public PolicyVersion versionAt(LocalDate date) {
+            return versions.stream()
+                    .filter(v -> !v.effectiveDate().isAfter(date))
+                    .max(Comparator.comparingInt(PolicyVersion::versionNumber))
+                    .orElse(versions.getFirst());
+        }
+
+        public PolicyVersion latestVersion() {
+            return versions.getLast();
+        }
+
+        public long termDays() {
+            return ProrationRules.termDays(policy.startDate(), policy.endDate());
+        }
+
+        public long remainingDays(LocalDate effectiveDate) {
+            return ProrationRules.remainingDays(effectiveDate, policy.endDate());
+        }
+
+        /** Endorsements and cancellations need an active policy and a date from today to the term end. */
+        public void requireChangeable(LocalDate effectiveDate, String operation) {
+            if (openCancellation != null) {
+                throw ApiException.conflict("CANCELLATION_ALREADY_SCHEDULED",
+                        "Policy already has a scheduled cancellation");
+            }
+            if (status() != PolicyStatus.ACTIVE) {
+                throw ApiException.conflict("POLICY_NOT_ACTIVE", "Only active policies can be changed");
+            }
+            if (effectiveDate.isBefore(today)) {
+                throw ApiException.invalid("INVALID_EFFECTIVE_DATE", operation + " effective date cannot be in the past");
+            }
+            if (effectiveDate.isBefore(policy.startDate()) || effectiveDate.isAfter(policy.endDate())) {
+                throw ApiException.invalid("INVALID_EFFECTIVE_DATE",
+                        operation + " effective date must be within the policy term");
+            }
+        }
+    }
+}

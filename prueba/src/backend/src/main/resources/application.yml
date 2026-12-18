@@ -103,6 +103,11 @@ northgate:
         enabled: true
         interval: 30s
 
+  # Import of the simple backend's events (prueba/src/simple-backend)
+  sync:
+    simple:
+      enabled: ${SIMPLE_SYNC_ENABLED:false}
+
   # CQRS read model (ADR 0003, ADR 0004)
   projection:
     checkpoint-lock-timeout: 5s
