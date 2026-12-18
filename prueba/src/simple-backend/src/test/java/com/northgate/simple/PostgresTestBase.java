@@ -11,6 +11,32 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @AutoConfigureMockMvc
 abstract class PostgresTestBase {
 
+    static final String ADMIN_PASSWORD = "admin-test-password";
+
+    @org.springframework.beans.factory.annotation.Autowired
+    com.northgate.simple.defaults.repositories.UserRepository userRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    com.northgate.simple.defaults.repositories.UserCredentialsRepository credentialsRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
+    /** The administrator the main backend would have bootstrapped. */
+    @org.junit.jupiter.api.BeforeEach
+    void ensureAdministrator() {
+        if (userRepository.findByLogin("admin").isPresent()) {
+            return;
+        }
+        var now = java.time.Instant.now();
+        var admin = userRepository.save(new com.northgate.simple.defaults.models.entity.User(
+                java.util.UUID.randomUUID(), "admin", null, "Northgate", "Admin", null, "ADMIN-1", now));
+        var credentials = new com.northgate.simple.defaults.models.entity.UserCredentials(admin.id(),
+                passwordEncoder.encode("unused"), null, null, java.util.Set.of("ADMIN", "AGENT", "RISK_ANALYST"), now);
+        credentials.changePassword(passwordEncoder.encode(ADMIN_PASSWORD), now);
+        credentialsRepository.save(credentials);
+    }
+
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
 
     static {
@@ -22,8 +48,8 @@ abstract class PostgresTestBase {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("simple.admin.password", () -> "admin-test-password");
-        // The container has no write_model schema.
+        registry.add("spring.flyway.locations", () -> "classpath:db/migration,classpath:db/testschema");
+        // The container has no main backend schema (only its user tables, created for the tests).
         registry.add("simple.policy-number-sequence", () -> "simple.policy_number_seq");
     }
 }

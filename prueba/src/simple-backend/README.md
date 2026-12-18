@@ -5,22 +5,46 @@ withdraw, movements, users) in a plain n-layer Spring Boot API: about 3.2k lines
 instead of 38.7k. It is an independent API on port 8090 with its own schema
 `simple` in the same PostgreSQL database.
 
-## Layers
+## Structure
 
-| Package      | Role |
-|--------------|------|
-| `controller` | HTTP only: validate the body, read the actor from the token, call one task. |
-| `task`       | One use case per class (`CreateQuoteTask`, `EndorsePolicyTask`…). Owns the transaction. |
-| `rules`      | Pure business rules, no Spring or SQL: rating, proration, policy status, markets. |
-| `repository` | Spring Data JPA, one interface per table: derived queries, `Specification` for the quote filters, native SQL only for the dated policy list (LATERAL), the outbox lock (SKIP LOCKED) and the shared number sequence. |
-| `bean`       | `entity` (JPA entities, changes as methods: `review`, `markIssued`, `withdraw`…), `request`, `response`, `model`, `event`. |
-| `mapper`     | Object → object: entity → response, entity → event payload, failure → `ErrorResponse`. |
-| `marshaller` | Object ↔ wire format, both ways: `marshal`/`unmarshal` for JSON (`JsonMarshaller`), events ↔ JSON and ↔ RabbitMQ messages (`EventMarshaller`), `ErrorResponse` → HTTP body (`ErrorMarshaller`). |
-| `listener`   | Entry point for RabbitMQ messages, the messaging counterpart of a controller. |
-| `config`     | Properties, security (HS256 JWT), clock. |
+`defaults` holds the whole application. `v1` holds only what version 1 of the API
+changes, with the same folders; anything it does not define is taken from `defaults`.
 
-A request always flows `controller → task → rules + repository → mapper → response`,
-and a message `listener → marshaller → task → repository`.
+```
+com.northgate.simple
+├── defaults/
+│   ├── controllers/    HTTP only: validate, read the actor, call a task through its interface
+│   ├── interfaces/     one contract per use case (CreateQuoteTaskInterface…)
+│   ├── tasks/          business logic, one use case per class (quote, policy, user, sync)
+│   ├── rules/          pure rules: rating, proration, policy and quote status, markets
+│   ├── repositories/   Spring Data JPA
+│   ├── models/         entity/ (JPA), enums, Market, PremiumBreakdown, filters
+│   ├── beans/          request/ and response/ (the endpoint JSON), event/ (the envelope)
+│   ├── marshallers/    entity → endpoint response (QuoteMarshaller, PolicyMarshaller…)
+│   ├── mappers/        request → entity, entity → event payload
+│   ├── messaging/      RabbitMQ listener and event serialization
+│   ├── config/         security (JWT, Argon2), properties, version routing
+│   └── exceptions/
+└── v1/                 only the overrides of version 1 (same folders)
+```
+
+A request flows `controller → interface → task → rules + repository → marshaller → response`,
+and a message `listener → serializer → task → repository`.
+
+## Versions
+
+Default controllers serve `/api/...`. A request to `/api/v1/x` is served by a v1
+controller mapped to `/api/v1/x` if there is one, otherwise by the default one of
+`/api/x` (`ApiVersionFilter`, before security). The main backend accepts `/api/v1/...`
+as well, so the BFF can call either backend with the same path.
+
+## Users
+
+There is no own user table: the simple backend uses the main backend's
+`write_model.users`, `user_credentials` and `user_roles` (roles ADMIN, AGENT,
+RISK_ANALYST; Argon2 hashes), with its rules: a new user gets a temporary password,
+signing in with it activates it and forces a change. A user created or changed in
+one backend works in the other, and actor ids are the same in both.
 
 ## What is simpler than the main backend
 
@@ -30,19 +54,21 @@ and a message `listener → marshaller → task → repository`.
   day is computed in SQL with the same rule as `PolicyStatusRules`.
 - No Redis, idempotency keys or e-mail: login returns a token, a new user gets a
   temporary password in the response and must change it.
+- No own users: it shares the main backend's user tables.
 - Markets (EUR, USD, COP) come from `application.yml`.
 
 ## Run
 
 ```bash
 # Same PostgreSQL as the main backend (docker compose up postgres)
-DB_PASSWORD=... SIMPLE_ADMIN_PASSWORD=... SIMPLE_JWT_SECRET=... ./gradlew bootRun
+DB_PASSWORD=... SIMPLE_JWT_SECRET=... ./gradlew bootRun
 ```
 
-On an empty `simple.users` table the user `admin` is created with
-`SIMPLE_ADMIN_PASSWORD`. Swagger UI: http://localhost:8090/swagger-ui.html
+The main backend's migrations must have run (users and the policy number sequence). Swagger UI: http://localhost:8090/swagger-ui.html
 
 ## Endpoints
+
+All of them also under `/api/v1/...`.
 
 | Method | Path | Role |
 |--------|------|------|
@@ -50,7 +76,7 @@ On an empty `simple.users` table the user `admin` is created with
 | GET | `/api/markets` | any |
 | POST | `/api/quotes`, `/api/quotes/{id}/issue` | AGENT, ADMIN |
 | POST | `/api/quotes/simulations`; GET `/api/quotes`, `/api/quotes/{id}` | any |
-| POST | `/api/quotes/{id}/approve`, `/api/quotes/{id}/reject` | UNDERWRITER, ADMIN |
+| POST | `/api/quotes/{id}/approve`, `/api/quotes/{id}/reject` | RISK_ANALYST, ADMIN |
 | GET | `/api/policies`, `/api/policies/{id}`, `/api/policies/{id}/movements` | any |
 | POST | `/api/policies/{id}/endorsements/simulations`, `/cancellations/simulations` | any |
 | POST | `/api/policies/{id}/endorsements`, `/cancellations`, `/cancellations/withdrawal` | AGENT, ADMIN |

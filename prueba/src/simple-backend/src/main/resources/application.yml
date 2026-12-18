@@ -44,10 +44,8 @@ simple:
     # HMAC-SHA256 key, at least 32 characters. Set SIMPLE_JWT_SECRET outside development.
     secret: ${SIMPLE_JWT_SECRET:change-me-simple-backend-dev-secret-0123456789}
     ttl: 8h
-  admin:
-    # Created on startup when the users table is empty.
-    username: admin
-    password: ${SIMPLE_ADMIN_PASSWORD:}
+  # Users are the main backend's (write_model.users); new users get a temporary password valid this long.
+  temporary-password-ttl: 72h
   # Shared with the current backend so both systems issue unique POL-YYYY-NNNNNN numbers.
   policy-number-sequence: ${SIMPLE_POLICY_NUMBER_SEQUENCE:write_model.policy_number_seq}
   default-currency: EUR

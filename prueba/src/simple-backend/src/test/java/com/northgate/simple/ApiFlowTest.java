@@ -148,7 +148,7 @@ class ApiFlowTest extends PostgresTestBase {
     void newUserMustChangeTheTemporaryPasswordAndRolesAreEnforced() throws Exception {
         var created = body(call("/api/users", adminToken, """
                 {"username":"agent.flow","email":"agent.flow@example.test","firstName":"Ana","lastName":"Agent",
-                 "roles":["AGENT"]}""").andExpect(status().isCreated()));
+                 "idType":"CC","idNumber":"1010","roles":["AGENT"]}""").andExpect(status().isCreated()));
         String temporary = created.get("temporaryPassword").asString();
 
         String first = body(call("/api/auth/login", null,
@@ -166,6 +166,21 @@ class ApiFlowTest extends PostgresTestBase {
         call("/api/quotes/" + quote.get("id").asString() + "/approve", agent, "{\"reason\":\"Self approval\"}")
                 .andExpect(status().isForbidden());
         call("/api/users", agent, "{}").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void versionedRoutesFallBackToTheDefaults() throws Exception {
+        // v1 overrides /markets (TestV1MarketController, test sources)...
+        mvc.perform(get("/api/v1/markets").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value("v1"));
+        // ...and everything else is served by the default implementation, with the same security.
+        mvc.perform(get("/api/markets").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].currency").exists());
+        call("/api/v1/quotes/simulations", adminToken,
+                "{\"businessType\":\"OFFICE\",\"insuredValue\":50000,\"currency\":\"EUR\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.premium.annualPremium").value(150.00));
+        mvc.perform(get("/api/v1/quotes")).andExpect(status().isUnauthorized());
+        call("/api/v1/users", adminToken, "{}").andExpect(status().isBadRequest());
     }
 
     @Test
