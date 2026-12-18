@@ -6,22 +6,29 @@
       {{
         account
           ? 'Account recovery requires your username and identity document number.'
-          : 'A time-limited password reset link goes to your registered email.'
+          : 'We email a temporary password, valid for 30 minutes, to your registered address. You will choose a new password right after signing in with it.'
       }}
     </p>
   </div>
   @if (sent()) {
     <p role="status">
-      If the details match an active account, check your registered email for recovery instructions.
+      @if (account) {
+        If the details match an active account, check your registered email for recovery
+        instructions.
+      } @else {
+        If the details match an active account, check your registered email for a temporary
+        password. Your current password keeps working until you use it.
+      }
     </p>
     <button type="button" (click)="sent.set(false)">Try again</button>
   } @else {
     <form [formGroup]="form" (ngSubmit)="submit()" method="post">
       <label
-        >Username<input
+        >{{ account ? 'Username' : 'Username or email'
+        }}<input
           formControlName="username"
           required
-          maxlength="100"
+          [attr.maxlength]="account ? 100 : 254"
           autocomplete="username"
           [readOnly]="pending()"
           placeholder="e.g. elena.vanbergen"
@@ -38,13 +45,17 @@
       }
       @if (form.invalid && form.touched) {
         <p role="alert">
-          {{ account ? 'Enter your username and document number.' : 'Enter your username.' }}
+          {{
+            account ? 'Enter your username and document number.' : 'Enter your username or email.'
+          }}
         </p>
       } @else if (error()) {
         <p role="alert">{{ error() }}</p>
       }
       <button type="submit" [disabled]="pending()">
-        {{ pending() ? 'Sending…' : account ? 'Verify & recover →' : 'Send reset link →' }}
+        {{
+          pending() ? 'Sending…' : account ? 'Verify & recover →' : 'Email a temporary password →'
+        }}
       </button>
     </form>
   }

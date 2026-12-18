@@ -15,7 +15,15 @@ export class RecoveryPage {
   protected readonly account =
     inject(ActivatedRoute).snapshot.routeConfig?.path === 'recover-username';
   protected readonly form = inject(FormBuilder).nonNullable.group({
-    username: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)]],
+    // Password reset accepts the username or the email (up to 254 characters)
+    username: [
+      '',
+      [
+        Validators.required,
+        Validators.pattern(/\S/),
+        Validators.maxLength(this.account ? 100 : 254),
+      ],
+    ],
     documentNumber: ['', this.account ? [Validators.required, Validators.pattern(/\S/)] : []],
   });
   protected readonly pending = signal(false);
