@@ -9,6 +9,6 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/api/bff/**/*.test.ts'],
+    include: ['src/api/bff/**/*.test.ts', 'src/api/analytics.test.ts'],
   },
 });

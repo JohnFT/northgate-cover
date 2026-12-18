@@ -12,13 +12,16 @@ out of the account credits, so you pay nothing. Each step has four parts:
 ## What you get
 
 ```
+ Browser ──► Umami Cloud and Hotjar (optional, step 18)
                  Internet
-                    │  http://203.0.113.10   (fixed IP, step 8)
+                    │
                     ▼
  ┌──────── EC2 t4g.small (2 GB + 2 GB swap, ARM) ──────┐
- │  firewall: only port 80 (web) and 22 (SSH, your IP) │
- │                                                     │
- │   frontend :80 ──► backend ──┐                      │
+ │  firewall: 80 (web), 22 (SSH, your IP)              │
+ │            443 (optional, step 17)                  │
+ │   caddy :80/:443                                    │
+ │        ▼                                            │
+ │   frontend :4000 ► backend ──┐                      │
  │   (Angular + BFF)  simple-backend ──► postgres      │
  │        │                     └──────► rabbitmq      │
  │        ├──► redis (sessions)                        │
@@ -348,11 +351,11 @@ That is your application's address.
 ## Step 9. Copy the files to the server
 
 **What it does:** waits until the machine has finished installing Docker and
-copies the three files it needs.
+copies the four files it needs.
 
 ```sh
 ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cloud-init status --wait'
-scp -i ~/.ssh/northgate.pem deploy/ec2/compose.yaml deploy/ec2/make-env.sh deploy/ec2/update.sh \
+scp -i ~/.ssh/northgate.pem deploy/ec2/compose.yaml deploy/ec2/Caddyfile deploy/ec2/make-env.sh deploy/ec2/update.sh \
   ec2-user@${IP}:northgate/
 ```
 
@@ -366,6 +369,7 @@ Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
 .....................
 status: done
 compose.yaml          100% 5120   45.1KB/s   00:00
+Caddyfile             100%  300    3.0KB/s   00:00
 make-env.sh           100% 1532   14.0KB/s   00:00
 update.sh             100% 1024    9.8KB/s   00:00
 ```
@@ -387,7 +391,7 @@ update.sh             100% 1024    9.8KB/s   00:00
 
 **What it does:** on the server, `make-env.sh` creates the `.env` file with new
 secrets, different from your local ones. Then `update.sh` pulls the images from
-ECR and starts the 7 containers.
+ECR and starts the 8 containers.
 
 ```sh
 ssh -i ~/.ssh/northgate.pem ec2-user@$IP \
@@ -400,14 +404,15 @@ take longer to start the first time:
 ```
 Created .env. Admin password: grep ADMIN_PASSWORD .env
 Login Succeeded
-[+] Pulling 7/7
+[+] Pulling 8/8
  ✔ backend Pulled   ✔ frontend Pulled   ✔ postgres Pulled ...
-[+] Running 7/7
+[+] Running 8/8
  ✔ Container northgate-postgres-1        Healthy
  ✔ Container northgate-rabbitmq-1        Healthy
  ✔ Container northgate-backend-1         Healthy
  ✔ Container northgate-simple-backend-1  Healthy
  ✔ Container northgate-frontend-1        Healthy
+ ✔ Container northgate-caddy-1           Started
 SERVICE          STATUS
 backend          Up 2 minutes (healthy)
 frontend         Up 1 minute (healthy)
@@ -681,7 +686,7 @@ metric series a month, 14 days of retention).
 **16.2 Copy the files from step 9 again** (the Alloy config is new):
 
 ```sh
-scp -i ~/.ssh/northgate.pem deploy/ec2/compose.yaml deploy/ec2/alloy.alloy \
+scp -i ~/.ssh/northgate.pem deploy/ec2/compose.yaml deploy/ec2/Caddyfile deploy/ec2/alloy.alloy \
   ec2-user@$IP:northgate/
 ```
 
@@ -716,11 +721,153 @@ must show no `level=error` lines. In Grafana Cloud:
 **To stop it:** remove the `COMPOSE_PROFILES` line from `.env` and run
 `docker compose --profile grafana-cloud stop alloy`.
 
+## Step 17. HTTPS (optional)
+
+**What it does:** Caddy gets a free Let's Encrypt certificate and renews it
+automatically. Every plain-HTTP request, including the bare IP
+(`http://32.199.106.84`), redirects to `https://<host>`. The app marks its cookies as `Secure`.
+
+You need a hostname. In this setup, Let's Encrypt does not issue a certificate
+for a bare IP. You can use sslip.io for free without buying a domain.
+Any prefix works: `northgate.32-199-106-84.sslip.io` resolves to
+`32.199.106.84`. Use your own Elastic IP. If you own a domain, create an A record pointing
+to that IP and use that name instead.
+
+**Command.** Run these steps on your Mac.
+
+**17.1 Open port 443** in the security group. TCP serves HTTPS. UDP enables
+HTTP/3. Keep port 80 open for the certificate challenge and redirects.
+
+```sh
+SG=$(aws ec2 describe-security-groups --group-names northgate --query 'SecurityGroups[0].GroupId' --output text)
+aws ec2 authorize-security-group-ingress --group-id $SG --protocol tcp --port 443 --cidr 0.0.0.0/0
+aws ec2 authorize-security-group-ingress --group-id $SG --protocol udp --port 443 --cidr 0.0.0.0/0
+```
+
+**17.2 Choose the host.** With `IP=203.0.113.10`, this prints
+`northgate.203-0-113-10.sslip.io`. For your own domain, set `HOST=app.example.com`
+with your name instead.
+
+```sh
+HOST=northgate.$(echo "$IP" | tr . -).sslip.io
+echo $HOST
+```
+
+**17.3 Copy the two files** to the server.
+
+```sh
+scp -i ~/.ssh/northgate.pem deploy/ec2/compose.yaml deploy/ec2/Caddyfile \
+  ec2-user@${IP}:northgate/
+```
+
+**17.4 Update the server's `.env` and restart.** Your Mac fills in `$HOST`
+before SSH runs the command.
+
+```sh
+ssh -i ~/.ssh/northgate.pem ec2-user@$IP "cd northgate &&
+sed -i '/^PUBLIC_URL=/d; /^SITE_ADDRESS=/d; /^COOKIE_SECURE=/d' .env &&
+printf '%s\\n' 'PUBLIC_URL=https://$HOST' 'SITE_ADDRESS=$HOST' 'COOKIE_SECURE=true' >> .env &&
+sh update.sh"
+```
+
+**17.5 Tell GitHub** if you use step 15. The deploy's smoke check uses this URL.
+
+```sh
+gh variable set PUBLIC_URL --repo $REPO --body "https://$HOST"
+```
+
+**What you will see.** HTTP, by name or by IP, redirects to HTTPS. The login
+page returns 200.
+
+```sh
+curl -sI http://$HOST/login
+curl -sI http://$IP/login
+curl -sI https://$HOST/login
+```
+
+```
+HTTP/1.1 308 Permanent Redirect
+Location: https://northgate.203-0-113-10.sslip.io/login
+...
+
+HTTP/1.1 308 Permanent Redirect
+Location: https://northgate.203-0-113-10.sslip.io/login
+...
+
+HTTP/2 200
+...
+```
+
+Everyone is logged out once. The session cookie becomes `__Host-ng_session`.
+
+**If it fails:**
+- Certificate errors in `docker compose logs caddy` (run in `~/northgate` on
+  the server). Check that ports 80 and 443 are open. On your Mac,
+  `dig +short $HOST` should print your Elastic IP.
+- *"Too many certificates"*. You hit a Let's Encrypt rate limit. Wait or use
+  your own domain.
+- Login returns 403. Check that `PUBLIC_URL` in `.env` matches the address
+  in the browser exactly, including `https://`.
+
+**To go back to HTTP**, run this on your Mac. Skip the last command if you
+skipped step 15.
+
+```sh
+ssh -i ~/.ssh/northgate.pem ec2-user@$IP "cd northgate &&
+sed -i '/^PUBLIC_URL=/d; /^SITE_ADDRESS=/d; /^COOKIE_SECURE=/d' .env &&
+printf '%s\\n' 'PUBLIC_URL=http://$IP' >> .env &&
+sh update.sh"
+gh variable set PUBLIC_URL --repo $REPO --body "http://$IP"
+```
+
+## Step 18. Visitor analytics: Umami and Hotjar (optional)
+
+**What it does.** Umami Cloud shows visits, pages, countries, cities, browsers
+and devices. It uses no cookies and is free up to 100,000 events a month.
+Hotjar shows where people click and scroll through heatmaps and session
+recordings. The app uses both anonymously and never tells either service who
+is logged in. Hotjar masks what people type in form fields by default.
+Enable text suppression in Hotjar settings to hide displayed personal data too.
+
+**Command.** After merging, deploy the updated images via step 15 or steps
+10 and 12. Make sure the server also has the updated `compose.yaml` (step 17.3).
+
+**18.1 Umami.** Sign up at https://cloud.umami.is, choose **Add website**,
+enter the `HOST` from step 17 as the domain and copy the Website ID (a UUID).
+
+**18.2 Hotjar.** Sign up at https://www.hotjar.com, add the site URL
+(`https://$HOST`) and copy the Site ID (a number) from the tracking code.
+
+**18.3 Update the server's `.env` and restart.** Replace the two placeholders
+before running this command. Leave either value empty to skip that service.
+
+```sh
+ssh -i ~/.ssh/northgate.pem ec2-user@$IP "cd northgate &&
+sed -i '/^ANALYTICS_/d' .env &&
+printf '%s\\n' 'ANALYTICS_UMAMI_WEBSITE_ID=YOUR_WEBSITE_UUID' 'ANALYTICS_HOTJAR_SITE_ID=YOUR_SITE_NUMBER' >> .env &&
+sh update.sh"
+```
+
+**What you will see.** This prints JavaScript containing both IDs.
+
+```sh
+curl -s https://$HOST/analytics.js
+```
+
+Visit the site. Your visit appears in Umami's realtime view and Hotjar's
+**Verify installation** check succeeds.
+
+**If it fails.** Ad blockers can block both scripts. Try a private window
+without extensions. An `ANALYTICS_... invalid` startup error for an ID means
+its format is wrong. To turn analytics off, delete the `ANALYTICS_` lines
+from the server's `.env` and run `sh update.sh` again.
+
 ## Files in this folder
 
 | File | Runs on | What it does |
 | --- | --- | --- |
-| `compose.yaml` | Server | Defines the 7 containers (plus the optional `alloy`, step 16): automatic restart, memory limits and capped logs |
+| `compose.yaml` | Server | Defines the 8 containers (plus the optional `alloy`, step 16): automatic restart, memory limits and capped logs |
+| `Caddyfile` | Server | Sends requests to the frontend and handles HTTPS (step 17) |
 | `user-data.sh` | Server, first boot only | Installs Docker and Compose |
 | `make-env.sh` | Server, once | Creates `.env` with the version, the URL and new secrets. Never overwrites an existing one |
 | `update.sh` | Server | Logs in to ECR, pulls the images and starts or updates |
@@ -731,14 +878,7 @@ must show no `level=error` lines. In Grafana Cloud:
 | `github/github-trust-policy.json` | AWS, step 15 | Lets only this repository's `main` and its `production` environment assume the deploy role |
 | `github/github-deploy-policy.json` | AWS, step 15 | Push `northgate-*` images and run that document on this instance |
 
-## Next step: domain and HTTPS
-
-With a domain, put a proxy with a free certificate in front, for example Caddy
-on the same machine. Then:
-
-- `PUBLIC_URL` becomes `https://...`.
-- Remove the `"false"` cookie settings in `compose.yaml`.
-- Open port 443.
+## Next step
 
 For production with high availability, see [../aws/README.md](../aws/README.md)
 (ECS Fargate).
