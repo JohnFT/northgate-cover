@@ -850,12 +850,18 @@ export const en: Catalog = {
       intro:
         'Rating parameters per currency. Every change is a new version; a version rates quotes only while it is in force.',
       retry: 'Retry',
+      actions: 'Actions',
+      details: 'Thresholds and rates',
+      emptyVersions: 'No versions',
+      newVersion: 'New version from {market} v{version}',
+      schedule: 'Enable {market} v{version}',
+      surcharge: 'Surcharge factor',
       newMarket: 'New market',
       currency: {
         inForce: 'In force: {market} v{version}',
         none: 'No version in force: not offered for quoting',
-        period: 'From {from} until {to}',
-        openEnded: 'no end date',
+        period: 'From {from} · {to}',
+        openEnded: 'No end date',
         next: 'Scheduled: v{version} from {from}',
       },
       fields: {
@@ -878,7 +884,7 @@ export const en: Catalog = {
         enable: 'Enable',
       },
       periods: {
-        heading: 'Periods in force',
+        heading: 'Validity periods',
         version: 'Version',
         from: 'From',
         to: 'Until',

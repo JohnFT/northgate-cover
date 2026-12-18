@@ -1,0 +1,14 @@
+npm notice run frontend@0.0.0 npx
+npm notice run 'ng' build
+❯ Building...
+[bff] BFF_SESSION_SECRET is not set: using an ephemeral secret (development only).
+uncaughtException Error: listen EPERM: operation not permitted ::1
+    at Server.setupListenHandle [as _listen2] (node:net:2369:21)
+    at listenInCluster (node:net:2500:12)
+    at GetAddrInfoReqWrap.callback (node:net:2729:7)
+    at GetAddrInfoReqWrap.onlookupall [as oncomplete] (node:dns:134:8) {
+  code: 'EPERM',
+  errno: -1,
+  syscall: 'listen',
+  address: '::1'
+}

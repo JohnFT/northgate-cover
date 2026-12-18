@@ -1,0 +1,35 @@
+<button
+  #trigger
+  type="button"
+  class="btn px-2"
+  aria-haspopup="menu"
+  [attr.aria-label]="label()"
+  [attr.aria-expanded]="open()"
+  [disabled]="disabled()"
+  (click)="open() ? close() : show(0)"
+  (keydown.arrowdown)="show(0); $event.preventDefault()"
+  (keydown.arrowup)="show(-1); $event.preventDefault()"
+>
+  <app-path-icon [path]="icons.more" />
+</button>
+<div
+  role="menu"
+  [attr.aria-label]="label()"
+  [class.invisible]="!open()"
+  class="card absolute right-0 z-10 mt-1 w-60 max-w-[75vw] p-1 shadow-lg"
+>
+  @for (action of items(); track $index) {
+    <button
+      #item
+      role="menuitem"
+      tabindex="-1"
+      type="button"
+      class="block w-full cursor-pointer rounded-lg p-2 text-left text-sm hover:bg-soft focus:bg-soft"
+      [disabled]="disabled()"
+      (keydown)="move($event, $index)"
+      (click)="close(); action.run()"
+    >
+      {{ action.label }}
+    </button>
+  }
+</div>

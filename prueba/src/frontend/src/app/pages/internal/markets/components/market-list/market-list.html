@@ -8,10 +8,7 @@
     </p>
   } @else if (store.overview.data()) {
     @for (m of store.currencies(); track m.currency) {
-      <section class="card" [attr.data-currency]="m.currency">
-        <app-market-versions [content]="c" [currency]="m" />
-        <app-activation-periods [content]="c" [currency]="m" />
-      </section>
+      <app-market-card [attr.data-currency]="m.currency" [currency]="m" [content]="c" />
     }
   } @else {
     <div class="skeleton h-64" aria-busy="true"></div>

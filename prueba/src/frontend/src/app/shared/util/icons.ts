@@ -10,6 +10,10 @@ export const ICONS = {
   reset: 'M20 10a8 8 0 1 0 0 5M20 4v6h-6',
   external: 'M14 3h7v7m0-7L11 13M10 5H4v15h15v-6',
   list: 'M3 6h1m4 0h13M3 12h1m4 0h13M3 18h1m4 0h13',
+  more: 'M12 5v.6M12 12v.6M12 19v.6',
+  copy: 'M9 9h12v12H9zM15 6V3H3v12h3',
+  play: 'M6 4l13 8-13 8z',
+  percent: 'M4 20L20 4M4 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
   plus: 'M12 4v16M4 12h16',
   OFFICE: 'M4 21V3h12v18M2 21h20M16 9h4v12M8 7h4M8 11h4M8 15h4',
   RETAIL_SHOP:

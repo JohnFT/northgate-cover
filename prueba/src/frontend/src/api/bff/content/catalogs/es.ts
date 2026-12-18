@@ -854,11 +854,17 @@ export const es: Catalog = {
       intro:
         'Parámetros de tarificación por moneda. Cada cambio es una versión nueva; una versión solo se usa para cotizar mientras está en vigor.',
       retry: 'Reintentar',
+      actions: 'Acciones',
+      details: 'Umbrales y tarifas',
+      emptyVersions: 'Sin versiones',
+      newVersion: 'Nueva versión a partir de {market} v{version}',
+      schedule: 'Habilitar {market} v{version}',
+      surcharge: 'Factor de recargo',
       newMarket: 'Nuevo mercado',
       currency: {
         inForce: 'En vigor: {market} v{version}',
         none: 'Sin versión en vigor: no se ofrece al cotizar',
-        period: 'Desde {from} hasta {to}',
+        period: 'Desde {from} · {to}',
         openEnded: 'sin fecha de fin',
         next: 'Programada: v{version} desde {from}',
       },
