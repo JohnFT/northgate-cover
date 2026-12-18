@@ -362,7 +362,10 @@ imported there). Details in [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) and
 The same Docker images run in the preview and in AWS:
 
 - [deploy/ec2/README.md](deploy/ec2/README.md): one EC2 machine with Docker
-  Compose, step by step, the cheapest option.
+  Compose, step by step, the cheapest option. Optional steps add HTTPS with
+  Caddy and a free Let's Encrypt certificate (17), anonymous visitor
+  analytics with Umami Cloud and Hotjar/Contentsquare (18), daily disk
+  snapshots (19) and real email through Brevo (20).
 - [deploy/aws/README.md](deploy/aws/README.md): ECS Fargate for production.
 
 Continuous deployment: every merge into `main` (already tested on its pull
@@ -373,14 +376,29 @@ how it all fits together in [docs/CI-CD.md](docs/CI-CD.md)).
 
 ## Limitations and known gaps
 
-- The preview and the EC2 guide use plain HTTP; production needs HTTPS.
+- HTTPS: the EC2 machine serves HTTPS through Caddy with a free Let's Encrypt
+  certificate, but on an `sslip.io` hostname (no domain of its own). The
+  local preview uses plain HTTP.
+- One machine: the EC2 deployment has no high availability. Daily disk
+  snapshots (EC2 guide, step 19) are the only backup; a restore loses up to a
+  day of data.
+- Email: forgotten-password emails go through Brevo from a free mailbox (no
+  own domain to authenticate), so some may land in spam.
+- Analytics are anonymous but load without a consent banner; a real
+  deployment for EU users needs consent (GDPR) before Hotjar/Contentsquare
+  records sessions.
+- No date-triggered actions: statuses are derived from dates, so nothing
+  needs a scheduled job, but there are no expiry reminders or automatic
+  renewals ([ARCHITECTURE.md](docs/ARCHITECTURE.md#statuses-come-from-dates-no-scheduled-job)).
 - Main backend queries are eventually consistent: a new quote or policy may
   return 404 for a moment.
 - Two-way sync: if the same policy is changed in both backends at the same
   moment, the conflict is detected (the message goes to a dead-letter queue)
   but not resolved.
 - The simple backend has no idempotency store, audit log or operations
-  endpoints (see its [README](prueba/src/simple-backend/README.md)).
+  endpoints (see its [README](prueba/src/simple-backend/README.md)), and no
+  date index on its policies table (fine for small data; filtering by status
+  scans the table).
 - Load testing and publishing from several JVMs at once have not been
   verified.
 
