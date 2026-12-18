@@ -1,79 +1,173 @@
 # Desplegar en una EC2, paso a paso
 
-Toda la aplicación corre en **una sola máquina EC2** con Docker Compose: PostgreSQL, RabbitMQ, Redis, Mailpit, los dos backends y el frontend. Es la misma pila que la vista previa local, pero las imágenes vienen de ECR, el registro de imágenes de AWS. Solo el frontend es público, en el puerto 80.
+Esta guía sube la aplicación completa a **una sola máquina de AWS** por unos **USD 30 al mes**, o unos USD 5 si la apagas cuando no la usas. Cada paso trae cuatro partes:
 
-| Pieza | Para qué | Costo aproximado al mes (us-east-1) |
+- **Qué hace**: explicado en una frase.
+- **Comando**: cópialo tal cual.
+- **Qué verás**: un ejemplo de la salida, con valores inventados. Tus IDs serán distintos.
+- **Si falla**: los errores típicos.
+
+## Cómo queda
+
+```
+                 Internet
+                    │  http://54.210.33.17   (IP fija, paso 8)
+                    ▼
+ ┌──────────── EC2 t4g.medium (4 GB, ARM) ─────────────┐
+ │  firewall: solo puerto 80 (web) y 22 (SSH, tu IP)   │
+ │                                                     │
+ │   frontend :80 ──► backend ──┐                      │
+ │   (Angular + BFF)  simple-backend ──► postgres      │
+ │        │                     └──────► rabbitmq      │
+ │        ├──► redis (sesiones)                        │
+ │        └──► mailpit (correos, solo por túnel SSH)   │
+ └─────────────────────────────────────────────────────┘
+                    ▲  descarga las imágenes
+                    │
+             ECR (registro de imágenes) ◄── tu Mac sube las imágenes (paso 3)
+```
+
+| Pieza | Costo aproximado al mes (us-east-1) |
+| --- | --- |
+| EC2 `t4g.medium`, encendida 24/7 | USD 24,5 |
+| Disco de 20 GB | USD 1,6 |
+| IP fija (elástica) | USD 3,7 |
+| ECR (imágenes) | ~USD 0,10 |
+
+**Limitaciones:**
+- Funciona por HTTP sin cifrar: usa solo datos ficticios.
+- Si la máquina cae, la aplicación cae.
+- Los correos no salen a Internet: Mailpit los captura.
+
+## Antes de empezar
+
+- Abre **una sola terminal** en la raíz del repositorio y haz todo ahí. Cada paso guarda valores en variables que usan los siguientes.
+- Si cierras la terminal, el paso 13 explica cómo recuperarlas.
+- Para comprobar el valor de una variable: `echo $IP`.
+
+| Variable | Ejemplo | La crea el paso |
 | --- | --- | --- |
-| EC2 `t4g.medium` (2 vCPU ARM, 4 GB) | Ejecuta todos los contenedores | USD 24,5 encendida 24/7 |
-| Disco gp3 de 20 GB | Sistema, imágenes y datos | USD 1,6 |
-| IP elástica | Dirección fija | USD 3,7 |
-| ECR | Guarda las imágenes | ~USD 0,10 |
-| **Total** | | **~USD 30**, o ~USD 5 si la apagas cuando no la usas |
+| `AWS_PROFILE` / `AWS_REGION` | `deployer` / `us-east-1` | 1 |
+| `REGISTRY` | `123456789012.dkr.ecr.us-east-1.amazonaws.com` | 3 |
+| `TAG` | `21bbad9` (el commit actual) | 3 |
+| `SG` | `sg-0a1b2c3d4e5f67890` | 6 |
+| `MY_IP` | `181.52.10.7` (tu IP de casa) | 6 |
+| `INSTANCE` | `i-0123456789abcdef0` | 7 |
+| `ALLOC` / `IP` | `eipalloc-0abc...` / `54.210.33.17` | 8 |
 
-**Limitaciones de este despliegue**
-- Funciona por HTTP sin cifrar: úsalo solo con datos ficticios.
-- No hay alta disponibilidad: si la máquina cae, la aplicación cae.
-- Los correos no salen a Internet. Los captura Mailpit y los ves por un túnel SSH.
+Progreso:
 
-Archivos de esta carpeta:
-
-| Archivo | Dónde se ejecuta | Qué hace |
-| --- | --- | --- |
-| `compose.yaml` | Servidor | Define los 7 contenedores |
-| `user-data.sh` | Servidor, solo en el primer arranque | Instala Docker y Compose |
-| `make-env.sh` | Servidor, una vez | Crea `.env` con la versión, la URL y secretos nuevos |
-| `update.sh` | Servidor | Inicia sesión en ECR, descarga las imágenes y arranca o actualiza |
-| `ec2-trust-policy.json` | Tu Mac, paso 4 | Permite que la EC2 use un rol de IAM |
-| `../aws/push-images.sh` | Tu Mac | Construye las imágenes y las sube a ECR |
-
-Ejecuta todos los comandos desde la raíz del repositorio y **en la misma terminal**: cada paso guarda valores en variables (`$SG`, `$IP`...) que usan los pasos siguientes. Si cierras la terminal, el paso 13 explica cómo recuperarlas.
+- [ ] 1. Usuario IAM
+- [ ] 2. Alerta de presupuesto
+- [ ] 3. Imágenes en ECR
+- [ ] 4. Rol de la máquina
+- [ ] 5. Clave SSH
+- [ ] 6. Firewall
+- [ ] 7. Crear la máquina
+- [ ] 8. IP fija
+- [ ] 9. Copiar archivos
+- [ ] 10. Arrancar
+- [ ] 11. Probar
 
 ---
 
 ## Paso 1. Usuario IAM para la CLI
 
-Las claves de la cuenta root lo controlan todo. Mejor trabajar con un usuario propio.
+**Qué hace:** crea un usuario `deployer` para trabajar sin usar las claves de root, que lo controlan todo.
 
-1. Entra a la consola con root y ve a **IAM → Users → Create user**. Nombre: `deployer`.
-2. En **Permissions**, elige *Attach policies directly* y marca `AdministratorAccess`.
-3. Abre el usuario y ve a **Security credentials → Create access key → Command Line Interface (CLI)**. Copia el *Access key* y el *Secret*.
-4. En tu Mac:
-   ```sh
-   aws configure --profile deployer      # pega las dos claves; región us-east-1; formato json
-   export AWS_PROFILE=deployer AWS_REGION=us-east-1
-   aws sts get-caller-identity           # debe mostrar ...:user/deployer, no :root
-   ```
-5. Ve a **IAM → Security credentials** de root: borra sus access keys y activa **MFA**.
+1. En la consola (con root), ve a **IAM → Users → Create user**.
+   - User name: `deployer`.
+   - No marques *Provide user access to the AWS Management Console*: solo usará la CLI.
+2. En **Permissions options**, elige **Attach policies directly**, busca y marca `AdministratorAccess`, y pulsa **Next → Create user**.
+3. Abre el usuario y ve a **Security credentials → Create access key**.
+   - Use case: **Command Line Interface (CLI)**. Marca la casilla de confirmación.
+   - Description tag: por ejemplo `CLI en mi Mac - despliegue Northgate EC2 - 2026-12-18`.
+   - Copia el **Access key** y el **Secret access key**. El secret solo se muestra una vez.
+4. En la terminal:
 
-> Las variables `export` duran lo que dura la terminal. En una terminal nueva, repite la línea `export AWS_PROFILE=...`.
+```sh
+aws configure --profile deployer
+```
+
+**Qué verás.** Rellena las cuatro preguntas:
+
+```
+AWS Access Key ID [None]: AKIA4XXXXXXXXXXXXXXX          ← pega el Access key
+AWS Secret Access Key [None]: wJalrXXXXXXXXXXXXXXXXXXXX  ← pega el Secret
+Default region name [None]: us-east-1
+Default output format [None]: json
+```
+
+Después activa el perfil y comprueba quién eres:
+
+```sh
+export AWS_PROFILE=deployer AWS_REGION=us-east-1
+aws sts get-caller-identity
+```
+
+```json
+{
+    "UserId": "AIDA4XXXXXXXXXXXXXXXX",
+    "Account": "123456789012",
+    "Arn": "arn:aws:iam::123456789012:user/deployer"
+}
+```
+
+El `Arn` debe terminar en **`user/deployer`**. Si termina en `:root`, falta el `export`.
+
+5. Vuelve a la consola: en **IAM → Security credentials** de root, borra sus *access keys* y activa **MFA**.
+
+**Si falla:** *"The config profile (deployer) could not be found"* indica que el `aws configure` no se completó. Repítelo.
 
 ## Paso 2. Alerta de presupuesto
 
-Es gratis y avisa por correo si el gasto se dispara.
+**Qué hace:** te avisa por correo si el gasto pasa de USD 40. Es gratis.
 
-Ve a **Billing and Cost Management → Budgets → Create budget → Use a template → Monthly cost budget**. Pon USD 40 y tu correo, y crea el presupuesto.
+En la consola: **Billing and Cost Management → Budgets → Create budget**.
 
-## Paso 3. Construir y subir las imágenes a ECR
+- Plantilla: **Use a template → Monthly cost budget**.
+- Budget amount: `40`.
+- Email recipients: tu correo.
 
-La `t4g` usa procesador ARM, igual que tu Mac, así que las imágenes se compilan nativas, sin emulación.
+Pulsa **Create budget**.
+
+## Paso 3. Construir y subir las imágenes
+
+**Qué hace:** compila backend, backend simple y frontend en tu Mac y los sube a ECR, el registro privado de imágenes de AWS. La máquina los descargará de ahí.
 
 ```sh
-export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock   # Docker de Colima
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
 PLATFORM=linux/arm64 ./deploy/aws/push-images.sh
 ```
 
-El script crea los repositorios `northgate-*` en ECR, compila las tres imágenes (tarda unos minutos) y las sube con la **etiqueta del commit actual**. Guarda los dos valores para los pasos siguientes:
+**Qué verás.** Tarda de 5 a 10 minutos la primera vez y termina así:
+
+```
+Login Succeeded
+...
+Successfully tagged 123456789012.dkr.ecr.us-east-1.amazonaws.com/northgate-backend:21bbad9
+The push refers to repository [123456789012.dkr.ecr.us-east-1.amazonaws.com/northgate-backend]
+21bbad9: digest: sha256:4f1c... size: 1785
+...  (lo mismo para simple-backend y frontend)
+Pushed tag 21bbad9 to 123456789012.dkr.ecr.us-east-1.amazonaws.com/northgate-{backend,simple-backend,frontend}
+Registry: 123456789012.dkr.ecr.us-east-1.amazonaws.com  Tag: 21bbad9  Platform: linux/arm64
+```
+
+Guarda esos dos valores en variables:
 
 ```sh
-ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
-REGISTRY=$ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com
+REGISTRY=$(aws sts get-caller-identity --query Account --output text).dkr.ecr.$AWS_REGION.amazonaws.com
 TAG=$(git rev-parse --short HEAD)
 echo "$REGISTRY  $TAG"
 ```
 
-## Paso 4. Rol de la máquina (leer ECR sin claves)
+**Si falla:**
+- *"Cannot connect to the Docker daemon"*: Colima no está corriendo. Ejecuta `colima start`.
+- *"Unable to locate credentials"*: falta el `export AWS_PROFILE=...` del paso 1.
 
-La EC2 necesita permiso para descargar imágenes. En vez de copiar claves al servidor, le asignas un **rol**:
+## Paso 4. Rol de la máquina
+
+**Qué hace:** da a la EC2 permiso para **leer** ECR sin copiar claves al servidor. El archivo `ec2-trust-policy.json` dice que solo las máquinas EC2 pueden usar este rol.
 
 ```sh
 aws iam create-role --role-name northgate-ec2 \
@@ -84,19 +178,34 @@ aws iam create-instance-profile --instance-profile-name northgate-ec2
 aws iam add-role-to-instance-profile --instance-profile-name northgate-ec2 --role-name northgate-ec2
 ```
 
-`ec2-trust-policy.json` dice que este rol solo lo pueden usar máquinas EC2. La política adjunta solo permite *leer* ECR.
+**Qué verás:**
+- `create-role` y `create-instance-profile` muestran un JSON con `"RoleName": "northgate-ec2"`. Pulsa `q` si se queda en un visor.
+- `attach-role-policy` y `add-role-to-instance-profile` **no muestran nada**. Eso es correcto.
+
+**Si falla:** *"EntityAlreadyExists"* significa que ya lo creaste antes. Sigue al siguiente comando.
 
 ## Paso 5. Clave SSH
+
+**Qué hace:** crea la llave para entrar a la máquina. AWS guarda la parte pública y tú la privada.
 
 ```sh
 aws ec2 create-key-pair --key-name northgate --key-type ed25519 \
   --query KeyMaterial --output text > ~/.ssh/northgate.pem
 chmod 400 ~/.ssh/northgate.pem
+head -1 ~/.ssh/northgate.pem
 ```
 
-AWS guarda la parte pública y tú la privada (`~/.ssh/northgate.pem`). No se puede volver a descargar: no la pierdas.
+**Qué verás:**
+
+```
+-----BEGIN OPENSSH PRIVATE KEY-----
+```
+
+Esa clave no se puede volver a descargar: no borres `~/.ssh/northgate.pem`.
 
 ## Paso 6. Firewall (security group)
+
+**Qué hace:** abre el puerto 80 (la web) a todo el mundo y el 22 (SSH) solo a tu IP.
 
 ```sh
 VPC=$(aws ec2 describe-vpcs --filters Name=is-default,Values=true --query 'Vpcs[0].VpcId' --output text)
@@ -105,11 +214,20 @@ SG=$(aws ec2 create-security-group --group-name northgate --description "Northga
 MY_IP=$(curl -s https://checkip.amazonaws.com)
 aws ec2 authorize-security-group-ingress --group-id "$SG" --protocol tcp --port 80 --cidr 0.0.0.0/0
 aws ec2 authorize-security-group-ingress --group-id "$SG" --protocol tcp --port 22 --cidr "$MY_IP/32"
+echo "VPC=$VPC SG=$SG MY_IP=$MY_IP"
 ```
 
-El puerto 80 (la web) queda abierto a todos. El 22 (SSH) solo a tu IP actual. Si tu IP cambia, el paso 13 explica cómo actualizarla.
+**Qué verás.** Cada `authorize` imprime un JSON con `"Return": true`, y al final:
+
+```
+VPC=vpc-0fedcba9876543210 SG=sg-0a1b2c3d4e5f67890 MY_IP=181.52.10.7
+```
+
+**Si falla:** *"InvalidGroup.Duplicate"* significa que el grupo ya existe. Recupéralo con `SG=$(aws ec2 describe-security-groups --group-names northgate --query 'SecurityGroups[0].GroupId' --output text)`.
 
 ## Paso 7. Crear la máquina
+
+**Qué hace:** enciende la EC2 con Amazon Linux para ARM, tu clave, el firewall, el rol y un disco cifrado de 20 GB. En el primer arranque, `user-data.sh` instala Docker sola.
 
 ```sh
 INSTANCE=$(aws ec2 run-instances \
@@ -126,14 +244,21 @@ INSTANCE=$(aws ec2 run-instances \
 aws ec2 wait instance-running --instance-ids "$INSTANCE" && echo "$INSTANCE running"
 ```
 
-- **image-id**: la última imagen de Amazon Linux 2023 para ARM.
-- **user-data**: `user-data.sh` instala Docker en el primer arranque.
-- **Disco**: 20 GB cifrados.
-- **HttpTokens=required**: activa IMDSv2, la forma segura de que la máquina obtenga las credenciales de su rol.
+**Qué verás.** Tras unos 30 segundos:
 
-> Si falla con *"The specified instance profile does not exist"*, espera 10 segundos y repítelo: IAM tarda un poco en propagar el rol del paso 4.
+```
+i-0123456789abcdef0 running
+```
+
+En la consola aparece en **EC2 → Instances** con el nombre `northgate`.
+
+**Si falla:**
+- *"Invalid IAM Instance Profile name"*: IAM tarda unos segundos en propagar el rol del paso 4. Espera 10 segundos y repite.
+- *"VcpuLimitExceeded"*: la cuenta es nueva y tiene límites. Pide en **Service Quotas** que aumenten *Running On-Demand Standard instances*.
 
 ## Paso 8. IP fija
+
+**Qué hace:** reserva una IP pública que no cambia aunque apagues y enciendas la máquina.
 
 ```sh
 ALLOC=$(aws ec2 allocate-address --query AllocationId --output text)
@@ -142,27 +267,93 @@ IP=$(aws ec2 describe-addresses --allocation-ids "$ALLOC" --query 'Addresses[0].
 echo "http://$IP"
 ```
 
-Sin IP elástica, la dirección cambiaría cada vez que apagas y enciendes la máquina.
+**Qué verás:**
+
+```json
+{ "AssociationId": "eipassoc-0f1e2d3c4b5a69788" }
+```
+```
+http://54.210.33.17
+```
+
+Esa es la dirección de tu aplicación.
 
 ## Paso 9. Copiar los archivos al servidor
 
+**Qué hace:** espera a que la máquina termine de instalar Docker y le copia los tres archivos que necesita.
+
 ```sh
-ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cloud-init status --wait'   # espera a que termine user-data.sh
+ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cloud-init status --wait'
 scp -i ~/.ssh/northgate.pem deploy/ec2/compose.yaml deploy/ec2/make-env.sh deploy/ec2/update.sh \
   ec2-user@$IP:northgate/
 ```
 
-La primera vez SSH pregunta si confías en el servidor: responde `yes`. Si responde *Connection refused*, la máquina aún está arrancando: espera 30 segundos y repite.
+**Qué verás.** La primera vez SSH pregunta si confías en el servidor. Escribe `yes`:
 
-## Paso 10. Primer arranque
+```
+The authenticity of host '54.210.33.17' can't be established.
+ED25519 key fingerprint is SHA256:Xk3...
+Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+.....................
+status: done
+compose.yaml          100% 5120   45.1KB/s   00:00
+make-env.sh           100% 1532   14.0KB/s   00:00
+update.sh             100% 1024    9.8KB/s   00:00
+```
+
+**Si falla:**
+- *"Connection refused"*: la máquina sigue arrancando. Espera 30 segundos y repite.
+- *"Connection timed out"*: tu IP no es la del paso 6. Ve al paso 13.
+- *"status: error"*: falló la instalación de Docker. Mira el log con `ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'sudo tail -50 /var/log/cloud-init-output.log'`.
+
+## Paso 10. Arrancar la aplicación
+
+**Qué hace:** en el servidor, `make-env.sh` crea el archivo `.env` con secretos nuevos, distintos de los de tu máquina local. Después `update.sh` descarga las imágenes de ECR y levanta los 7 contenedores.
 
 ```sh
 ssh -i ~/.ssh/northgate.pem ec2-user@$IP \
   "cd northgate && sh make-env.sh $REGISTRY $TAG http://$IP && sh update.sh"
 ```
 
-- `make-env.sh` crea `~/northgate/.env` en el servidor con la versión (`TAG`), la URL pública y **secretos nuevos y distintos de los locales**: contraseñas, `JWT_SECRET`, `SIMPLE_JWT_SECRET`, `BFF_SESSION_SECRET` y `BFF_SERVICE_KEY`. Ese archivo solo existe en el servidor.
-- `update.sh` inicia sesión en ECR con el rol de la máquina, descarga las imágenes y arranca todo. Espera hasta que los 7 servicios están sanos, unos 2 minutos.
+**Qué verás.** Tarda unos 2 o 3 minutos:
+
+```
+Created .env. Admin password: grep ADMIN_PASSWORD .env
+Login Succeeded
+[+] Pulling 7/7
+ ✔ backend Pulled   ✔ frontend Pulled   ✔ postgres Pulled ...
+[+] Running 7/7
+ ✔ Container northgate-postgres-1        Healthy
+ ✔ Container northgate-rabbitmq-1        Healthy
+ ✔ Container northgate-backend-1         Healthy
+ ✔ Container northgate-simple-backend-1  Healthy
+ ✔ Container northgate-frontend-1        Healthy
+SERVICE          STATUS
+backend          Up 2 minutes (healthy)
+frontend         Up 1 minute (healthy)
+...
+Running tag 21bbad9 at http://54.210.33.17/login
+```
+
+Así queda el `.env` del servidor (valores de ejemplo):
+
+```sh
+REGISTRY=123456789012.dkr.ecr.us-east-1.amazonaws.com
+TAG=21bbad9
+PUBLIC_URL=http://54.210.33.17
+DB_PASSWORD=Qm7tR2...          # contraseña de PostgreSQL
+JWT_SECRET=6oeykK...           # firma los tokens del backend (HS256)
+SIMPLE_JWT_SECRET=KFSoj3...    # firma los tokens del backend simple
+BFF_SESSION_SECRET=MO5xeY...   # cifra la cookie de sesión
+BFF_SERVICE_KEY=DxH51J...      # clave compartida BFF ↔ backends
+ADMIN_PASSWORD=Ng!8a7f...7     # contraseña del usuario admin
+```
+
+**Si falla:**
+- *"no basic auth credentials"* o *"denied"*: la máquina no tiene el rol. Revisa el paso 4 y el `--iam-instance-profile` del paso 7.
+- *"manifest unknown"*: el `TAG` no está en ECR. Ejecuta `echo $TAG` y repite el paso 3.
+- *"exec format error"*: subiste imágenes x86. Repite el paso 3 con `PLATFORM=linux/arm64`.
+- *"dependency failed to start"*: un servicio no arrancó. Mira por qué con `ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cd northgate && docker compose logs --tail 50 backend'`.
 
 ## Paso 11. Probar
 
@@ -171,72 +362,74 @@ ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'grep ADMIN_PASSWORD northgate/.env'
 open "http://$IP/login"
 ```
 
-Entra con el usuario `admin` (o `admin@northgate.test`) y esa contraseña.
+**Qué verás:**
 
-**Correos (Mailpit)**: abre un túnel y, mientras siga abierto, visita http://127.0.0.1:8025.
+```
+ADMIN_PASSWORD=Ng!8a7f3c21b9e04d5f6a1c27
+```
+
+Se abre el navegador en la página de login. Entra con el usuario **`admin`** y esa contraseña.
+
+**Correos (Mailpit).** Abre un túnel en otra terminal y déjala abierta. Con el túnel activo, visita http://127.0.0.1:8025. Ahí ves, por ejemplo, el correo de "olvidé mi contraseña".
 
 ```sh
-ssh -i ~/.ssh/northgate.pem -N -L 8025:127.0.0.1:8025 ec2-user@$IP
+ssh -i ~/.ssh/northgate.pem -N -L 8025:127.0.0.1:8025 ec2-user@54.210.33.17
 ```
+
+En esa terminal nueva escribe la IP a mano: las variables solo existen en la primera terminal.
 
 ---
 
 ## Paso 12. Uso diario
 
-**Publicar una versión nueva** (después de hacer commit):
+| Quiero… | Comando |
+| --- | --- |
+| Publicar mis últimos cambios | `PLATFORM=linux/arm64 ./deploy/aws/push-images.sh` y luego `ssh -i ~/.ssh/northgate.pem ec2-user@$IP "cd northgate && sh update.sh $(git rev-parse --short HEAD)"` |
+| Volver a una versión anterior | `ssh -i ~/.ssh/northgate.pem ec2-user@$IP "cd northgate && sh update.sh 7c260a1"`, con la etiqueta antigua |
+| Ver si todo está sano | `ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cd northgate && docker compose ps'` |
+| Ver los logs del backend | `ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cd northgate && docker compose logs --tail 80 backend'` |
+| Apagar para ahorrar (~USD 5 al mes apagada) | `aws ec2 stop-instances --instance-ids "$INSTANCE"` |
+| Encender (los contenedores arrancan solos) | `aws ec2 start-instances --instance-ids "$INSTANCE"` |
+| Copia de la base de datos en mi Mac | `ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cd northgate && docker compose exec -T postgres pg_dump -U northgate northgate' > northgate-$(date +%F).sql` |
+| Entrar a la máquina | `ssh -i ~/.ssh/northgate.pem ec2-user@$IP` |
+
+Ejemplo completo de una actualización: haces un cambio, `git commit`, y luego:
 
 ```sh
-PLATFORM=linux/arm64 ./deploy/aws/push-images.sh
-ssh -i ~/.ssh/northgate.pem ec2-user@$IP "cd northgate && sh update.sh $(git rev-parse --short HEAD)"
+PLATFORM=linux/arm64 ./deploy/aws/push-images.sh        # sube la etiqueta, p. ej. 9d8e7f6
+ssh -i ~/.ssh/northgate.pem ec2-user@$IP "cd northgate && sh update.sh 9d8e7f6"
+# ... Running tag 9d8e7f6 at http://54.210.33.17/login
 ```
 
-`update.sh <tag>` cambia `TAG` en el `.env` del servidor y reinicia solo lo que cambió. Para volver a la versión anterior, ejecútalo con la etiqueta anterior.
-
-Si cambias `compose.yaml` o algún script, vuelve a copiarlos con el `scp` del paso 9 antes de ejecutar `update.sh`.
-
-**Ver estado y logs:**
-
-```sh
-ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cd northgate && docker compose ps'
-ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cd northgate && docker compose logs --tail 80 backend'
-```
-
-**Apagar para ahorrar.** Mientras está apagada solo pagas el disco y la IP, ~USD 5 al mes. Al encenderla, los contenedores arrancan solos.
-
-```sh
-aws ec2 stop-instances --instance-ids "$INSTANCE"
-aws ec2 start-instances --instance-ids "$INSTANCE"
-```
-
-**Copia de la base de datos**, guardada en tu Mac:
-
-```sh
-ssh -i ~/.ssh/northgate.pem ec2-user@$IP \
-  'cd northgate && docker compose exec -T postgres pg_dump -U northgate northgate' > northgate-$(date +%F).sql
-```
+Si cambias `compose.yaml` o algún script de esta carpeta, cópialos otra vez con el `scp` del paso 9 antes de `update.sh`.
 
 ## Paso 13. Si cerraste la terminal
 
+Pega este bloque y recuperas todas las variables:
+
 ```sh
 export AWS_PROFILE=deployer AWS_REGION=us-east-1
+REGISTRY=$(aws sts get-caller-identity --query Account --output text).dkr.ecr.$AWS_REGION.amazonaws.com
 INSTANCE=$(aws ec2 describe-instances --filters Name=tag:Name,Values=northgate Name=instance-state-name,Values=running,stopped \
   --query 'Reservations[0].Instances[0].InstanceId' --output text)
 ALLOC=$(aws ec2 describe-addresses --filters Name=instance-id,Values=$INSTANCE --query 'Addresses[0].AllocationId' --output text)
 IP=$(aws ec2 describe-addresses --allocation-ids "$ALLOC" --query 'Addresses[0].PublicIp' --output text)
 SG=$(aws ec2 describe-security-groups --group-names northgate --query 'SecurityGroups[0].GroupId' --output text)
+echo "INSTANCE=$INSTANCE IP=$IP SG=$SG"
 ```
 
-Si SSH deja de responder porque cambió tu IP, cambia la regla del puerto 22:
+**Mi IP de casa cambió y SSH no conecta (timeout):**
 
 ```sh
-aws ec2 revoke-security-group-ingress --group-id "$SG" --protocol tcp --port 22 --cidr "$MY_IP/32"   # la IP anterior, si la conoces
 MY_IP=$(curl -s https://checkip.amazonaws.com)
 aws ec2 authorize-security-group-ingress --group-id "$SG" --protocol tcp --port 22 --cidr "$MY_IP/32"
 ```
 
+Luego borra la regla vieja en la consola: **EC2 → Security Groups → northgate → Inbound rules**.
+
 ## Paso 14. Borrar todo
 
-Ejecuta los comandos en este orden. **Se pierden los datos**: haz antes la copia del paso 12 si la necesitas.
+Ejecuta los comandos en orden. **Se pierden los datos**: haz antes la copia del paso 12 si la necesitas.
 
 ```sh
 aws ec2 terminate-instances --instance-ids "$INSTANCE"
@@ -252,8 +445,25 @@ aws iam delete-role --role-name northgate-ec2
 for r in backend simple-backend frontend; do aws ecr delete-repository --repository-name northgate-$r --force; done
 ```
 
-Comprueba en **Billing → Bills** al mes siguiente que ya no hay cargos.
+Al mes siguiente, revisa en **Billing → Bills** que ya no haya cargos.
+
+## Archivos de esta carpeta
+
+| Archivo | Dónde se ejecuta | Qué hace |
+| --- | --- | --- |
+| `compose.yaml` | Servidor | Define los 7 contenedores: reinicio automático, límites de memoria y logs acotados |
+| `user-data.sh` | Servidor, solo en el primer arranque | Instala Docker y Compose |
+| `make-env.sh` | Servidor, una vez | Crea `.env` con la versión, la URL y secretos nuevos. Nunca sobrescribe uno existente |
+| `update.sh` | Servidor | Inicia sesión en ECR, descarga las imágenes y arranca o actualiza |
+| `ec2-trust-policy.json` | Tu Mac, paso 4 | Permite que la EC2 use el rol |
+| `../aws/push-images.sh` | Tu Mac | Construye las imágenes y las sube a ECR |
 
 ## Siguiente paso: dominio y HTTPS
 
-Con un dominio, pon delante un proxy con certificado gratuito (por ejemplo, Caddy en la misma máquina). Después cambia `PUBLIC_URL` a `https://...`, quita los `"false"` de las cookies en `compose.yaml` y abre el puerto 443. Para producción con alta disponibilidad, consulta [../aws/README.md](../aws/README.md) (ECS Fargate).
+Con un dominio, se pone delante un proxy con certificado gratuito, por ejemplo Caddy en la misma máquina. Después:
+
+- `PUBLIC_URL` pasa a `https://...`.
+- Se quitan los `"false"` de las cookies en `compose.yaml`.
+- Se abre el puerto 443.
+
+Para producción con alta disponibilidad, consulta [../aws/README.md](../aws/README.md) (ECS Fargate).
