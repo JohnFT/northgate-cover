@@ -2,7 +2,7 @@
 
 Desde la raíz del worktree, ejecuta `./preview.sh`. El primer arranque necesita Docker Compose, Java 21, Node 24 o posterior, npm y OpenSSL. Gradle y Angular compilan en el equipo local. Docker empaqueta los artefactos y ejecuta Spring Boot, Angular SSR con el BFF, PostgreSQL, RabbitMQ y Redis.
 
-Abre [la aplicación](http://127.0.0.1:4201/login) con el usuario `admin` (o `admin@northgate.test`). Los correos que envía la vista previa, como las contraseñas temporales, se ven en [Mailpit](http://127.0.0.1:8026). Para consultar su contraseña local ejecuta `grep '^PREVIEW_PASSWORD=' secrets/preview/.env`. El administrador se crea al inicializar la base. Conserva la carpeta `secrets/preview` mientras conserves los volúmenes. Usa solo datos de prueba.
+Abre [la aplicación](http://127.0.0.1:4201/login) (también sirve `localhost:4201`) con el usuario `admin` (o `admin@northgate.test`). Los correos que envía la vista previa, como las contraseñas temporales, se ven en [Mailpit](http://127.0.0.1:8026). Para consultar su contraseña local ejecuta `grep '^PREVIEW_PASSWORD=' secrets/preview/.env`. El administrador se crea al inicializar la base. Conserva la carpeta `secrets/preview` mientras conserves los volúmenes. Usa solo datos de prueba.
 
 | Comando | Uso |
 | --- | --- |
