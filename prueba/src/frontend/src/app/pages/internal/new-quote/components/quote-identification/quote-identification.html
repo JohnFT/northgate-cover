@@ -1,0 +1,46 @@
+@let c = content();
+@let t = c.texts;
+@let w = t.wizard;
+@let d = store.draft();
+@let e = store.errors();
+<fieldset class="flex items-start gap-3">
+  <legend class="mb-2 font-medium">{{ w.companyId }} *</legend>
+  <select
+    #idType
+    name="businessIdType"
+    class="input w-24 shrink-0"
+    required
+    [attr.aria-label]="w.companyId"
+    (change)="store.chooseType(idType.value)"
+  >
+    @for (type of store.idTypes; track type) {
+      <option [value]="type" [selected]="type === d.businessIdType">
+        {{ w.idLabels[type] }}
+      </option>
+    }
+  </select>
+  <label class="field min-w-0 flex-1"
+    ><span class="sr-only">{{ w.idNumber }}</span>
+    <input
+      class="input"
+      #idNumber
+      name="businessIdNumber"
+      required
+      maxlength="20"
+      [value]="d.businessIdNumber"
+      [placeholder]="w.idNumber"
+      (input)="store.change('businessIdNumber', idNumber.value)"
+      (blur)="store.idTouched.set(true)"
+    />
+    <small>{{ w.idHint }}</small>
+    @if (
+      e.businessIdNumber ||
+      e.businessIdType ||
+      ((store.idTouched() || d.businessIdNumber) && !store.normalizedId())
+    ) {
+      <span class="alert" role="alert">{{
+        e.businessIdNumber || e.businessIdType || w.idError
+      }}</span>
+    }
+  </label>
+</fieldset>

@@ -1,0 +1,94 @@
+@let c = content();
+@let t = c.texts;
+@let w = t.wizard;
+@let f = c.format;
+@let d = store.draft();
+@let e = store.errors();
+@let market = store.limits();
+@let rows = items();
+<div class="grid gap-6">
+  <label class="field"
+    >{{ w.currency }} *
+    <select
+      class="input"
+      required
+      name="currency"
+      #currencySelect
+      (change)="store.changeCurrency(currencySelect.value)"
+    >
+      @for (m of store.catalog().markets; track m.currency) {
+        <option [value]="m.currency" [selected]="m.currency === d.currency">
+          {{ m.currency }}
+        </option>
+      } @empty {
+        <option>{{ d.currency }}</option>
+      }
+    </select>
+    @if (e.currency) {
+      <span class="alert" role="alert">{{ e.currency }}</span>
+    }
+  </label>
+  @if (store.editIdentification()) {
+    <app-quote-identification [content]="c" />
+  }
+  <label class="field"
+    ><span
+      >{{ t.form.insuredValue | fill: { currency: market.currency } }}
+      <span aria-hidden="true" class="text-destructive">*</span></span
+    >
+    <span class="relative flex items-center"
+      ><input
+        class="input"
+        name="insuredValue"
+        type="text"
+        inputmode="decimal"
+        [appCurrency]="market.currency"
+        [locale]="f.locale"
+        required
+        [min]="store.limits().min"
+        [max]="store.limits().max"
+        [amount]="d.insuredValue"
+        (amountChange)="store.change('insuredValue', $event)"
+    /></span>
+    @if (e.insuredValue || (d.insuredValue !== null && !store.amountValid())) {
+      <span class="text-destructive" role="alert">{{ e.insuredValue || store.range() }}</span>
+    } @else {
+      <span class="font-normal text-muted">{{ store.range() }}</span>
+    }</label
+  ><label class="field"
+    ><span>{{ w.start }} <span aria-hidden="true" class="text-destructive">*</span></span>
+    <span class="relative flex items-center"
+      ><span class="pointer-events-none absolute left-4"
+        ><app-path-icon [path]="store.icons.calendar" /></span
+      ><input
+        #start
+        class="input"
+        name="startDate"
+        type="date"
+        required
+        [min]="store.today"
+        [max]="store.latest"
+        [value]="d.startDate"
+        (input)="store.change('startDate', start.value)"
+    /></span>
+    @if (e.startDate || (d.startDate && !store.dateValid())) {
+      <span class="text-destructive" role="alert">{{
+        e.startDate || (w.dates | fill: { min: store.today | day: f, max: store.latest | day: f })
+      }}</span>
+    } @else {
+      <span class="font-normal text-muted">{{
+        w.dateHint | fill: { days: market.advanceDays }
+      }}</span>
+    }
+  </label>
+</div>
+<div class="grid gap-4 rounded-lg bg-soft p-4 sm:grid-cols-2 sm:divide-x sm:divide-line">
+  @for (row of [rows[4], rows[5]]; track $index) {
+    <div class="flex items-center gap-3">
+      <span class="rounded-full bg-surface p-2"><app-path-icon [path]="row[0]" /></span>
+      <div>
+        <span class="text-muted">{{ row[1] }}</span><strong class="block">{{ row[2] }}</strong>
+      </div>
+    </div>
+  }
+</div>

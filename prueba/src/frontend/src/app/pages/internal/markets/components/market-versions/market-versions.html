@@ -1,0 +1,121 @@
+@let c = content();
+@let t = c.texts;
+@let m = currency();
+<div class="flex flex-wrap items-center justify-between gap-3 border-b border-line p-5">
+  <div>
+    <h2 class="text-base font-semibold tracking-tight">{{ m.currency }}</h2>
+    @if (m.active; as a) {
+      <p class="mt-1 text-[13px]">
+        <span class="chip" data-state="APPROVED">{{
+          t.currency.inForce | fill: { market: a.marketId, version: a.version }
+        }}</span>
+        <span class="ml-2 text-muted">{{
+          t.currency.period
+            | fill
+              : {
+                  from: (a.validFrom | day: c.format : 'time'),
+                  to: a.validTo ? (a.validTo | day: c.format : 'time') : t.currency.openEnded,
+                }
+        }}</span>
+      </p>
+    } @else {
+      <p class="mt-1">
+        <span class="chip" data-state="REJECTED">{{ t.currency.none }}</span>
+      </p>
+    }
+    @for (s of m.scheduled; track s.activationId) {
+      <p class="mt-1 text-[13px] text-muted">
+        {{
+          t.currency.next
+            | fill: { version: s.version, from: (s.validFrom | day: c.format : 'time') }
+        }}
+      </p>
+    }
+  </div>
+</div>
+@if (m.activeVersion; as v) {
+  <dl class="grid grid-cols-2 gap-x-6 gap-y-2 border-b border-line p-5 text-[13px] sm:grid-cols-3">
+    @for (field of store.valueFields; track field) {
+      <div>
+        <dt class="text-muted">{{ t.fields[field] }}</dt>
+        <dd class="tabular-nums">
+          {{ { amount: v[field], currency: v.currency } | money: c.format }}
+        </dd>
+      </div>
+    }
+    <div>
+      <dt class="text-muted">{{ t.fields.riskLoadingFactor }}</dt>
+      <dd class="tabular-nums">× {{ v.riskLoadingFactor }}</dd>
+    </div>
+    @for (type of store.businessTypes; track type) {
+      <div>
+        <dt class="text-muted">{{ c.common.businessType[type] }} (‰)</dt>
+        <dd class="tabular-nums">{{ v.rates[type] }}</dd>
+      </div>
+    }
+  </dl>
+}
+<div class="overflow-auto">
+  <table class="data-table">
+    <caption class="sr-only">
+      {{
+        t.versions.heading
+      }}
+      {{
+        m.currency
+      }}
+    </caption>
+    <thead>
+      <tr>
+        <th>{{ t.versions.heading }}</th>
+        <th>{{ t.fields.minimumPremium }}</th>
+        <th>{{ t.fields.maximumInsuredValue }}</th>
+        <th>{{ t.fields.riskLoadingFactor }}</th>
+        <th>
+          <span class="sr-only">{{ t.versions.enable }}</span>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (v of m.versions; track v.marketId + v.version) {
+        <tr>
+          <td>
+            <span class="font-medium"
+              >{{ v.marketId }} {{ t.versions.version | fill: { version: v.version } }}</span
+            >
+            <small class="block text-xs text-muted">{{
+              v.createdBy
+                ? (t.versions.created | fill: { date: (v.createdAt | day: c.format) })
+                : t.versions.initial
+            }}</small>
+          </td>
+          <td>
+            {{ { amount: v.minimumPremium, currency: v.currency } | money: c.format }}
+          </td>
+          <td>
+            {{ { amount: v.maximumInsuredValue, currency: v.currency } | money: c.format }}
+          </td>
+          <td>× {{ v.riskLoadingFactor }}</td>
+          <td class="text-right">
+            <button
+              type="button"
+              class="btn"
+              [disabled]="store.busy()"
+              (click)="store.openVersion(v)"
+            >
+              {{ t.versions.copy }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary ml-2"
+              [disabled]="store.busy()"
+              (click)="store.openEnable(v)"
+            >
+              {{ t.versions.enable }}
+            </button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

@@ -4,8 +4,8 @@ import { RouterLink } from '@angular/router';
 import type { PageContent } from '@shared/contracts/content.contract';
 import type { PolicyDetails } from '@shared/contracts/policy.contract';
 import { FORMAT_PIPES } from '../../../../../core/content/format.pipes';
-import { ICONS } from '../../../icons';
-import { PolicyMovements } from '../../../policy-movements/policy-movements';
+import { ICONS } from '../../../../../shared/util/icons';
+import { PolicyMovements } from '../policy-movements/policy-movements';
 @Component({
   selector: 'app-policy-history-tabs',
   imports: [PolicyMovements, RouterLink, NgTemplateOutlet, ...FORMAT_PIPES],

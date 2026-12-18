@@ -1,0 +1,76 @@
+@let c = content();
+@let t = c.texts;
+
+@let p = version();
+@let f = store.versionForm;
+<h2 class="text-base font-semibold tracking-tight">
+  {{
+    p.base ? (t.versionForm.heading | fill: { market: p.base.marketId }) : t.versionForm.newHeading
+  }}
+</h2>
+<p class="text-[13px] text-muted">{{ t.versionForm.intro }}</p>
+@if (!p.base) {
+  <label class="field"
+    >{{ t.fields.marketId }}
+    <input
+      class="input"
+      name="marketId"
+      required
+      maxlength="50"
+      autocomplete="off"
+      autocapitalize="characters"
+      [value]="f.marketId()"
+      (input)="store.text(f.marketId, $event)"
+    /><small class="text-xs font-normal text-muted">{{ t.versionForm.marketIdHint }}</small></label
+  >
+  <label class="field"
+    >{{ t.fields.currency }}
+    <input
+      class="input"
+      name="currency"
+      required
+      maxlength="3"
+      autocomplete="off"
+      autocapitalize="characters"
+      [value]="f.currency()"
+      (input)="store.text(f.currency, $event)"
+  /></label>
+}
+@for (field of store.valueFields; track field) {
+  <label class="field"
+    >{{ t.fields[field] }} {{ f.currency() }}
+    <input
+      class="input tabular-nums"
+      inputmode="decimal"
+      required
+      [name]="field"
+      [value]="f[field]()"
+      (input)="store.text(f[field], $event)"
+  /></label>
+}
+<label class="field"
+  >{{ t.fields.riskLoadingFactor }}
+  <input
+    class="input tabular-nums"
+    inputmode="decimal"
+    name="riskLoadingFactor"
+    required
+    [value]="f.riskLoadingFactor()"
+    (input)="store.text(f.riskLoadingFactor, $event)"
+  /><small class="text-xs font-normal text-muted">{{ t.versionForm.factorHint }}</small></label
+>
+<fieldset class="grid grid-cols-2 gap-3">
+  <legend class="mb-2 text-[13px] font-medium">{{ t.fields.rates }}</legend>
+  @for (type of store.businessTypes; track type) {
+    <label class="field"
+      >{{ c.common.businessType[type] }}
+      <input
+        class="input tabular-nums"
+        inputmode="decimal"
+        required
+        [name]="'rate-' + type"
+        [value]="f.rates[type]()"
+        (input)="store.text(f.rates[type], $event)"
+    /></label>
+  }
+</fieldset>

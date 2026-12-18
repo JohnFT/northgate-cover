@@ -1,8 +1,8 @@
-@if (content(); as c) {
+@if (store.content(); as c) {
   @let t = c.texts;
   <h1 class="text-[26px] font-semibold tracking-tight">{{ t.heading }}</h1>
   <p class="mt-1.5 mb-6 text-muted">{{ t.intro }}</p>
-  @if (created(); as user) {
+  @if (store.created(); as user) {
     <section class="card flex max-w-2xl flex-col gap-3 p-5" aria-live="polite">
       <h2 class="text-base font-semibold tracking-tight">{{ t.created.heading }}</h2>
       <p role="status" class="notice">
@@ -10,7 +10,7 @@
           t.created.body
             | fill
               : {
-                  name: name(),
+                  name: store.name(),
                   username: user.username,
                   email: user.email,
                   date: user.initialPasswordExpiresAt | day: c.format : 'time',
@@ -19,7 +19,7 @@
       </p>
       <p class="text-[13px] text-muted">{{ t.created.expired }}</p>
       <div class="flex flex-wrap gap-3">
-        <button type="button" class="btn btn-primary" (click)="another()">
+        <button type="button" class="btn btn-primary" (click)="store.another()">
           {{ t.created.another }}
         </button>
         <a class="btn" routerLink="/">{{ t.created.home }}</a>
@@ -29,197 +29,13 @@
     <form
       class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]"
       novalidate
-      (submit)="submit($event)"
+      (submit)="store.submit($event)"
     >
       <div class="flex min-w-0 flex-col gap-5">
-        <section class="card p-5">
-          <h2 class="text-base font-semibold tracking-tight">{{ t.details.heading }}</h2>
-          <p class="mt-1 mb-4 text-[13px] text-muted">{{ t.details.intro }}</p>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <label class="field"
-              ><span
-                >{{ t.details.firstName }}
-                <span aria-hidden="true" class="text-destructive">*</span></span
-              ><input
-                class="input"
-                name="firstName"
-                required
-                maxlength="100"
-                autocomplete="off"
-                [value]="form.firstName()"
-                (input)="set('firstName', $event)"
-            /></label>
-            <label class="field"
-              ><span
-                >{{ t.details.lastName }}
-                <span aria-hidden="true" class="text-destructive">*</span></span
-              ><input
-                class="input"
-                name="lastName"
-                required
-                maxlength="100"
-                autocomplete="off"
-                [value]="form.lastName()"
-                (input)="set('lastName', $event)"
-            /></label>
-            <label class="field"
-              ><span
-                >{{ t.details.username }}
-                <span aria-hidden="true" class="text-destructive">*</span></span
-              ><input
-                class="input"
-                name="username"
-                required
-                maxlength="100"
-                autocomplete="off"
-                autocapitalize="none"
-                spellcheck="false"
-                [value]="form.username()"
-                (input)="set('username', $event)"
-              /><small class="text-xs font-normal text-muted">{{
-                t.details.usernameHint
-              }}</small></label
-            >
-            <label class="field"
-              ><span
-                >{{ t.details.email }}
-                <span aria-hidden="true" class="text-destructive">*</span></span
-              ><input
-                class="input"
-                name="email"
-                type="email"
-                required
-                maxlength="254"
-                autocomplete="off"
-                [placeholder]="t.details.emailPlaceholder"
-                [value]="form.email()"
-                (input)="set('email', $event)"
-              /><small class="text-xs font-normal text-muted">{{
-                t.details.emailHint
-              }}</small></label
-            >
-            <label class="field"
-              ><span
-                >{{ t.details.idType }}
-                <span aria-hidden="true" class="text-destructive">*</span></span
-              ><select required class="input" name="idType" (change)="chooseType($event)">
-                @for (type of documentTypes; track type) {
-                  <option [value]="type" [selected]="idType() === type">
-                    {{ t.details.idTypes[type] }}
-                  </option>
-                }
-              </select></label
-            >
-            <label class="field"
-              ><span
-                >{{ t.details.idNumber }}
-                <span aria-hidden="true" class="text-destructive">*</span></span
-              ><input
-                class="input"
-                name="idNumber"
-                required
-                maxlength="50"
-                autocomplete="off"
-                [value]="form.idNumber()"
-                (input)="set('idNumber', $event)"
-              /><small class="text-xs font-normal text-muted">{{
-                t.details.idNumberHint
-              }}</small></label
-            >
-          </div>
-        </section>
-        <section class="card p-5">
-          <span class="chip float-right">{{
-            t.roles.effective | fill: { count: effective().size, total: total }
-          }}</span>
-          <h2 id="role-heading" class="text-base font-semibold tracking-tight">
-            {{ t.roles.heading }} <span aria-hidden="true" class="text-destructive">*</span>
-          </h2>
-          <p class="mt-1 mb-4 text-[13px] text-muted">{{ t.roles.intro }}</p>
-          @if (catalog.isError()) {
-            <p role="alert" class="alert mb-4 flex items-center gap-3">
-              {{ t.roles.unavailable }}
-              <button type="button" class="btn" (click)="catalog.refetch()">
-                {{ t.roles.retry }}
-              </button>
-            </p>
-          } @else if (catalog.data(); as catalogRoles) {
-            <div
-              role="radiogroup"
-              aria-labelledby="role-heading"
-              aria-required="true"
-              class="mb-5 grid gap-3 sm:grid-cols-3"
-            >
-              @for (item of catalogRoles; track item.role) {
-                <label
-                  class="flex cursor-pointer flex-col gap-1 rounded-lg border border-line p-3 text-[13px] font-medium has-checked:border-ink has-checked:bg-soft"
-                  ><span class="flex items-center gap-2"
-                    ><input
-                      type="radio"
-                      required
-                      name="role"
-                      class="accent-ink"
-                      [value]="item.role"
-                      [checked]="role() === item.role"
-                      (change)="role.set(item.role)"
-                    />{{ t.roles.names[item.role].name }}</span
-                  ><small class="text-xs font-normal text-muted">{{
-                    t.roles.names[item.role].description
-                  }}</small></label
-                >
-              }
-            </div>
-          } @else {
-            <div class="skeleton mb-5 h-20"></div>
-          }
-          <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            @for (group of groups; track group.key) {
-              <div class="overflow-hidden rounded-lg border border-line">
-                <h3 class="bg-soft px-3 py-2 text-xs font-semibold">{{ t.groups[group.key] }}</h3>
-                <ul>
-                  @for (permission of group.items; track permission) {
-                    @let granted = effective().has(permission);
-                    <li
-                      class="flex items-center gap-2 px-3 py-1.5 text-[13px]"
-                      [class.text-muted]="!granted"
-                      [attr.data-granted]="granted"
-                    >
-                      <span aria-hidden="true" class="w-3 text-center">{{
-                        granted ? '✓' : '·'
-                      }}</span>
-                      {{ t.permissions[permission] }}
-                    </li>
-                  }
-                </ul>
-              </div>
-            }
-          </div>
-        </section>
+        <app-user-identity [content]="c" />
+        <app-user-permissions [content]="c" />
       </div>
-      <section class="card flex flex-col gap-3 p-5 lg:sticky lg:top-4">
-        <h2 class="text-base font-semibold tracking-tight">{{ t.summary.heading }}</h2>
-        <p class="text-[13px] text-muted">{{ t.summary.intro }}</p>
-        <dl
-          class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-line pt-3 text-[13px]"
-          aria-live="polite"
-        >
-          <dt class="text-muted">{{ t.summary.user }}</dt>
-          <dd>{{ name() || t.summary.newUser }}</dd>
-          <dt class="text-muted">{{ t.summary.role }}</dt>
-          <dd>{{ role() ? t.roles.names[role()!].name : t.summary.noRole }}</dd>
-          <dt class="text-muted">{{ t.summary.permissions }}</dt>
-          <dd>{{ t.roles.effective | fill: { count: effective().size, total: total } }}</dd>
-          <dt class="text-muted">{{ t.summary.password }}</dt>
-          <dd>{{ t.summary.initialPassword }}</dd>
-        </dl>
-        @if (failure(); as f) {
-          <p role="alert" class="alert">{{ t.errors[f] }}</p>
-        }
-        <button type="submit" class="btn btn-primary" [disabled]="creation.isPending()">
-          {{ creation.isPending() ? t.summary.creating : t.summary.create }}
-        </button>
-        <a class="link self-center text-[13px]" routerLink="/">{{ c.common.actions.cancel }}</a>
-      </section>
+      <app-user-summary [content]="c" />
     </form>
   }
 }

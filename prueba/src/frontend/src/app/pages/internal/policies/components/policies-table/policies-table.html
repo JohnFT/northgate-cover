@@ -1,0 +1,62 @@
+@let c = content();
+@let t = c.texts;
+@let f = c.format;
+@let page = items();
+<div class="overflow-auto">
+  <table class="data-table">
+    <thead
+      app-table-header
+      [labels]="[
+        t.columns.number,
+        t.columns.businessName,
+        t.columns.annualPremium,
+        t.columns.start,
+        t.columns.end,
+        t.columns.status,
+        t.columns.cancellation,
+      ]"
+    ></thead>
+    <tbody>
+      @for (p of page.content; track p.policyId) {
+        <tr
+          class="cursor-pointer hover:bg-soft"
+          (click)="store.router.navigate(['/policies', p.policyId])"
+        >
+          <td>
+            <a
+              class="link"
+              [routerLink]="['/policies', p.policyId]"
+              (click)="$event.stopPropagation()"
+              >{{ p.policyNumber }}</a
+            >
+          </td>
+          <td>
+            <div class="flex items-center gap-3">
+              <span class="hidden rounded-full bg-soft p-2 text-muted sm:block"
+                ><app-path-icon [path]="store.icons[p.businessType]" [size]="18"
+              /></span>
+              <span class="font-semibold">{{ p.businessName }}</span>
+            </div>
+          </td>
+          <td>
+            {{
+              p.currentAnnualPremium ? (p.currentAnnualPremium | money: f) : c.common.unavailable
+            }}
+          </td>
+          <td>{{ p.coverageStartDate | day: f }}</td>
+          <td>{{ p.coverageEndDate | day: f }}</td>
+          <td>
+            <status-chip [bold]="false" [label]="c.common.policyStatus[p.status]" />
+          </td>
+          <td>
+            {{
+              p.scheduledCancellationDate ? (p.scheduledCancellationDate | day: f) : c.common.none
+            }}
+          </td>
+        </tr>
+      } @empty {
+        <tr app-empty-row [columns]="7" [message]="t.empty"></tr>
+      }
+    </tbody>
+  </table>
+</div>

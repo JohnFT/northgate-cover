@@ -6,7 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { PageTexts } from '@shared/contracts/content.contract';
 import { AuthService } from '../../core/auth/auth.service';
 import { injectPageContent } from '../../core/content/page-content';
-import { AuthLayout } from '../auth-layout';
+import { AuthLayout } from '../../shared/ui/auth-layout/auth-layout';
 
 type LoginError = keyof PageTexts<'login'>['errors'];
 

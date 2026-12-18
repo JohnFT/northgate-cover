@@ -1,0 +1,38 @@
+@let c = content();
+@let t = c.texts;
+@let w = t.wizard;
+@let d = store.draft();
+@let rows = items();
+<aside class="card self-start">
+  <header class="bg-soft p-5">
+    <h2 class="text-xl font-bold tracking-tight">{{ w.summary }}</h2>
+    <p class="mt-1 text-muted">{{ store.step() === 1 ? w.progress : w.entered }}</p>
+  </header>
+  <div class="px-5 py-3">
+    @if (!rows[0][2] && !d.businessType) {
+      <div class="flex flex-wrap items-center gap-2 border-b border-line py-3">
+        <app-path-icon [path]="store.icons.OFFICE" /><strong>{{ w.businessTitle }}</strong
+        ><span class="chip ml-auto">{{ w.incomplete }}</span>
+      </div>
+      <p class="my-3 flex items-center gap-3 rounded-lg bg-soft p-4 text-muted">
+        <app-path-icon [path]="store.icons.info" />{{ w.empty }}
+      </p>
+    } @else {
+      @for (row of rows; track $index) {
+        @if ($index === 2 && store.step() > 1) {
+          <h3 class="border-t border-line pt-3 font-semibold">{{ w.coverage }}</h3>
+        }
+        @if ($index < 6 && ($index < 2 ? row[2] : store.step() > 1)) {
+          <div class="flex items-center gap-3 py-2">
+            <span class="rounded-full bg-soft p-2.5"><app-path-icon [path]="row[0]" /></span>
+            <div>
+              <span class="text-muted">{{ row[1] }}</span><strong class="block">{{
+                row[2] || '—'
+              }}</strong>
+            </div>
+          </div>
+        }
+      }
+    }
+  </div>
+</aside>

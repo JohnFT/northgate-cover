@@ -5,12 +5,13 @@ import { FORMAT_PIPES } from '../../../core/content/format.pipes';
 import { injectPageContent } from '../../../core/content/page-content';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
 import { ReasonSelect } from '../../../shared/ui/reason-select/reason-select';
-import { ICONS } from '../icons';
+import { ICONS } from '../../../shared/util/icons';
 import { PolicyLoadStatus } from '../policy/components/policy-load-status/policy-load-status';
 import { PolicyCommand } from '../policy/policy-command';
 import { PolicyDetailsStore } from '../policy/policy-details.store';
 import { CancelResult } from './components/cancel-result/cancel-result';
 import { CancelSimulationPanel } from './components/cancel-simulation-panel/cancel-simulation-panel';
+
 @Component({
   selector: 'app-policy-cancel',
   imports: [

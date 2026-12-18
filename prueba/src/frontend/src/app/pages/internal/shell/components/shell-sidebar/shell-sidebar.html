@@ -1,0 +1,104 @@
+@let c = content();
+@let t = c.texts;
+<aside
+  class="top-0 box-border h-dvh shrink-0 flex-col gap-4 overflow-auto border-r border-line bg-surface p-4"
+  [class]="
+    (store.open() ? 'fixed z-30 flex w-60' : 'hidden nav:sticky nav:flex') +
+    (store.compact() ? ' nav:w-[68px]' : ' w-60')
+  "
+>
+  <a routerLink="/" [attr.aria-label]="c.common.brand" (click)="store.open.set(false)">
+    <app-brand [name]="c.common.brand" [label]="!store.compact()" />
+  </a>
+  @if (!store.compact()) {
+    <input
+      type="search"
+      class="input"
+      [attr.aria-label]="t.filter"
+      [placeholder]="t.quickJump"
+      [value]="store.query()"
+      (input)="store.query.set($any($event.target).value.trimStart().toLowerCase())"
+    />
+  }
+  <nav class="flex flex-1 flex-col gap-0.5">
+    @for (link of store.links(); track link.path) {
+      @if (link.heading && !store.compact()) {
+        <h2 class="mx-2 mt-5 mb-1.5 text-[11px] tracking-wider text-muted uppercase">
+          {{ t.groups[link.group] }}
+        </h2>
+      }
+      <a
+        class="flex items-center gap-2.5 rounded-md p-2 hover:bg-soft"
+        [routerLink]="link.path"
+        routerLinkActive="bg-soft font-semibold"
+        [routerLinkActiveOptions]="{ exact: link.key !== 'quotes' }"
+        ariaCurrentWhenActive="page"
+        [attr.aria-label]="link.label"
+        [title]="link.label"
+        (click)="store.open.set(false)"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="17"
+          height="17"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          class="shrink-0"
+        >
+          <path [attr.d]="link.icon" />
+        </svg>
+        @if (!store.compact()) {
+          <span>{{ link.label }}</span>
+        }
+      </a>
+      @if (link.key === 'quotes' && !store.compact()) {
+        <a
+          class="ml-5 flex items-center gap-2 rounded-md p-2 hover:bg-soft"
+          routerLink="/quotes"
+          routerLinkActive="bg-soft font-semibold"
+          [routerLinkActiveOptions]="{
+            paths: 'exact',
+            queryParams: 'ignored',
+            fragment: 'ignored',
+            matrixParams: 'ignored',
+          }"
+          ariaCurrentWhenActive="page"
+          (click)="store.open.set(false)"
+          ><svg
+            aria-hidden="true"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <path d="M5 4v13h13" /></svg
+          >{{ t.breadcrumbs.all }}</a
+        >
+        @if (store.auth.hasPermission('QUOTE_CREATE')) {
+          <a
+            class="ml-5 flex items-center gap-2 rounded-md p-2 hover:bg-soft"
+            routerLink="/quotes/new"
+            routerLinkActive="bg-soft font-semibold"
+            ariaCurrentWhenActive="page"
+            (click)="store.open.set(false)"
+            ><svg
+              aria-hidden="true"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M12 4v16M4 12h16" /></svg
+            >{{ t.breadcrumbs.newQuote }}</a
+          >
+        }
+      }
+    }
+  </nav>
+  <app-user-menu (signOut)="store.logout()" [content]="c" />
+</aside>

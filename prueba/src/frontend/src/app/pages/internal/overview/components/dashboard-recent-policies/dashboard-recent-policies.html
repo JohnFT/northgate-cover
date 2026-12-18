@@ -1,0 +1,76 @@
+@let c = content();
+@let t = c.texts;
+@let can = c.permissions;
+@let f = c.format;
+@if (can.readPolicies) {
+  <section class="card mt-6">
+    <header
+      class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4"
+    >
+      <h2 class="text-xl font-semibold tracking-tight">{{ t.recentPolicies }}</h2>
+      <a class="btn" routerLink="/policies"
+        ><app-path-icon [path]="store.icons.list" />{{ t.allPolicies }}</a
+      >
+    </header>
+    @if (store.data().recentPolicies; as policies) {
+      @if (policies.content.length) {
+        <div class="overflow-auto">
+          <table class="data-table">
+            <thead
+              app-table-header
+              [labels]="[
+                t.policyColumns.number,
+                t.policyColumns.businessName,
+                t.policyColumns.annualPremium,
+                t.policyColumns.start,
+                t.policyColumns.end,
+                t.policyColumns.status,
+              ]"
+            ></thead>
+            <tbody>
+              @for (p of policies.content; track p.policyId) {
+                <tr
+                  class="cursor-pointer hover:bg-soft"
+                  (click)="store.router.navigate(['/policies', p.policyId])"
+                >
+                  <td>
+                    <a
+                      class="link"
+                      [routerLink]="['/policies', p.policyId]"
+                      (click)="$event.stopPropagation()"
+                      >{{ p.policyNumber }}</a
+                    >
+                  </td>
+                  <td>{{ p.businessName }}</td>
+                  <td>
+                    {{
+                      p.currentAnnualPremium
+                        ? (p.currentAnnualPremium | money: f)
+                        : c.common.unavailable
+                    }}
+                  </td>
+                  <td>{{ p.coverageStartDate | day: f }}</td>
+                  <td>{{ p.coverageEndDate | day: f }}</td>
+                  <td>
+                    <status-chip [bold]="false" [label]="c.common.policyStatus[p.status]" />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="px-6 py-4 text-muted">{{ t.noPolicies }}</p>
+      }
+    } @else if (store.data().recentPolicies === null) {
+      <app-retry-alert
+        spacing="m-4"
+        [message]="t.policiesUnavailable"
+        [label]="c.common.actions.retry"
+        (retry)="store.retry('recentPolicies')"
+      />
+    } @else {
+      <div class="skeleton mx-6 my-4"></div>
+    }
+  </section>
+}

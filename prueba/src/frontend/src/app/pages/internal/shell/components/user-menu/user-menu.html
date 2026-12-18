@@ -1,0 +1,47 @@
+@let c = content();
+@let t = c.texts;
+@let user = store.auth.user()!;
+<div class="flex items-center gap-2.5 [overflow-wrap:anywhere]">
+  <b class="min-w-8 rounded-[9px] bg-ink text-center leading-8 font-semibold text-surface">{{
+    user.fullName.slice(0, 1)
+  }}</b>
+  @if (!store.compact()) {
+    <span class="font-semibold"
+      >{{ user.fullName
+      }}<small class="block font-normal text-muted">{{ user.roles.join(', ') }}</small></span
+    >
+  }
+</div>
+<a
+  routerLink="/change-password"
+  class="flex items-center gap-2.5 rounded-md p-2 hover:bg-soft"
+  [attr.aria-label]="t.changePassword"
+  [title]="t.changePassword"
+  (click)="store.open.set(false)"
+>
+  <svg
+    viewBox="0 0 24 24"
+    width="17"
+    height="17"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.7"
+    class="shrink-0"
+    aria-hidden="true"
+  >
+    <path d="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+  @if (!store.compact()) {
+    <span>{{ t.changePassword }}</span>
+  }
+</a>
+<button
+  class="flex cursor-pointer items-center gap-2.5 rounded-md p-2 hover:bg-soft"
+  (click)="signOut.emit()"
+  [attr.aria-label]="t.signOut"
+>
+  ↪
+  @if (!store.compact()) {
+    <span>{{ t.signOut }}</span>
+  }
+</button>

@@ -1,0 +1,11 @@
+<dl class="divide-y divide-line">
+  @for (row of items(); track $index) {
+    <div class="flex items-center gap-4 py-3">
+      <span class="rounded-full bg-soft p-2.5 text-muted"><app-path-icon [path]="row[0]" /></span>
+      <dt class="shrink-0 text-muted" [class]="labelWidth()">{{ row[1] }}</dt>
+      <dd class="min-w-0 font-semibold" [class.font-mono]="row[3]" [class.text-xs]="row[3]">
+        {{ row[2] || fallback() }}
+      </dd>
+    </div>
+  }
+</dl>

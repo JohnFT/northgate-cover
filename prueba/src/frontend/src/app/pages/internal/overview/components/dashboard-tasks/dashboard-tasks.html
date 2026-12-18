@@ -1,0 +1,89 @@
+@let c = content();
+@let t = c.texts;
+@let can = c.permissions;
+@let f = c.format;
+@if (store.groups().length) {
+  <section class="card">
+    <header class="border-b border-line px-6 py-4">
+      <h2 class="text-xl font-semibold tracking-tight">{{ t.attention }}</h2>
+    </header>
+    @if (store.clear()) {
+      <p class="px-6 py-4 text-muted">{{ t.allClear }}</p>
+    }
+    @for (g of store.groups(); track g) {
+      @if (store.data()[g]; as page) {
+        @if (page.totalElements) {
+          <div class="bg-soft px-6 py-2 text-xs font-medium text-muted">
+            <a
+              class="link"
+              [routerLink]="g === 'scheduled' ? '/policies' : '/quotes'"
+              [queryParams]="store.filters[g]"
+              >{{ t.groups[g] }} · {{ page.totalElements | count: f }} →</a
+            >
+          </div>
+          @for (item of page.content; track $index) {
+            <div
+              class="flex flex-wrap items-start justify-between gap-3 border-b border-line px-6 py-4 [overflow-wrap:anywhere] last:border-b-0 sm:items-center"
+            >
+              @if ('policyId' in item && 'policyNumber' in item) {
+                <div>
+                  <b class="font-semibold">{{ item.businessName }}</b>
+                  <small class="mt-0.5 block text-xs text-muted">{{
+                    t.cancellationScheduled
+                      | fill
+                        : {
+                            date: item.scheduledCancellationDate
+                              ? (item.scheduledCancellationDate | day: f)
+                              : t.dateUnavailable,
+                          }
+                  }}</small>
+                </div>
+                <a class="link" [routerLink]="['/policies', item.policyId]">{{ t.viewPolicy }}</a>
+              } @else if ('reviewStatus' in item) {
+                <div>
+                  <a class="link font-semibold" [routerLink]="['/quotes', item.quoteId]">{{
+                    item.businessName
+                  }}</a>
+                  <small class="mt-0.5 block text-xs text-muted"
+                    >{{ c.common.quoteStatus[item.status] }} ·
+                    {{ c.common.reviewStatus[item.reviewStatus] }} ·
+                    @if (g === 'rejected' && item.reviewedAt) {
+                      {{ t.reviewed | fill: { date: item.reviewedAt | day: f } }}
+                    } @else {
+                      {{
+                        (item.status === 'EXPIRED' ? t.expired : t.expires)
+                          | fill: { date: item.expiresAt | day: f }
+                      }}
+                    }
+                  </small>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                  <a class="link" [routerLink]="['/quotes', item.quoteId]">{{
+                    g === 'ready' && can.issuePolicy ? t.reviewAndIssue : t.viewQuote
+                  }}</a>
+                  @if (can.createQuote && (g === 'rejected' || g === 'expired')) {
+                    <a
+                      class="link"
+                      routerLink="/quotes/new"
+                      [queryParams]="{ from: item.quoteId }"
+                      >{{ t.replaceQuote }}</a
+                    >
+                  }
+                </div>
+              }
+            </div>
+          }
+        }
+      } @else if (store.data()[g] === null) {
+        <p role="alert" class="alert m-4 flex items-center gap-3">
+          {{ t.groupUnavailable | fill: { group: t.groups[g] } }}
+          <button class="btn px-2.5 py-1" (click)="store.retry(g)">
+            {{ c.common.actions.retry }}
+          </button>
+        </p>
+      } @else {
+        <div class="skeleton mx-6 my-4"></div>
+      }
+    }
+  </section>
+}

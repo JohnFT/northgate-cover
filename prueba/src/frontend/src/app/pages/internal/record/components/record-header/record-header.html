@@ -1,0 +1,23 @@
+@let c = content();
+@let t = c.texts;
+@let w = t.wizard;
+@let q = item();
+@let ready = store.eligible(q);
+<header class="mt-2 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="text-3xl font-bold tracking-tight">{{ q.businessName }}</h1>
+    <p class="mt-1 text-base text-muted">
+      {{ t.headings.quote }} · {{ c.common.businessType[q.businessType] }}
+    </p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <status-chip [bold]="false" [label]="c.common.quoteStatus[q.status]" />
+    <status-chip
+      [bold]="false"
+      [state]="ready ? 'APPROVED' : q.reviewStatus"
+      [label]="
+        ready && q.reviewStatus === 'NOT_REQUIRED' ? w.ready : c.common.reviewStatus[q.reviewStatus]
+      "
+    />
+  </div>
+</header>

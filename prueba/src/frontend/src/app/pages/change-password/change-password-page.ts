@@ -13,7 +13,7 @@ import type { PageTexts } from '@shared/contracts/content.contract';
 import { AuthService } from '../../core/auth/auth.service';
 import { FillPipe } from '../../core/content/format.pipes';
 import { injectPageContent } from '../../core/content/page-content';
-import { AuthLayout } from '../auth-layout';
+import { AuthLayout } from '../../shared/ui/auth-layout/auth-layout';
 
 /** The backend password policy (northgate.identity.password.*). */
 export const PASSWORD_MIN_LENGTH = 8;
