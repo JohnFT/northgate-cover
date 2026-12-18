@@ -73,18 +73,33 @@ Marca cada caso al probarlo. Si falla, anota qué viste y en qué paso.
 | 6.5 | Cambia a English en el detalle | Mismos datos con formato inglés (`€250,000.00`, `1 Mar 2026`) | |
 | 6.6 | Si la cotización está lista para emitir, "Emitir póliza" con un motivo | Aparece en Pólizas y en el panel | |
 | 6.7 | Revisión de riesgos | Lista cotizaciones abiertas con revisión pendiente (o vacía) | |
-| 6.8 | Crear usuario | Vista previa: cambiar de rol cambia los permisos marcados; "Restaurar los permisos del rol" aparece al personalizar | |
 
-## 7. Apariencia
+## 7. Crear usuarios
+
+Como `admin`, en el menú lateral "Crear usuario" (`/admin/users/new`).
 
 | # | Pasos | Resultado esperado | ✔ |
 |---|---|---|---|
-| 7.1 | Botón de tema (sol/luna) | Cambia entre claro y oscuro; al recargar se mantiene | |
-| 7.2 | ☰ en escritorio | La barra lateral se queda solo con iconos y vuelve | |
-| 7.3 | Ventana estrecha (móvil) | Barra lateral oculta; ☰ la abre como cajón; Esc o tocar fuera la cierra | |
-| 7.4 | Filtro "Ir a…" del menú | Filtra los enlaces por nombre, en el idioma actual | |
+| 7.1 | Abre la pantalla | Tres roles (Agente, Analista, Administrador) sin marcar; todos los permisos con "·"; "0 de 24 permisos" | |
+| 7.2 | Marca Agente y luego Analista | Los permisos con ✓ son la suma de ambos ("9 de 24"); el resumen lista los dos roles | |
+| 7.3 | "Crear usuario" con campos vacíos | "Completa todos los campos y elige al menos un rol." | |
+| 7.4 | Correo `sin-arroba` o usuario `con espacio` | "Revisa los datos: alguno no tiene el formato esperado." | |
+| 7.5 | Rellena todo (p. ej. usuario `ana.perez`, correo `ana@northgate.test`, identificación `CC12345678`), rol Agente, "Crear usuario" | "Usuario creado": puede entrar como `ana.perez` o su correo con su identificación hasta dentro de 72 h (UTC) | |
+| 7.6 | "Crear otro usuario" y repite el mismo usuario, correo o identificación | "Ya existe un usuario con ese usuario, correo o número de identificación." | |
+| 7.7 | Cierra sesión y entra con `ana.perez` y `CC12345678` | Te lleva a "Cambia tu contraseña" | |
+| 7.8 | Cambia la contraseña y vuelve a entrar | Panel de agente: hay Cotizaciones y Pólizas, no hay "Crear usuario" ni "Revisión de riesgos" | |
+| 7.9 | Escribe a mano `/admin/users/new` con ese usuario | Te devuelve al panel | |
+| 7.10 | Crea otro usuario y, sin entrar, pide "Olvidé mi contraseña" con su correo | Llega el correo a Mailpit; la identificación ya no sirve y la contraseña temporal sí | |
+
+## 8. Apariencia
+
+| # | Pasos | Resultado esperado | ✔ |
+|---|---|---|---|
+| 8.1 | Botón de tema (sol/luna) | Cambia entre claro y oscuro; al recargar se mantiene | |
+| 8.2 | ☰ en escritorio | La barra lateral se queda solo con iconos y vuelve | |
+| 8.3 | Ventana estrecha (móvil) | Barra lateral oculta; ☰ la abre como cajón; Esc o tocar fuera la cierra | |
+| 8.4 | Filtro "Ir a…" del menú | Filtra los enlaces por nombre, en el idioma actual | |
 
 ## Fuera de alcance por ahora
 
-- Probar con un usuario con menos permisos: no hay API de usuarios para crearlo.
 - Aprobar o rechazar cotizaciones desde la interfaz: la pantalla aún no existe.

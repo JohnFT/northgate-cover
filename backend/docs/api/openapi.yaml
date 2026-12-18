@@ -1137,6 +1137,87 @@ paths:
       summary: Reject a quote under review
       tags:
       - Quotations
+  /api/roles:
+    get:
+      description: Every role and the permissions it grants. Requires ROLE_ASSIGN.
+      operationId: roles
+      parameters:
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoleResponse"
+          description: Roles
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+      summary: List the roles
+      tags:
+      - Users
+  /api/users:
+    post:
+      description: "Creates an active user with credentials and roles. Requires USER_CREATE,\
+        \ CREDENTIALS_CREATE and ROLE_ASSIGN. The identification number is the initial\
+        \ password: it works for a limited time and the user must change it at first\
+        \ sign-in. A username, email or identification number already in use is a\
+        \ 409 that does not say which."
+      operationId: createUser
+      parameters:
+      - description: UUID v4 identifying this command; reuse it unchanged on retries
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateUserResponse"
+          description: User created
+          headers:
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+              style: simple
+            Location:
+              description: URI of the created resource
+              schema:
+                type: string
+              style: simple
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: Create a user
+      tags:
+      - Users
 components:
   headers:
     Idempotency-Replayed:
@@ -1330,6 +1411,88 @@ components:
       required:
       - aggregateVersion
       - quoteId
+    CreateUserRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          description: "The user can also sign in with it, and receives forgotten-password\
+            \ emails there."
+          maxLength: 254
+          minLength: 0
+        firstName:
+          type: string
+          maxLength: 100
+          minLength: 0
+        idNumber:
+          type: string
+          description: "Identification number. It is also the initial password, valid\
+            \ for a limited time; the user must change it at first sign-in."
+          maxLength: 50
+          minLength: 4
+          pattern: "^[A-Za-z0-9-]+$"
+        lastName:
+          type: string
+          maxLength: 100
+          minLength: 0
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+        roles:
+          type: array
+          items:
+            type: string
+            enum:
+            - ADMIN
+            - AGENT
+            - RISK_ANALYST
+          minItems: 1
+          uniqueItems: true
+        username:
+          type: string
+          description: "Sign-in name: letters, digits, dot, hyphen or underscore."
+          maxLength: 100
+          minLength: 3
+          pattern: "^[A-Za-z0-9._-]+$"
+      required:
+      - email
+      - firstName
+      - idNumber
+      - lastName
+      - reason
+      - roles
+      - username
+    CreateUserResponse:
+      type: object
+      properties:
+        email:
+          type: string
+        initialPasswordExpiresAt:
+          type: string
+          format: date-time
+          description: Until when the identification number signs the user in.
+        roles:
+          type: array
+          items:
+            type: string
+            enum:
+            - ADMIN
+            - AGENT
+            - RISK_ANALYST
+          uniqueItems: true
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+      required:
+      - email
+      - initialPasswordExpiresAt
+      - roles
+      - userId
+      - username
     CurrentUserResponse:
       type: object
       properties:
@@ -2334,6 +2497,47 @@ components:
       required:
       - aggregateVersion
       - quoteId
+    RoleResponse:
+      type: object
+      properties:
+        permissions:
+          type: array
+          items:
+            type: string
+            enum:
+            - USER_CREATE
+            - USER_READ
+            - USER_UPDATE
+            - USER_ACTIVATE
+            - USER_DEACTIVATE
+            - CREDENTIALS_CREATE
+            - PASSWORD_CHANGE
+            - CREDENTIALS_UNLOCK
+            - SESSION_REVOKE
+            - ROLE_ASSIGN
+            - ROLE_REVOKE
+            - QUOTE_CREATE
+            - QUOTE_READ
+            - QUOTE_APPROVE
+            - QUOTE_REJECT
+            - POLICY_ISSUE
+            - POLICY_READ
+            - POLICY_ENDORSE
+            - POLICY_CANCEL
+            - POLICY_WITHDRAW_CANCELLATION
+            - AUDIT_READ
+            - OUTBOX_READ
+            - OUTBOX_REPLAY
+            - PROJECTION_ADMINISTER
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - AGENT
+          - RISK_ANALYST
+      required:
+      - permissions
+      - role
     StalledAggregateSummary:
       type: object
       properties:

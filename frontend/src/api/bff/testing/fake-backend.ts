@@ -30,6 +30,8 @@ export class FakeBackend {
     headers: { authorization?: string; idempotencyKey?: string; correlationId?: string };
   }[] = [];
   readonly quotes = new Map<string, Record<string, unknown>>();
+  /** Users created through POST /api/users, by username. */
+  readonly createdUsers = new Map<string, Record<string, unknown>>();
   /** Policy details (PolicyDetails shape) by policy id. */
   readonly policies = new Map<string, Record<string, unknown>>();
   /** FAILED outbox messages by event id. */
@@ -248,6 +250,7 @@ export class FakeBackend {
     this.quoteRoutes(app);
     this.policyRoutes(app);
     this.operationRoutes(app);
+    this.userRoutes(app);
 
     await new Promise<void>((resolve) => {
       this.server = app.listen(0, '127.0.0.1', () => resolve());
@@ -288,33 +291,36 @@ export class FakeBackend {
     return quote;
   }
 
-  /** Bearer token on every business route; Idempotency-Key on quote and policy commands. */
+  /** Bearer token on every business route; Idempotency-Key on quote, policy and user commands. */
   private protectedApi(app: express.Express): void {
-    app.use(['/api/quotes', '/api/policies', '/api/operations'], (req, res, next) => {
-      this.requests.push({
-        method: req.method,
-        path: req.originalUrl,
-        headers: {
-          authorization: req.get('Authorization'),
-          idempotencyKey: req.get('Idempotency-Key'),
-          correlationId: req.get('X-Correlation-ID'),
-        },
-      });
-      const session = this.accessTokens.get(
-        (req.get('Authorization') ?? '').replace(/^Bearer /, ''),
-      );
-      if (!session || this.revokedSessions.has(session)) {
-        res.status(401).json({ status: 401, code: 'AUTHENTICATION_FAILED' });
-        return;
-      }
-      if (this.restrictedSessions.has(session)) {
-        problem(res, 403, 'PASSWORD_CHANGE_REQUIRED');
-        return;
-      }
-      next();
-    });
+    app.use(
+      ['/api/quotes', '/api/policies', '/api/operations', '/api/roles', '/api/users'],
+      (req, res, next) => {
+        this.requests.push({
+          method: req.method,
+          path: req.originalUrl,
+          headers: {
+            authorization: req.get('Authorization'),
+            idempotencyKey: req.get('Idempotency-Key'),
+            correlationId: req.get('X-Correlation-ID'),
+          },
+        });
+        const session = this.accessTokens.get(
+          (req.get('Authorization') ?? '').replace(/^Bearer /, ''),
+        );
+        if (!session || this.revokedSessions.has(session)) {
+          res.status(401).json({ status: 401, code: 'AUTHENTICATION_FAILED' });
+          return;
+        }
+        if (this.restrictedSessions.has(session)) {
+          problem(res, 403, 'PASSWORD_CHANGE_REQUIRED');
+          return;
+        }
+        next();
+      },
+    );
 
-    app.use(['/api/quotes', '/api/policies'], (req, res, next) => {
+    app.use(['/api/quotes', '/api/policies', '/api/users'], (req, res, next) => {
       if (req.method !== 'POST') {
         next();
         return;
@@ -646,6 +652,44 @@ export class FakeBackend {
         eventsReplayed: 118,
         eventsSkipped: 2,
         stalledAggregates: 0,
+      });
+    });
+  }
+
+  private userRoutes(app: express.Express): void {
+    const roles = [
+      { role: 'ADMIN', permissions: ['USER_CREATE', 'ROLE_ASSIGN', 'QUOTE_READ', 'POLICY_READ'] },
+      { role: 'AGENT', permissions: ['QUOTE_CREATE', 'QUOTE_READ', 'POLICY_READ'] },
+      { role: 'RISK_ANALYST', permissions: ['QUOTE_READ', 'QUOTE_APPROVE'] },
+    ];
+
+    app.get('/api/roles', (_req, res) => {
+      res.json(roles);
+    });
+
+    app.post('/api/users', (req, res) => {
+      const taken = [...this.createdUsers.values()].some(
+        (user) =>
+          user['username'] === req.body.username ||
+          user['email'] === String(req.body.email).toLowerCase() ||
+          user['idNumber'] === req.body.idNumber,
+      );
+      if (taken) {
+        problem(res, 409, 'USER_ALREADY_EXISTS');
+        return;
+      }
+      const user = {
+        ...req.body,
+        email: String(req.body.email).toLowerCase(),
+        userId: randomUUID(),
+      };
+      this.createdUsers.set(req.body.username, user);
+      res.status(201).location(`/api/users/${user.userId}`).json({
+        userId: user.userId,
+        username: user.username,
+        email: user.email,
+        roles: user.roles,
+        initialPasswordExpiresAt: '2027-01-04T10:00:00Z',
       });
     });
   }

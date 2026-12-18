@@ -68,7 +68,7 @@ export const routes: Routes = [
       {
         path: 'admin/users/new',
         canMatch: [permissionGuard],
-        data: { permissions: ['USER_CREATE', 'ROLE_ASSIGN'] },
+        data: { permissions: ['USER_CREATE', 'CREDENTIALS_CREATE', 'ROLE_ASSIGN'] },
         loadComponent: () => import('./pages/internal/create-user').then((m) => m.CreateUser),
       },
     ],

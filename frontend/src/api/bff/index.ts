@@ -12,6 +12,8 @@ import { RedisConnection } from './core/redis';
 import { createOperationsModule } from './operations';
 import { createPoliciesModule } from './policies';
 import { createQuotesModule } from './quotes';
+import { createUsersModule, USER_PERMISSIONS } from './users';
+import { randomUUID } from 'node:crypto';
 import { workspace } from './workspace';
 import type { SsrRequestContext } from '../../app/core/auth/ssr-request-context';
 import type { Locale, PageId } from '@shared/contracts/content.contract';
@@ -46,6 +48,7 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
   const quotes = createQuotesModule({ backend });
   const policies = createPoliciesModule({ backend });
   const operations = createOperationsModule({ backend });
+  const users = createUsersModule({ backend });
   const content = createContentModule({
     settings: config.content,
     userOf: async (req) => (await auth.controller.sessionForRender(req))?.user ?? null,
@@ -60,13 +63,21 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
     .use('/content', content.router) // public: the login pages need their texts
     .use('/quotes', authenticate, quotes.router)
     .use('/policies', authenticate, policies.router)
-    .use('/operations', authenticate, operations.router);
+    .use('/operations', authenticate, operations.router)
+    .use('/users', authenticate, users.router);
 
   if (config.server.swaggerEnabled) {
     router.use(
       '/docs',
       swaggerRoutes(
-        [auth.openApi, content.openApi, quotes.openApi, policies.openApi, operations.openApi],
+        [
+          auth.openApi,
+          content.openApi,
+          quotes.openApi,
+          policies.openApi,
+          operations.openApi,
+          users.openApi,
+        ],
         (req, res, next) => {
           auth.controller.ensureCsrfCookie(req, res);
           next();
@@ -90,7 +101,22 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
           content.pageContent(id, requested, user?.permissions ?? []),
       };
       if (!session) return { user: null, ...page };
-      return { ...(await workspace(req, session, quotes.service, policies.service)), ...page };
+      // The role catalog, asked for while rendering like the content
+      const roles =
+        !user?.passwordChangeRequired && user?.permissions.includes(USER_PERMISSIONS.assignRoles)
+          ? {
+              roles: () =>
+                users.service.roles({
+                  accessToken: session.accessToken,
+                  correlationId: randomUUID(),
+                }),
+            }
+          : {};
+      return {
+        ...(await workspace(req, session, quotes.service, policies.service)),
+        ...page,
+        ...roles,
+      };
     },
     ensureCsrfCookie: (req, res) => auth.controller.ensureCsrfCookie(req, res),
     close: async () => {

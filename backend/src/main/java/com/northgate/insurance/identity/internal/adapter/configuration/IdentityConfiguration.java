@@ -51,6 +51,7 @@ import com.northgate.insurance.identity.internal.application.commands.changepass
 import com.northgate.insurance.identity.internal.application.commands.issuetemporarypassword.IssueTemporaryPasswordCommandHandler;
 import com.northgate.insurance.identity.internal.adapter.in.web.security.ServiceKeyVerifier;
 import com.northgate.insurance.identity.internal.application.commands.createcredentials.CreateCredentialsCommandHandler;
+import com.northgate.insurance.identity.internal.application.commands.createuser.CreateUserCommandHandler;
 import com.northgate.insurance.identity.internal.application.commands.deactivateuser.DeactivateUserCommandHandler;
 import com.northgate.insurance.identity.internal.application.commands.logout.LogoutCommandHandler;
 import com.northgate.insurance.identity.internal.application.commands.refreshtoken.RefreshTokenCommandHandler;
@@ -90,7 +91,8 @@ import jakarta.persistence.EntityManager;
 @EnableConfigurationProperties({
                 IdentityProperties.class,
                 AdministratorBootstrapProperties.class,
-                PasswordResetProperties.class
+                PasswordResetProperties.class,
+                UserCreationProperties.class
 })
 public class IdentityConfiguration {
 
@@ -166,6 +168,32 @@ public class IdentityConfiguration {
                                 eventProcessor,
                                 auditMapper,
                                 integrationMapper,
+                                clock);
+        }
+
+        @Bean
+        CreateUserCommandHandler createUserCommandHandler(
+                        AuthorizationServiceInterface authorizationService,
+                        UserProvisioningInterface userProvisioning,
+                        UserSecurityLockInterface userSecurityLock,
+                        UserCredentialsRepositoryInterface credentialsRepository,
+                        PasswordEncoderInterface passwordEncoder,
+                        EventProcessorInterface eventProcessor,
+                        IdentityAuditEventMapper auditMapper,
+                        IdentityIntegrationEventMapper integrationMapper,
+                        UserCreationProperties properties,
+                        Clock clock) {
+
+                return new CreateUserCommandHandler(
+                                authorizationService,
+                                userProvisioning,
+                                userSecurityLock,
+                                credentialsRepository,
+                                passwordEncoder,
+                                eventProcessor,
+                                auditMapper,
+                                integrationMapper,
+                                properties.initialPasswordTtl(),
                                 clock);
         }
 

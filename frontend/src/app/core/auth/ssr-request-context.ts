@@ -4,6 +4,7 @@ import type { DashboardData } from '@shared/contracts/dashboard';
 import type { QuoteView } from '@shared/contracts/quote.contract';
 import type { PolicyDetails, PolicySummary } from '@shared/contracts/policy.contract';
 import type { CurrentUser } from '@shared/contracts/session.contract';
+import type { RoleView } from '@shared/contracts/user.contract';
 
 /** The workspace data of a page load. Only browser-safe values: they cross hydration. */
 export interface WorkspaceData {
@@ -24,4 +25,9 @@ export interface SsrRequestContext extends WorkspaceData {
    * server; TanStack Query transfers its result, never the function.
    */
   readonly content: <P extends PageId>(page: P, locale: Locale) => Promise<PageContent<P>>;
+  /**
+   * The role catalog for this request's user, without HTTP; only for users
+   * who can assign roles. Like content, TanStack Query transfers the result.
+   */
+  readonly roles?: () => Promise<readonly RoleView[]>;
 }

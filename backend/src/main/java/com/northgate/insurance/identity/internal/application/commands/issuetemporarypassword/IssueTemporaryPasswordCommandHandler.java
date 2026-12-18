@@ -133,13 +133,16 @@ public class IssueTemporaryPasswordCommandHandler {
         var credentials = credentialsResult.get();
         Instant now = SecurityTimestamps.now(this.clock);
 
-        // 3. Throttle: one temporary password per reissue interval
+        // 3. Throttle: one temporary password per reissue interval. Only
+        // emailed ones count: an initial password (the identification number,
+        // set at user creation) lives longer than this TTL, so its computed
+        // issue time is in the future, and replacing it sends the first email.
         if (credentials.hasValidTemporaryPassword(now)) {
 
             Instant issuedAt = credentials.getTemporaryPasswordExpiresAt()
                     .minus(this.temporaryPasswordTtl);
 
-            if (now.isBefore(issuedAt.plus(this.reissueInterval))) {
+            if (!issuedAt.isAfter(now) && now.isBefore(issuedAt.plus(this.reissueInterval))) {
                 return Optional.empty();
             }
         }
