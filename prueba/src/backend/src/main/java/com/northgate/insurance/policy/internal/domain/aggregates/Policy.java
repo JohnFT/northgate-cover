@@ -15,6 +15,7 @@ import java.util.UUID;
 import com.northgate.insurance.policy.internal.domain.entities.CancellationRequest;
 import com.northgate.insurance.policy.internal.domain.entities.PolicyVersion;
 import com.northgate.insurance.policy.internal.domain.events.CancellationScheduled;
+import com.northgate.insurance.policy.internal.domain.events.EndorsementWithdrawn;
 import com.northgate.insurance.policy.internal.domain.events.CancellationWithdrawn;
 import com.northgate.insurance.policy.internal.domain.events.PolicyEndorsed;
 import com.northgate.insurance.policy.internal.domain.events.PolicyIssued;
@@ -96,7 +97,7 @@ public class Policy {
 
         validateCancellations();
 
-        long withdrawals = cancellations.stream()
+        long withdrawals = versions.stream().filter(v -> v.withdrawnAt() != null).count() + cancellations.stream()
                 .filter(CancellationRequest::isWithdrawn)
                 .count();
 
@@ -419,6 +420,12 @@ public class Policy {
         Objects.requireNonNull(today);
 
         rejectOutstandingCancellation(today);
+        // One pending endorsement at a time: every endorsement is rated against the version in force.
+        versions.stream().filter(v -> !v.isInitialVersion() && v.withdrawnAt() == null && v.effectiveDate().isAfter(today))
+                .max(Comparator.comparingLong(PolicyVersion::versionNumber)).ifPresent(v -> {
+                    throw new BusinessException(ErrorCode.ENDORSEMENT_ALREADY_SCHEDULED, "An endorsement is pending",
+                            Map.of("effectiveDate", v.effectiveDate().toString(), "versionNumber", v.versionNumber()));
+                });
 
         if (!getStatus(today).allowsEndorsement()) {
             throw new BusinessException(
@@ -552,6 +559,23 @@ public class Policy {
                 effectiveDate,
                 today,
                 "Cancellation");
+    }
+
+    public PolicyVersion withdrawEndorsement(long number, UserId actor, String reason, LocalDate today, Instant now) {
+        // The latest version still standing: withdrawn ones are skipped so that, after withdrawing it, an older
+        // pending endorsement (created before the one-pending rule) can be withdrawn too.
+        var v = versions.stream().filter(candidate -> candidate.withdrawnAt() == null)
+                .max(Comparator.comparingLong(PolicyVersion::versionNumber)).orElseThrow();
+        if (number != v.versionNumber() || v.isInitialVersion() || !v.effectiveDate().isAfter(today)) {
+            throw new BusinessException(ErrorCode.ENDORSEMENT_NOT_PENDING, "Only the latest pending endorsement can be withdrawn");
+        }
+        if (reason.isBlank()) throw new IllegalArgumentException("Withdrawal reason required");
+        var withdrawn = new PolicyVersion(number, v.insuredValue(), v.annualPremium(), v.effectiveDate(),
+                v.createdAt(), v.createdBy(), v.reason(), Objects.requireNonNull(now), Objects.requireNonNull(actor), reason.strip());
+        versions.set(versions.indexOf(v), withdrawn);
+        version = Math.incrementExact(version);
+        registerEvent(new EndorsementWithdrawn(UUID.randomUUID(), id.value(), version, now, number, v.effectiveDate(), actor, reason.strip()));
+        return withdrawn;
     }
 
     public CancellationRequest withdrawCancellation(

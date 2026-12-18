@@ -54,6 +54,9 @@ const command = (
     security,
     parameters: [
       policyId,
+      ...(result === 'WithdrawEndorsementResult'
+        ? [{ name: 'version', in: 'path', required: true, schema: integer }]
+        : []),
       ...(simulation ? [] : [idempotencyHeader]),
       csrfHeader,
       correlationHeader,
@@ -67,8 +70,8 @@ const command = (
       '404': problemResponse('Policy not found'),
       '409': problemResponse(
         simulation
-          ? 'Policy state conflict'
-          : 'Backend conflict: policy state, or Idempotency-Key reused with another body',
+          ? 'Policy state conflict including ENDORSEMENT_ALREADY_SCHEDULED'
+          : 'Backend conflict: ENDORSEMENT_ALREADY_SCHEDULED, ENDORSEMENT_NOT_PENDING, policy state, or Idempotency-Key reused with another body',
       ),
       '503': problemResponse('BACKEND_UNAVAILABLE or SESSION_STORE_UNAVAILABLE'),
     },
@@ -185,6 +188,13 @@ export const policiesOpenApi: OpenApiModuleDocs = {
       '200',
       'CancelPolicyResult',
     ),
+    '/api/policies/{id}/endorsements/{version}/withdraw': command(
+      'Withdraw a scheduled endorsement',
+      'POLICY_ENDORSE',
+      'WithdrawCancellationRequest',
+      '200',
+      'WithdrawEndorsementResult',
+    ),
     '/api/policies/{id}/cancellation/withdraw': command(
       'Withdraw a scheduled cancellation',
       'POLICY_WITHDRAW_CANCELLATION',
@@ -218,6 +228,9 @@ export const policiesOpenApi: OpenApiModuleDocs = {
     PolicyVersion: object({
       versionNumber: integer,
       previousVersionNumber: nullable(integer),
+      withdrawnAt: nullable(dateTime),
+      withdrawnBy: nullable(uuid),
+      withdrawalReason: nullable({ type: 'string' }),
       effectiveDate: date,
       insuredValue: money,
       annualPremium: money,
@@ -252,7 +265,14 @@ export const policiesOpenApi: OpenApiModuleDocs = {
       movementId: uuid,
       type: {
         type: 'string',
-        enum: ['ISSUE', 'ENDORSEMENT', 'CANCELLATION', 'CANCELLATION_REVERSAL', 'ADJUSTMENT'],
+        enum: [
+          'ISSUE',
+          'ENDORSEMENT',
+          'CANCELLATION',
+          'ENDORSEMENT_REVERSAL',
+          'CANCELLATION_REVERSAL',
+          'ADJUSTMENT',
+        ],
       },
       amount: money,
       effectiveDate: date,
@@ -328,6 +348,16 @@ export const policiesOpenApi: OpenApiModuleDocs = {
       status: { type: 'string' },
       effectiveDate: date,
       refund: { type: 'number' },
+      financialImpact: { type: 'number' },
+      currency: { type: 'string' },
+      aggregateVersion: integer,
+    }),
+    WithdrawEndorsementResult: object({
+      policyId: uuid,
+      versionNumber: integer,
+      status: { type: 'string' },
+      endorsementEffectiveDate: date,
+      reversalAmount: { type: 'number' },
       financialImpact: { type: 'number' },
       currency: { type: 'string' },
       aggregateVersion: integer,

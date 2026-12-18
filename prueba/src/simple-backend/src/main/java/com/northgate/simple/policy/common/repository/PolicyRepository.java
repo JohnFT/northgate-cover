@@ -42,7 +42,7 @@ public interface PolicyRepository extends JpaRepository<Policy, UUID> {
                     ORDER BY requested_at DESC LIMIT 1) c ON TRUE
                 LEFT JOIN LATERAL (
                     SELECT version_number, insured_value, annual_premium FROM simple.policy_versions
-                    WHERE policy_id = p.id AND effective_date <= :today
+                    WHERE policy_id = p.id AND withdrawn_at IS NULL AND effective_date <= :today
                     ORDER BY version_number DESC LIMIT 1) v ON TRUE
             ) x
             """;

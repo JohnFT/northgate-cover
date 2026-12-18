@@ -204,8 +204,8 @@ public class LedgerService implements LedgerServiceInterface {
                                     existing.cancellationId(),
                                     movement.cancellationId()));
 
-            case CANCELLATION_REVERSAL -> history.stream()
-                    .anyMatch(existing -> existing.type() == MovementType.CANCELLATION_REVERSAL
+            case ENDORSEMENT_REVERSAL, CANCELLATION_REVERSAL -> history.stream()
+                    .anyMatch(existing -> existing.type() == movement.type()
                             && Objects.equals(
                                     existing.relatedMovementId(),
                                     movement.relatedMovementId()));
@@ -265,8 +265,8 @@ public class LedgerService implements LedgerServiceInterface {
 
         switch (movement.type()) {
 
-            case CANCELLATION_REVERSAL ->
-                validateCancellationReversal(movement, related);
+            case ENDORSEMENT_REVERSAL, CANCELLATION_REVERSAL ->
+                validateReversal(movement, related);
 
             case ADJUSTMENT ->
                 validateAdjustment(movement, related);
@@ -276,11 +276,14 @@ public class LedgerService implements LedgerServiceInterface {
         }
     }
 
-    private void validateCancellationReversal(
+    private void validateReversal(
             PremiumMovement reversal,
             PremiumMovement original) {
 
-        if (original.type() != MovementType.CANCELLATION) {
+        if (reversal.type() == MovementType.ENDORSEMENT_REVERSAL) {
+            if (original.type() != MovementType.ENDORSEMENT || !Objects.equals(original.policyVersionNumber(), reversal.policyVersionNumber()))
+                throw new BusinessException(ErrorCode.INVALID_MOVEMENT_REFERENCE, "Endorsement reference mismatch");
+        } else if (original.type() != MovementType.CANCELLATION) {
             throw new BusinessException(
                     ErrorCode.INVALID_MOVEMENT_REFERENCE,
                     "Reversal must reference a cancellation movement");
@@ -300,7 +303,7 @@ public class LedgerService implements LedgerServiceInterface {
 
             throw new BusinessException(
                     ErrorCode.INVALID_MOVEMENT_REFERENCE,
-                    "Cancellation effective date mismatch");
+                    "Reversal effective date mismatch");
         }
 
         if (!reversal.amount().equals(

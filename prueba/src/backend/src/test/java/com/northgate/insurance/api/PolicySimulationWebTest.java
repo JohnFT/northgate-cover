@@ -68,7 +68,7 @@ class PolicySimulationWebTest {
         var cancel = new CancelPolicyCommandHandler(auth, repo, movements, reconciliation,
                 ledger, null, null, null, clock);
         var mvc = MockMvcBuilders.standaloneSetup(new PolicyCommandController(
-                endorse, cancel, null, actors, null, auth, null)).build();
+                endorse, cancel, null, null, actors, null, auth, null)).build();
         var path = "/api/policies/" + policy.getId();
         mvc.perform(post(path + "/endorsements/simulation").contentType(MediaType.APPLICATION_JSON)
                 .content("""

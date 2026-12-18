@@ -145,8 +145,11 @@ class ApiFlowTest extends PostgresTestBase {
         assertThat(endorsed.get("financialImpact").decimalValue())
                 .isEqualByComparingTo(simulation.get("financialImpact").decimalValue());
         assertThat(endorsed.get("policyVersionNumber").asInt()).isEqualTo(2);
-        call("/api/policies/" + policyId + "/endorsements/simulation", adminToken, preview)
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INSURED_VALUE_UNCHANGED"));
+        // One pending endorsement at a time: version 2 is scheduled, so another one is rejected.
+        call("/api/policies/" + policyId + "/endorsements/simulation", adminToken,
+                "{\"insuredValue\":650000,\"effectiveDate\":\"" + today.plusDays(10) + "\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ENDORSEMENT_ALREADY_SCHEDULED"));
 
         // Cancellation: refund of the premium in force on the effective date, negative movement.
         LocalDate cancelOn = today.plusDays(60);
@@ -210,6 +213,22 @@ class ApiFlowTest extends PostgresTestBase {
                 "simple.policy.premium.movements.registered@3.2",
                 "simple.policy.cancellation.withdrawn@4.1",
                 "simple.policy.premium.movements.registered@4.2");
+
+        // Withdraw the pending endorsement: version 2 never takes effect and its premium change is reversed.
+        call("/api/policies/" + policyId + "/endorsements/1/withdraw", adminToken, "{\"reason\":\"Mistake\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ENDORSEMENT_NOT_PENDING"));
+        var annulled = body(call("/api/policies/" + policyId + "/endorsements/2/withdraw", adminToken,
+                "{\"reason\":\"Entered by mistake\"}").andExpect(status().isOk()));
+        assertMatches(annulled, "WithdrawEndorsementResponse");
+        assertThat(annulled.get("financialImpact").decimalValue())
+                .isEqualByComparingTo(endorsed.get("financialImpact").decimalValue().negate());
+        var afterWithdrawal = read("/api/policies/" + policyId + "?asOf=" + effective, "PolicyDetails");
+        assertThat(afterWithdrawal.get("summary").get("currentVersionNumber").asLong()).isEqualTo(1);
+        assertThat(afterWithdrawal.get("versions").get(1).get("withdrawalReason").asString()).isEqualTo("Entered by mistake");
+        assertThat(afterWithdrawal.get("summary").get("netPremium").get("amount").decimalValue()).isEqualByComparingTo("2970.00");
+        var ledger = read("/api/policies/" + policyId + "/movements", "PageResponsePremiumMovement");
+        assertThat(ledger.get("content").valueStream().map(m -> m.get("type").asString()).toList())
+                .containsExactly("ISSUE", "ENDORSEMENT", "ENDORSEMENT_REVERSAL", "CANCELLATION", "CANCELLATION_REVERSAL");
     }
 
     @Test

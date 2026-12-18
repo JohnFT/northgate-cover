@@ -35,7 +35,7 @@ public class PolicyVersionMapper {
                 entity.getEffectiveDate(),
                 entity.getCreatedAt(),
                 new UserId(entity.getCreatedBy()),
-                entity.getReason());
+                entity.getReason(), entity.withdrawnAt, entity.withdrawnBy == null ? null : new UserId(entity.withdrawnBy), entity.withdrawalReason);
     }
 
     public PolicyVersionEntity toEntity(

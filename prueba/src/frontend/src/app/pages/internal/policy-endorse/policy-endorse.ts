@@ -1,3 +1,4 @@
+import { InfoNote } from '../../../shared/ui/info-note/info-note';
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -15,6 +16,7 @@ import { EndorseSimulationPanel } from './components/endorse-simulation-panel/en
 @Component({
   selector: 'app-policy-endorse',
   imports: [
+    InfoNote,
     PolicyLoadStatus,
     PageHeader,
     PolicyStrip,

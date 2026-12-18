@@ -8,5 +8,5 @@ import com.northgate.simple.shared.dto.MoneyResponse;
 
 public record PolicyVersionResponse(long versionNumber, Long previousVersionNumber, long aggregateVersion,
         MoneyResponse insuredValue, MoneyResponse annualPremium, LocalDate effectiveDate, String reason,
-        Instant createdAt, UUID createdBy) {
+        Instant createdAt, UUID createdBy, Instant withdrawnAt, UUID withdrawnBy, String withdrawalReason) {
 }

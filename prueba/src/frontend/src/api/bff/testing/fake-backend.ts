@@ -623,6 +623,28 @@ export class FakeBackend {
         });
     });
 
+    app.post('/api/policies/:id/endorsements/:version/withdraw', (req, res) => {
+      const policy = find(req, res);
+      if (!policy) {
+        return;
+      }
+      const latest = policy.summary['latestVersionNumber'] as number;
+      if (Number(req.params['version']) !== latest || latest < 2) {
+        problem(res, 409, 'ENDORSEMENT_NOT_PENDING');
+        return;
+      }
+      res.json({
+        policyId: policy.summary['policyId'],
+        versionNumber: latest,
+        endorsementEffectiveDate: '2027-03-01',
+        status: 'ACTIVE',
+        reversalAmount: -250.12,
+        financialImpact: -250.12,
+        currency: 'EUR',
+        aggregateVersion: nextVersion(policy),
+      });
+    });
+
     app.post('/api/policies/:id/cancel', (req, res) => {
       const policy = find(req, res);
       if (!policy) {

@@ -16,6 +16,7 @@ import type {
   PremiumMovement,
   PremiumMovementsQuery,
   WithdrawCancellationRequest,
+  WithdrawEndorsementResult,
   WithdrawCancellationResult,
 } from '@shared/contracts/policy.contract';
 import type { PoliciesRepository } from '../repositories/policies.repository';
@@ -74,6 +75,16 @@ export class PoliciesService {
     request: CancelPolicyRequest,
   ): Promise<CancelPolicyResult> {
     return this.policies.cancel(caller, policyId, idempotencyKey, request);
+  }
+
+  withdrawEndorsement(
+    caller: Caller,
+    policyId: string,
+    version: number,
+    idempotencyKey: string,
+    request: WithdrawCancellationRequest,
+  ): Promise<WithdrawEndorsementResult> {
+    return this.policies.withdrawEndorsement(caller, policyId, version, idempotencyKey, request);
   }
 
   withdrawCancellation(

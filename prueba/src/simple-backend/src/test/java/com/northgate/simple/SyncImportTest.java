@@ -87,6 +87,32 @@ class SyncImportTest extends PostgresTestBase {
                 java.math.BigDecimal.class, policyId)).isEqualByComparingTo("-175.07");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM cancellations WHERE policy_id = ?", Long.class, policyId))
                 .isEqualTo(1);
+
+        // The main backend withdraws a pending endorsement (its payload sends versionNumber as text).
+        UUID endorsementMovement = UUID.randomUUID();
+        String endorseOn = start.plusMonths(1).toString();
+        importEvent.execute(envelope("POLICY", policyId, 3, 1, 2, "policy.policy.endorsed", Map.of(
+                "policyId", policyId.toString(), "versionNumber", "2", "previousVersionNumber", "1",
+                "newInsuredValue", 150000, "newAnnualPremium", 315.00, "currency", "EUR",
+                "effectiveDate", endorseOn, "performedBy", agent.toString(), "reason", "Expansion")));
+        importEvent.execute(envelope("POLICY", policyId, 3, 2, 2, "policy.premium.movements.registered",
+                movement(endorsementMovement, "ENDORSEMENT", 96.33, endorseOn, null, 3)));
+        var withdrawn = envelope("POLICY", policyId, 4, 1, 2, "policy.endorsement.withdrawn", Map.of(
+                "policyId", policyId.toString(), "versionNumber", "2", "effectiveDate", endorseOn,
+                "withdrawnAt", "2026-12-18T12:00:00Z", "withdrawnBy", agent.toString(),
+                "withdrawalReason", "Entered by mistake"));
+        assertThat(importEvent.execute(withdrawn)).isTrue();
+        assertThat(importEvent.execute(withdrawn)).as("redelivery").isFalse();
+        importEvent.execute(envelope("POLICY", policyId, 4, 2, 2, "policy.premium.movements.registered",
+                movement(UUID.randomUUID(), "ENDORSEMENT_REVERSAL", -96.33, endorseOn, endorsementMovement, 4)));
+
+        assertThat(jdbc.queryForMap("SELECT withdrawal_reason, withdrawn_by FROM policy_versions "
+                + "WHERE policy_id = ? AND version_number = 2", policyId))
+                .containsEntry("withdrawal_reason", "Entered by mistake").containsEntry("withdrawn_by", agent);
+        assertThat(jdbc.queryForObject("SELECT version FROM policies WHERE id = ?", Long.class, policyId))
+                .isEqualTo(4L);
+        assertThat(jdbc.queryForObject("SELECT sum(amount) FROM premium_movements WHERE policy_id = ? "
+                + "AND type LIKE 'ENDORSEMENT%'", java.math.BigDecimal.class, policyId)).isEqualByComparingTo("0");
     }
 
     @Test
@@ -134,6 +160,24 @@ class SyncImportTest extends PostgresTestBase {
         assertThat(back.eventId()).isEqualTo(envelope.eventId());
         assertThat(back.aggregateVersion()).isEqualTo(3);
         assertThat(back.payload().get("reviewReason").asString()).isEqualTo("ok");
+    }
+
+    private Map<String, Object> movement(UUID id, String type, double amount, String effectiveDate, UUID related,
+            long version) {
+        var m = new java.util.HashMap<String, Object>();
+        m.put("movementId", id.toString());
+        m.put("policyId", policyId.toString());
+        m.put("type", type);
+        m.put("amount", amount);
+        m.put("currency", "EUR");
+        m.put("effectiveDate", effectiveDate);
+        m.put("createdAt", "2026-12-18T12:00:00Z");
+        m.put("performedBy", agent.toString());
+        m.put("reason", "r");
+        m.put("policyVersionNumber", 2);
+        m.put("relatedMovementId", related == null ? null : related.toString());
+        m.put("aggregateVersion", version);
+        return Map.of("policyId", policyId.toString(), "movementCount", 1, "movements", java.util.List.of(m));
     }
 
     private EventEnvelope envelope(String type, UUID aggregateId, long version, int sequence, int count,

@@ -5,16 +5,16 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import org.hibernate.annotations.Immutable;
+
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.IdClass;
 import jakarta.persistence.Table;
 
-/** A contractual version of a policy. Never changed once written. */
+/** A contractual version of a policy. Only withdrawal metadata may change. */
 @Entity
-@Immutable
+
 @IdClass(PolicyVersionId.class)
 @Table(name = "policy_versions")
 public class PolicyVersion {
@@ -30,6 +30,22 @@ public class PolicyVersion {
     private Instant createdAt;
     private UUID createdBy;
     private long aggregateVersion = 1;
+
+    private Instant withdrawnAt;
+    private UUID withdrawnBy;
+    private String withdrawalReason;
+
+    public void withdraw(Instant at, UUID by, String reason) {
+        if (withdrawnAt == null) {
+            this.withdrawnAt = at;
+            this.withdrawnBy = by;
+            this.withdrawalReason = reason;
+        }
+    }
+
+    public Instant withdrawnAt() { return withdrawnAt; }
+    public UUID withdrawnBy() { return withdrawnBy; }
+    public String withdrawalReason() { return withdrawalReason; }
 
     protected PolicyVersion() {
     }

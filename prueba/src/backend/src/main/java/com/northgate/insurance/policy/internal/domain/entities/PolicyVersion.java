@@ -14,7 +14,11 @@ public record PolicyVersion(long versionNumber,
         LocalDate effectiveDate,
         Instant createdAt,
         UserId createdBy,
-        String reason) {
+        String reason, Instant withdrawnAt, UserId withdrawnBy, String withdrawalReason) {
+    public PolicyVersion(long versionNumber, InsuredValue insuredValue, Money annualPremium,
+            LocalDate effectiveDate, Instant createdAt, UserId createdBy, String reason) {
+        this(versionNumber, insuredValue, annualPremium, effectiveDate, createdAt, createdBy, reason, null, null, null);
+    }
 
     public PolicyVersion {
 
@@ -59,6 +63,6 @@ public record PolicyVersion(long versionNumber,
 
         Objects.requireNonNull(date);
 
-        return !date.isBefore(effectiveDate);
+        return withdrawnAt == null && !date.isBefore(effectiveDate);
     }
 }

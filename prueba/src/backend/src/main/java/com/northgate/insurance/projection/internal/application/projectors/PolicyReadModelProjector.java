@@ -12,6 +12,7 @@ import com.northgate.insurance.projection.internal.application.models.ProjectedE
 import com.northgate.insurance.projection.internal.application.models.ProjectionConsumer;
 import com.northgate.insurance.projection.internal.application.models.VersionStamp;
 import com.northgate.insurance.projection.internal.application.models.payloads.CancellationScheduledPayload;
+import com.northgate.insurance.projection.internal.application.models.payloads.EndorsementWithdrawnPayload;
 import com.northgate.insurance.projection.internal.application.models.payloads.CancellationWithdrawnPayload;
 import com.northgate.insurance.projection.internal.application.models.payloads.PolicyEndorsedPayload;
 import com.northgate.insurance.projection.internal.application.models.payloads.PolicyIssuedPayload;
@@ -97,6 +98,14 @@ public final class PolicyReadModelProjector implements AggregateVersionProjector
 
             case CANCELLATION_SCHEDULED -> cancellationScheduled(lifecycle, financial, movementsPayload, stamp);
 
+            case ENDORSEMENT_WITHDRAWN -> {
+                var payload = payloadReader.read(lifecycle, EndorsementWithdrawnPayload.class);
+                requireSamePolicy(lifecycle.aggregateId(), payload.policyId(), lifecycle);
+                var currency = movementsCurrency(movementsPayload);
+                var rows = movements(payload.policyId(), currency, movementsPayload, financial, stamp);
+                repository.applyVersion(new PolicyVersionChange(payload.policyId(), currency, stamp,
+                        null, null, rows, total(rows, currency), payload));
+            }
             case CANCELLATION_WITHDRAWN -> cancellationWithdrawn(lifecycle, financial, movementsPayload, stamp);
 
             default -> throw new ProjectionIntegrityException(
@@ -250,7 +259,7 @@ public final class PolicyReadModelProjector implements AggregateVersionProjector
                 newVersion,
                 cancellation,
                 movements,
-                total(movements, currency)));
+                total(movements, currency), null));
     }
 
     private static List<PremiumMovementRecord> movements(

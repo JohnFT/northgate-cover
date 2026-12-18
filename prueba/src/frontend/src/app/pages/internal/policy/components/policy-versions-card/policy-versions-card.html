@@ -10,7 +10,7 @@
   <h2 class="text-xl font-semibold tracking-tight">{{ x.versions }}</h2>
   <p class="mb-4 text-muted">{{ x.versionsHint }}</p>
   @for (v of d.versions; track v.versionNumber) {
-    <div class="mt-3 rounded-lg border border-line px-4 py-3">
+    <div [class.opacity-60]="!!v.withdrawnAt" class="mt-3 rounded-lg border border-line px-4 py-3">
       <div class="flex flex-wrap justify-between gap-1">
         <strong>{{ x.version | fill: { n: v.versionNumber } }}</strong><span
           class="text-sm text-muted"
@@ -18,7 +18,23 @@
         >
       </div>
       <p class="my-1">{{ v.insuredValue | money: f }} · {{ v.annualPremium | money: f }}</p>
-      <span class="text-sm text-muted">{{ u[store.versionStatus(s, v)] }}</span>
+      @if (v.withdrawnAt) {
+        <p class="flex flex-wrap items-center gap-2 text-sm text-muted">
+          <span class="chip">{{ u.voided }}</span>
+          {{ v.withdrawnAt | day: f }} · {{ v.withdrawalReason }}
+        </p>
+      } @else {
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-sm text-muted">{{ u[store.versionStatus(s, v)] }}</span>
+          @if (c.permissions.endorsePolicy && store.pending() === v) {
+            <a
+              class="link text-sm"
+              [routerLink]="['/policies', s.policyId, 'endorsements', v.versionNumber, 'withdraw']"
+              >{{ u.withdrawEndorsement }}</a
+            >
+          }
+        </div>
+      }
     </div>
   }
 </aside>

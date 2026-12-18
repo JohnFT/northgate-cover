@@ -1014,6 +1014,67 @@ paths:
       summary: Simulate endorsements
       tags:
       - Policies
+  /api/policies/{id}/endorsements/{versionNumber}/withdraw:
+    post:
+      description: Withdraws a endorsement that is not yet effective; the premium
+        change is reversed by a compensating ENDORSEMENT_REVERSAL movement. Requires
+        POLICY_ENDORSE.
+      operationId: withdrawEndorsement
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: versionNumber
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: UUID v4 identifying this command; reuse it unchanged on retries
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawEndorsementRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithdrawEndorsementResponse"
+          description: Endorsement withdrawn
+          headers:
+            Idempotency-Replayed:
+              $ref: "#/components/headers/Idempotency-Replayed"
+              style: simple
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: Withdraw a scheduled endorsement
+      tags:
+      - Policies
   /api/policies/{id}/movements:
     get:
       description: "Immutable financial movement history of a policy, in ledger order\
@@ -2788,6 +2849,14 @@ components:
           type: integer
           format: int64
           example: 2
+        withdrawalReason:
+          type: string
+        withdrawnAt:
+          type: string
+          format: date-time
+        withdrawnBy:
+          type: string
+          format: uuid
       required:
       - aggregateVersion
       - annualPremium
@@ -2798,6 +2867,9 @@ components:
       - previousVersionNumber
       - reason
       - versionNumber
+      - withdrawalReason
+      - withdrawnAt
+      - withdrawnBy
     PremiumMovement:
       type: object
       description: "Immutable ledger movement. Charges are positive, refunds negative.\
@@ -2847,6 +2919,7 @@ components:
           - ENDORSEMENT
           - CANCELLATION
           - CANCELLATION_REVERSAL
+          - ENDORSEMENT_REVERSAL
           - ADJUSTMENT
       required:
       - aggregateVersion
@@ -3505,6 +3578,47 @@ components:
       - policyId
       - reversalAmount
       - status
+    WithdrawEndorsementRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - reason
+    WithdrawEndorsementResponse:
+      type: object
+      properties:
+        aggregateVersion:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        endorsementEffectiveDate:
+          type: string
+          format: date
+        financialImpact:
+          type: number
+        policyId:
+          type: string
+          format: uuid
+        reversalAmount:
+          type: number
+        status:
+          type: string
+        versionNumber:
+          type: integer
+          format: int64
+      required:
+      - aggregateVersion
+      - currency
+      - endorsementEffectiveDate
+      - financialImpact
+      - policyId
+      - reversalAmount
+      - status
+      - versionNumber
   securitySchemes:
     bearerAuth:
       bearerFormat: JWT

@@ -2,6 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   afterNextRender,
+  computed,
   DestroyRef,
   inject,
   Injectable,
@@ -96,6 +97,19 @@ export class PolicyDetailsStore {
     if (!this.browser || !n) return null;
     return readPeriod(this.id, n);
   }
+  /** The pending endorsement: the latest version not withdrawn, when it takes effect after the as-of date. */
+  readonly pending = computed(() => {
+    const d = this.details();
+    const latest = d?.versions
+      .filter((v) => !v.withdrawnAt)
+      .reduce<PolicyVersion | null>(
+        (a, v) => (!a || v.versionNumber > a.versionNumber ? v : a),
+        null,
+      );
+    return latest && d && latest.versionNumber > 1 && latest.effectiveDate > d.summary.asOf
+      ? latest
+      : null;
+  });
   versionStatus(s: PolicySummary, v: PolicyVersion) {
     if (s.currentVersionNumber === v.versionNumber) return 'currentVersion';
     const covered = !s.scheduledCancellationDate || v.effectiveDate < s.scheduledCancellationDate;

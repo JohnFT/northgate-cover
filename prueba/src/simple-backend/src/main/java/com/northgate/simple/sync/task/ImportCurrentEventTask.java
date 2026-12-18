@@ -114,6 +114,11 @@ public class ImportCurrentEventTask implements ImportCurrentEventTaskInterface {
                         text(p, "reason"), instant(p, "requestedAt"), uuid(p, "requestedBy"), null, null, null));
                 policy(id).syncVersion(version);
             }
+            case "policy.endorsement.withdrawn" -> {
+                versions.findById(new com.northgate.simple.policy.common.entity.PolicyVersionId(id, p.get("versionNumber").asInt()))
+                        .orElseThrow().withdraw(instant(p, "withdrawnAt"), uuid(p, "withdrawnBy"), text(p, "withdrawalReason"));
+                policy(id).syncVersion(version);
+            }
             case "policy.cancellation.withdrawn" -> {
                 cancellations.findById(uuid(p, "cancellationId")).orElseThrow(() -> missing("cancellation", id))
                         .withdraw(instant(p, "withdrawnAt"), uuid(p, "withdrawnBy"), text(p, "withdrawalReason"));

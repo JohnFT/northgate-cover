@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.northgate.insurance.policy.internal.domain.events.CancellationScheduled;
+import com.northgate.insurance.policy.internal.domain.events.EndorsementWithdrawn;
 import com.northgate.insurance.policy.internal.domain.events.CancellationWithdrawn;
 import com.northgate.insurance.policy.internal.domain.events.PolicyEndorsed;
 import com.northgate.insurance.policy.internal.domain.events.PolicyIssued;
@@ -33,6 +34,8 @@ public class PolicyAuditEventMapper
             case CancellationScheduled scheduled ->
                 mapCancellationScheduled(scheduled);
 
+            case EndorsementWithdrawn withdrawn ->
+                mapEndorsementWithdrawn(withdrawn);
             case CancellationWithdrawn withdrawn ->
                 mapCancellationWithdrawn(withdrawn);
             case PolicyPremiumMovementsRegistered registered ->
@@ -192,6 +195,22 @@ public class PolicyAuditEventMapper
                 Map.of(
                         "cancellationId",
                         event.cancellationId().toString(),
+
+                        "effectiveDate",
+                        event.effectiveDate().toString()));
+    }
+
+    private AuditEvent mapEndorsementWithdrawn(
+            EndorsementWithdrawn event) {
+
+        return createAuditEvent(
+                event,
+                "ENDORSEMENT_WITHDRAWN",
+                event.performedBy(),
+                event.reason(),
+                Map.of(
+                        "versionNumber",
+                        Long.toString(event.versionNumber()),
 
                         "effectiveDate",
                         event.effectiveDate().toString()));

@@ -24,6 +24,34 @@
       }
       @if (cmd.done()) {
         <app-endorse-result [content]="c" [details]="d" [cmd]="cmd" (retry)="cmd.refresh($event)" />
+      } @else if (store.pending(); as pending) {
+        <!-- One pending endorsement at a time: withdraw it or wait until it takes effect. -->
+        <info-note data-testid="pending-endorsement">
+          {{
+            u.pendingEndorsement
+              | fill: { date: (pending.effectiveDate | day: f), n: pending.versionNumber }
+          }}
+        </info-note>
+        <footer class="mt-5 flex flex-wrap justify-end gap-4">
+          <a
+            class="btn border-ink px-5 py-2.5"
+            [routerLink]="['/policies', s.policyId, 'endorsements', pending.versionNumber]"
+            >{{ t.detail.version | fill: { n: pending.versionNumber } }}</a
+          >
+          @if (c.permissions.endorsePolicy) {
+            <a
+              class="btn btn-primary px-5 py-2.5"
+              [routerLink]="[
+                '/policies',
+                s.policyId,
+                'endorsements',
+                pending.versionNumber,
+                'withdraw',
+              ]"
+              >{{ u.withdrawEndorsement }}</a
+            >
+          }
+        </footer>
       } @else if (!cmd.allowed()) {
         <p class="alert">{{ o.closed }}</p>
       } @else {

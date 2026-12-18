@@ -12,7 +12,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
         + "Corrections are new compensating movements, never edits.")
 public record PremiumMovementResponse(
         UUID movementId,
-        @Schema(allowableValues = { "ISSUE", "ENDORSEMENT", "CANCELLATION", "CANCELLATION_REVERSAL", "ADJUSTMENT" })
+        @Schema(allowableValues = { "ISSUE", "ENDORSEMENT", "CANCELLATION", "CANCELLATION_REVERSAL", "ENDORSEMENT_REVERSAL", "ADJUSTMENT" })
         String type,
         @Schema(description = "Signed amount (actual-day proration, inclusive dates)") MoneyResponse amount,
         LocalDate effectiveDate,

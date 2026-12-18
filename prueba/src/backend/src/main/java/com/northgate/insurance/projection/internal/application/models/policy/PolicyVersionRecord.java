@@ -25,7 +25,23 @@ public record PolicyVersionRecord(
         String reason,
         long aggregateVersion,
         UUID eventId,
+        Instant projectedAt, Instant withdrawnAt, UUID withdrawnBy, String withdrawalReason) {
+    public PolicyVersionRecord(
+        UUID policyId,
+        long versionNumber,
+        Long previousVersionNumber,
+        Money insuredValue,
+        Money annualPremium,
+        LocalDate effectiveDate,
+        Instant createdAt,
+        UUID createdBy,
+        String reason,
+        long aggregateVersion,
+        UUID eventId,
         Instant projectedAt) {
+        this(policyId, versionNumber, previousVersionNumber, insuredValue, annualPremium, effectiveDate, createdAt, createdBy, reason, aggregateVersion, eventId, projectedAt, null, null, null);
+    }
+
 
     public PolicyVersionRecord {
         Objects.requireNonNull(policyId, "Policy ID is required");
@@ -52,6 +68,6 @@ public record PolicyVersionRecord(
     }
 
     public boolean isEffectiveOn(LocalDate date) {
-        return !date.isBefore(effectiveDate);
+        return withdrawnAt == null && !date.isBefore(effectiveDate);
     }
 }

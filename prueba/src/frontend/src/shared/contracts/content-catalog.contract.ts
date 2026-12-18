@@ -143,6 +143,7 @@ export interface Catalog {
       };
       readonly breadcrumbs: {
         readonly withdraw: string;
+        readonly withdrawEndorsement: string;
         readonly endorsement: string;
         readonly movement: string;
         readonly endorse: string;
@@ -520,6 +521,14 @@ export interface Catalog {
         readonly scheduledLead: string;
         readonly scheduledHint: string;
         readonly versions: string;
+        readonly withdrawEndorsement: string;
+        readonly voided: string;
+        readonly enteredMistake: string;
+        readonly confirmEndorsementWithdrawal: string;
+        readonly pendingEndorsement: string;
+        readonly withdrawEndorsementLead: string;
+        readonly withdrawEndorsementNote: string;
+        readonly withdrawEndorsementDone: string;
         readonly withdrawLead: string;
         readonly withdrawHint: string;
         readonly date: string;
@@ -679,6 +688,8 @@ export interface Catalog {
           readonly INSURED_VALUE_UNCHANGED: string;
           readonly INVALID_INSURED_VALUE: string;
           readonly POLICY_NOT_ACTIVE: string;
+          readonly ENDORSEMENT_ALREADY_SCHEDULED: string;
+          readonly ENDORSEMENT_NOT_PENDING: string;
           readonly CANCELLATION_ALREADY_SCHEDULED: string;
           readonly CANCELLATION_NOT_SCHEDULED: string;
           readonly CANCELLATION_ALREADY_EFFECTIVE: string;

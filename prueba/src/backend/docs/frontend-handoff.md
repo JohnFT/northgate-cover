@@ -138,6 +138,7 @@ Legend:
 | POST | `/api/policies/{id}/endorsements` | ✔ | POLICY_ENDORSE | ADMIN, AGENT | `EndorsePolicyRequest` | 201 `EndorsePolicyResponse` + `Location` |
 | POST | `/api/policies/{id}/cancel` | ✔ | POLICY_CANCEL | ADMIN, AGENT | `CancelPolicyRequest` | 200 `CancelPolicyResponse` |
 | POST | `/api/policies/{id}/cancellation/withdraw` | ✔ | POLICY_WITHDRAW_CANCELLATION | ADMIN, AGENT | `WithdrawCancellationRequest` | 200 `WithdrawCancellationResponse` |
+| POST | `/api/policies/{id}/endorsements/{versionNumber}/withdraw` | ✔ | POLICY_ENDORSE | ADMIN, AGENT | `WithdrawEndorsementRequest` | 200 `WithdrawEndorsementResponse` |
 
 ### Operations (ADMIN only)
 
@@ -277,6 +278,7 @@ The cancellation (`PolicyDetails.latestCancellation.status`) is `SCHEDULED`, `WI
 | `ENDORSEMENT` | ± prorated difference | An endorsement changing the insured value |
 | `CANCELLATION` | − refund | Scheduling a cancellation |
 | `CANCELLATION_REVERSAL` | + reverses the refund | Withdrawing a scheduled cancellation (`relatedMovementId` points to the reversed movement) |
+| `ENDORSEMENT_REVERSAL` | opposite of the endorsement's amount | Withdrawing a pending endorsement (`relatedMovementId` points to the reversed `ENDORSEMENT`; same `policyVersionNumber`) |
 | `ADJUSTMENT` | ± | Defined in the ledger model, but **no current API produces it**. Render it generically. |
 
 Movements are immutable. Corrections are new compensating movements. `PolicySummary.netPremium` is the sum of
@@ -328,7 +330,7 @@ Codes a client can receive, from `HttpErrorMapper` after sanitization:
 | 401 | `AUTHENTICATION_FAILED` | Refresh once, then go to login |
 | 403 | `ACCESS_DENIED`, `USER_INACTIVE`, `CREDENTIALS_LOCKED` | "Not allowed" page or message |
 | 404 | `QUOTE_NOT_FOUND`, `POLICY_NOT_FOUND`, `RESOURCE_NOT_FOUND` | For read models right after a command: "not projected yet" (section 6) |
-| 409 | `QUOTE_EXPIRED`, `QUOTE_ALREADY_ISSUED`, `QUOTE_REVIEW_REQUIRED`, `QUOTE_REJECTED`, `QUOTE_REVIEW_NOT_PENDING`, `POLICY_ALREADY_EXISTS`, `POLICY_START_DATE_IN_PAST`, `POLICY_NOT_ACTIVE`, `CANCELLATION_ALREADY_SCHEDULED`, `CANCELLATION_NOT_SCHEDULED`, `CANCELLATION_ALREADY_EFFECTIVE`, `IDEMPOTENCY_CONFLICT`, `CONCURRENT_MODIFICATION`, `OUTBOX_MESSAGE_NOT_FAILED`, `OUTBOX_MESSAGE_NOT_REPLAYABLE` | Explain the state conflict. For `CONCURRENT_MODIFICATION`, reload and retry with a **new** idempotency key. |
+| 409 | `QUOTE_EXPIRED`, `QUOTE_ALREADY_ISSUED`, `QUOTE_REVIEW_REQUIRED`, `QUOTE_REJECTED`, `QUOTE_REVIEW_NOT_PENDING`, `POLICY_ALREADY_EXISTS`, `POLICY_START_DATE_IN_PAST`, `POLICY_NOT_ACTIVE`, `CANCELLATION_ALREADY_SCHEDULED`, `CANCELLATION_NOT_SCHEDULED`, `ENDORSEMENT_ALREADY_SCHEDULED`, `ENDORSEMENT_NOT_PENDING`, `CANCELLATION_ALREADY_EFFECTIVE`, `IDEMPOTENCY_CONFLICT`, `CONCURRENT_MODIFICATION`, `OUTBOX_MESSAGE_NOT_FAILED`, `OUTBOX_MESSAGE_NOT_REPLAYABLE` | Explain the state conflict. For `CONCURRENT_MODIFICATION`, reload and retry with a **new** idempotency key. |
 | 500 / 503 | `INTERNAL_SERVER_ERROR`, `SERVICE_UNAVAILABLE` | Generic error with `correlationId` |
 
 Identity codes such as `USER_ALREADY_EXISTS` or `ROLE_ALREADY_ASSIGNED` belong to operations with no HTTP
@@ -497,6 +499,7 @@ The server enforces all of these. Mirror them only for better form feedback.
 | Issuance | Once per quote (409 `POLICY_ALREADY_EXISTS`); the quote must be OPEN and not expired (409 `QUOTE_EXPIRED`), and its start date must not be in the past (409 `POLICY_START_DATE_IN_PAST`). An agent should issue before the start date passes. |
 | Coverage | 12 months from the quote start date, end date inclusive |
 | Endorsement and cancellation | The policy must be in force today (409 `POLICY_NOT_ACTIVE`); a new insured value must differ (400 `INSURED_VALUE_UNCHANGED`) |
+| Endorsement | One pending (effective after today, not withdrawn) at a time (409 `ENDORSEMENT_ALREADY_SCHEDULED`), so every endorsement is rated against the version in force. The pending one can be withdrawn before it takes effect (409 `ENDORSEMENT_NOT_PENDING` otherwise); the version keeps `withdrawnAt`/`withdrawalReason`, never applies, and an `ENDORSEMENT_REVERSAL` movement cancels its premium change |
 | Cancellation | One outstanding at a time (409 `CANCELLATION_ALREADY_SCHEDULED`) |
 | Withdrawal | Only before the effective date (409 `CANCELLATION_ALREADY_EFFECTIVE`, or `CANCELLATION_NOT_SCHEDULED`) |
 | Reasons | Every command needs a non-blank `reason` (≤ 500 characters), which is stored in the audit log |
@@ -837,7 +840,7 @@ Immutable ledger movement. Charges are positive, refunds negative. Corrections a
 | `policyVersionNumber` | integer (int64) |  | Policy version the movement belongs to, if any |
 | `reason` | string |  |  |
 | `relatedMovementId` | string (uuid) |  | Movement compensated or reversed by this one |
-| `type` | string enum: ISSUE, ENDORSEMENT, CANCELLATION, CANCELLATION_REVERSAL, ADJUSTMENT |  |  |
+| `type` | string enum: ISSUE, ENDORSEMENT, CANCELLATION, ENDORSEMENT_REVERSAL, CANCELLATION_REVERSAL, ADJUSTMENT |  |  |
 
 #### `ProblemDetail`
 

@@ -178,6 +178,14 @@ public class PolicyReadModelRepositoryAdapter
         updateDetails(change);
 
         change.endorsement().ifPresent(this::insertVersion);
+        var withdrawal = change.withdrawal();
+        if (withdrawal != null && jdbcTemplate.update("""
+                UPDATE read_model.policy_version_view SET withdrawn_at = ?, withdrawn_by = ?, withdrawal_reason = ?
+                WHERE policy_id = ? AND version_number = ? AND withdrawn_at IS NULL
+                """, java.sql.Timestamp.from(withdrawal.withdrawnAt()), withdrawal.withdrawnBy(),
+                withdrawal.withdrawalReason(), change.policyId(), withdrawal.versionNumber()) != 1) {
+            throw new IllegalStateException("Missing pending endorsement");
+        }
 
         insertMovements(change.movements());
     }
@@ -398,7 +406,7 @@ public class PolicyReadModelRepositoryAdapter
     public List<PolicyVersionRecord> findVersions(UUID policyId) {
 
         return jdbcTemplate.query(
-                "SELECT " + VERSION_COLUMNS + " FROM read_model.policy_version_view"
+                "SELECT " + VERSION_COLUMNS + ", withdrawn_at, withdrawn_by, withdrawal_reason FROM read_model.policy_version_view"
                         + " WHERE policy_id = ? ORDER BY version_number",
                 PolicyEntityMapper.VERSION_ROW_MAPPER,
                 policyId)
@@ -415,7 +423,7 @@ public class PolicyReadModelRepositoryAdapter
         }
 
         return namedJdbcTemplate.query(
-                "SELECT " + VERSION_COLUMNS + " FROM read_model.policy_version_view"
+                "SELECT " + VERSION_COLUMNS + ", withdrawn_at, withdrawn_by, withdrawal_reason FROM read_model.policy_version_view"
                         + " WHERE policy_id IN (:policyIds) ORDER BY policy_id, version_number",
                 new MapSqlParameterSource("policyIds", policyIds),
                 PolicyEntityMapper.VERSION_ROW_MAPPER)
@@ -438,7 +446,7 @@ public class PolicyReadModelRepositoryAdapter
         var content = jdbcTemplate.query(
                 "SELECT " + MOVEMENT_COLUMNS + " FROM read_model.premium_movement_view"
                         + " WHERE policy_id = ?"
-                        + " ORDER BY aggregate_version, created_at, movement_id LIMIT ? OFFSET ?",
+                        + " ORDER BY effective_date, created_at, aggregate_version, movement_id LIMIT ? OFFSET ?",
                 PolicyEntityMapper.MOVEMENT_ROW_MAPPER,
                 policyId,
                 page.size(),

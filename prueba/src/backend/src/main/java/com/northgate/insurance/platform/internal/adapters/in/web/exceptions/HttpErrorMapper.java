@@ -89,6 +89,7 @@ public final class HttpErrorMapper {
                     POLICY_ALREADY_EXISTS,
                     POLICY_START_DATE_IN_PAST,
                     POLICY_NOT_ACTIVE,
+                    ENDORSEMENT_ALREADY_SCHEDULED, ENDORSEMENT_NOT_PENDING,
                     CANCELLATION_ALREADY_SCHEDULED,
                     CANCELLATION_NOT_SCHEDULED,
                     CANCELLATION_ALREADY_EFFECTIVE,

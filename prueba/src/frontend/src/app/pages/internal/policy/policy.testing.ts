@@ -134,7 +134,11 @@ async function open(
         totalPages: 1,
       });
   }
-  if (!route || route.startsWith('/movements/') || route.startsWith('/endorsements/'))
+  if (
+    !route ||
+    route.startsWith('/movements/') ||
+    (route.startsWith('/endorsements/') && !route.endsWith('/withdraw'))
+  )
     http
       .expectOne((r) => r.url === MOVEMENTS)
       .flush({ content: ledger, page: 0, size: 10, totalElements: ledger.length, totalPages: 1 });

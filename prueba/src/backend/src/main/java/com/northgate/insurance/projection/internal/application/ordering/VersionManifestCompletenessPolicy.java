@@ -111,6 +111,7 @@ public final class VersionManifestCompletenessPolicy
                         ProjectedEventKind.POLICY_ISSUED, movements,
                         ProjectedEventKind.POLICY_ENDORSED, movements,
                         ProjectedEventKind.CANCELLATION_SCHEDULED, movements,
+                        ProjectedEventKind.ENDORSEMENT_WITHDRAWN, movements,
                         ProjectedEventKind.CANCELLATION_WITHDRAWN, movements));
     }
 

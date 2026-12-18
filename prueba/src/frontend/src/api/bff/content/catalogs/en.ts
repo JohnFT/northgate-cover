@@ -170,6 +170,7 @@ export const en: Catalog = {
       },
       breadcrumbs: {
         withdraw: 'Withdraw cancellation',
+        withdrawEndorsement: 'Withdraw endorsement',
         endorsement: 'Endorsement details',
         movement: 'Movement details',
         endorse: 'Create endorsement',
@@ -551,6 +552,18 @@ export const en: Catalog = {
         scheduledLead: 'The cancellation for {name} is scheduled to take effect on {date}.',
         scheduledHint: 'The policy for {name} is scheduled for cancellation.',
         versions: 'View versions',
+        withdrawEndorsement: 'Withdraw endorsement',
+        voided: 'Withdrawn',
+        enteredMistake: 'Entered by mistake',
+        confirmEndorsementWithdrawal: 'I confirm withdrawal of the scheduled endorsement.',
+        pendingEndorsement:
+          'An endorsement is already scheduled for {date} (version {n}). Withdraw it or wait until it takes effect.',
+        withdrawEndorsementLead:
+          'Withdraw the scheduled endorsement of {name} before it takes effect.',
+        withdrawEndorsementNote:
+          'The version will never take effect and a compensating movement for the opposite amount is recorded. Existing movements are not changed.',
+        withdrawEndorsementDone:
+          'Version {n} is withdrawn. Compensating movement recorded: {amount}.',
         withdrawLead: 'Withdraw the scheduled cancellation for {name} and keep the policy active.',
         withdrawHint: 'Details of the scheduled cancellation you are about to withdraw.',
         date: 'Scheduled effective date',
@@ -710,6 +723,8 @@ export const en: Catalog = {
           INSURED_VALUE_UNCHANGED: 'The new insured value must differ from the current one.',
           INVALID_INSURED_VALUE: 'The insured value is outside the market limits.',
           POLICY_NOT_ACTIVE: 'The policy is not in force today.',
+          ENDORSEMENT_ALREADY_SCHEDULED: 'An endorsement is already scheduled.',
+          ENDORSEMENT_NOT_PENDING: 'This endorsement is no longer pending.',
           CANCELLATION_ALREADY_SCHEDULED: 'A cancellation is already scheduled.',
           CANCELLATION_NOT_SCHEDULED: 'There is no scheduled cancellation to withdraw.',
           CANCELLATION_ALREADY_EFFECTIVE: 'The cancellation has already taken effect.',
@@ -730,6 +745,7 @@ export const en: Catalog = {
             ISSUE: 'Issue',
             ENDORSEMENT: 'Endorsement',
             CANCELLATION: 'Cancellation refund',
+            ENDORSEMENT_REVERSAL: 'Endorsement reversal',
             CANCELLATION_REVERSAL: 'Refund reversal',
             ADJUSTMENT: 'Adjustment',
           },

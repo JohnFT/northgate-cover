@@ -22,7 +22,12 @@ export type PolicyStatus = (typeof POLICY_STATUSES)[number];
 export type PolicyCancellationStatus = 'SCHEDULED' | 'EFFECTIVE' | 'WITHDRAWN';
 
 export type PremiumMovementType =
-  'ISSUE' | 'ENDORSEMENT' | 'CANCELLATION' | 'CANCELLATION_REVERSAL' | 'ADJUSTMENT';
+  | 'ISSUE'
+  | 'ENDORSEMENT'
+  | 'CANCELLATION'
+  | 'ENDORSEMENT_REVERSAL'
+  | 'CANCELLATION_REVERSAL'
+  | 'ADJUSTMENT';
 
 /**
  * A projected policy evaluated for `asOf` (read model). It may lag behind a
@@ -59,6 +64,9 @@ export interface PolicySummary {
 /** An immutable policy version (issue or endorsement). */
 export interface PolicyVersion {
   readonly versionNumber: number;
+  readonly withdrawnAt?: string | null;
+  readonly withdrawnBy?: string | null;
+  readonly withdrawalReason?: string | null;
   readonly previousVersionNumber: number | null;
   /** First day in force. */
   readonly effectiveDate: string;
@@ -185,6 +193,19 @@ export interface CancelPolicyResult {
 /** Body of POST /api/policies/{id}/cancellation/withdraw. */
 export interface WithdrawCancellationRequest {
   readonly reason: string;
+}
+
+/** Response of POST /api/policies/{id}/endorsements/{version}/withdraw. */
+export interface WithdrawEndorsementResult {
+  readonly policyId: string;
+  readonly versionNumber: number;
+  readonly status: string;
+  readonly endorsementEffectiveDate: string;
+  /** The premium change reversed by the compensating movement. */
+  readonly reversalAmount: number;
+  readonly financialImpact: number;
+  readonly currency: string;
+  readonly aggregateVersion: number;
 }
 
 /** Response of POST /api/policies/{id}/cancellation/withdraw. */

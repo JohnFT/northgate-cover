@@ -82,6 +82,16 @@ export const routes: Routes = [
           import('./pages/internal/policy-cancel/policy-cancel').then((m) => m.PolicyCancel),
       },
       {
+        path: 'policies/:id/endorsements/:version/withdraw',
+        canMatch: [permissionGuard],
+        data: {
+          breadcrumb: ['policies', 'policy', 'withdrawEndorsement'],
+          permissions: ['POLICY_READ', 'POLICY_ENDORSE'],
+        },
+        loadComponent: () =>
+          import('./pages/internal/endorsement-withdraw/endorsement-withdraw').then((m) => m.EndorsementWithdraw),
+      },
+      {
         path: 'policies/:id/withdraw',
         canMatch: [permissionGuard],
         data: {

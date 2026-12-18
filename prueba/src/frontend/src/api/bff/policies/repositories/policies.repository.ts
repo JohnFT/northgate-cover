@@ -20,6 +20,7 @@ import type {
   PremiumMovement,
   PremiumMovementsQuery,
   WithdrawCancellationRequest,
+  WithdrawEndorsementResult,
   WithdrawCancellationResult,
 } from '@shared/contracts/policy.contract';
 
@@ -111,6 +112,22 @@ export class PoliciesRepository {
     return PolicyMapper.toCancelResult(result);
   }
 
+  async withdrawEndorsement(
+    caller: Caller,
+    policyId: string,
+    version: number,
+    idempotencyKey: string,
+    request: WithdrawCancellationRequest,
+  ): Promise<WithdrawEndorsementResult> {
+    const result = await this.backend.post<WithdrawEndorsementResult>(
+      caller,
+      `${policyPath(policyId)}/endorsements/${version}/withdraw`,
+      request,
+      { idempotencyKey },
+    );
+    return result;
+  }
+
   async withdrawCancellation(
     caller: Caller,
     policyId: string,
@@ -190,6 +207,9 @@ const PolicyMapper = {
     return {
       versionNumber: dto.versionNumber,
       previousVersionNumber: dto.previousVersionNumber,
+      withdrawnAt: dto.withdrawnAt ?? null,
+      withdrawnBy: dto.withdrawnBy ?? null,
+      withdrawalReason: dto.withdrawalReason ?? null,
       effectiveDate: dto.effectiveDate,
       insuredValue: money(dto.insuredValue),
       annualPremium: money(dto.annualPremium),
