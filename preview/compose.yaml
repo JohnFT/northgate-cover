@@ -1,4 +1,6 @@
-name: northgate-codex
+# Local preview of the whole stack. Run it with ./preview.sh (see PREVIEW.md):
+# it creates the secrets in secrets/preview/.env and passes them here.
+name: northgate-preview
 services:
   postgres:
     image: postgres:17-alpine
@@ -50,31 +52,29 @@ services:
       retries: 20
 
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.35.1
     ports:
       - "127.0.0.1:8026:8025"
 
   backend:
-    build:
-      context: ./prueba/src/backend/build/libs
-      dockerfile: ../../../../../backend.preview.Dockerfile
-    user: "${PREVIEW_UID:?}:${PREVIEW_GID:?}"
-    volumes:
-      - ./secrets/preview/jwt:/app/secrets/jwt:ro
+    build: ../prueba/src/backend
     environment:
-      DB_URL: jdbc:postgresql://postgres:5432/northgate?sslmode=disable
+      # Secrets (from secrets/preview/.env)
       DB_PASSWORD: ${DB_PASSWORD:?}
-      RABBITMQ_HOST: rabbitmq
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
-      AUTH_COOKIE_SECURE: "false"
+      JWT_SECRET: ${JWT_SECRET:?}
       BFF_SERVICE_KEY: ${BFF_SERVICE_KEY:?}
+      ADMIN_BOOTSTRAP_PASSWORD: ${PREVIEW_PASSWORD:?}
+      # Fixed preview settings
+      DB_URL: jdbc:postgresql://postgres:5432/northgate?sslmode=disable
+      RABBITMQ_HOST: rabbitmq
+      AUTH_COOKIE_SECURE: "false"
       OUTBOX_PUBLISHER_ENABLED: "true"
       PROJECTION_CONSUMERS_ENABLED: "true"
       SIMPLE_SYNC_ENABLED: "true"
       ADMIN_BOOTSTRAP_ENABLED: "true"
       ADMIN_BOOTSTRAP_USERNAME: admin
       ADMIN_BOOTSTRAP_EMAIL: admin@northgate.test
-      ADMIN_BOOTSTRAP_PASSWORD: ${PREVIEW_PASSWORD:?}
       ADMIN_BOOTSTRAP_FIRST_NAME: Northgate
       ADMIN_BOOTSTRAP_LAST_NAME: Admin
       ADMIN_BOOTSTRAP_ID_NUMBER: "1000000001"
@@ -85,32 +85,19 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8080:8080"
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "-qO-",
-          "http://127.0.0.1:8080/actuator/health/readiness",
-        ]
-      interval: 5s
-      timeout: 4s
-      retries: 30
 
   simple-backend:
-    build:
-      context: ./prueba/src/simple-backend/build/libs
-      dockerfile: ../../../../../simple-backend.preview.Dockerfile
-    user: "${PREVIEW_UID:?}:${PREVIEW_GID:?}"
+    build: ../prueba/src/simple-backend
     environment:
-      SIMPLE_PORT: "8081"
-      SIMPLE_DB_URL: jdbc:postgresql://postgres:5432/northgate?sslmode=disable
+      # Secrets (from secrets/preview/.env)
       DB_PASSWORD: ${DB_PASSWORD:?}
-      RABBITMQ_HOST: rabbitmq
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
-      AUTH_COOKIE_SECURE: "false"
-      BFF_SERVICE_KEY: ${BFF_SERVICE_KEY:?}
       SIMPLE_JWT_SECRET: ${SIMPLE_JWT_SECRET:?}
+      BFF_SERVICE_KEY: ${BFF_SERVICE_KEY:?}
+      # Fixed preview settings
+      SIMPLE_DB_URL: jdbc:postgresql://postgres:5432/northgate?sslmode=disable
+      RABBITMQ_HOST: rabbitmq
+      AUTH_COOKIE_SECURE: "false"
       SIMPLE_SYNC_ENABLED: "true"
     depends_on:
       # The main backend migrates write_model (users, policy numbers, outbox) first.
@@ -118,27 +105,20 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8081:8081"
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/api/auth/csrf"]
-      interval: 5s
-      timeout: 4s
-      retries: 30
 
   frontend:
-    build:
-      context: ./prueba/src/frontend/dist/frontend
-      dockerfile: ../../../../../frontend.preview.Dockerfile
+    build: ../prueba/src/frontend
     environment:
-      NODE_ENV: production
-      PORT: 4000
+      # Secrets (from secrets/preview/.env)
+      BFF_SESSION_SECRET: ${BFF_SESSION_SECRET:?}
+      BFF_SERVICE_KEY: ${BFF_SERVICE_KEY:?}
+      BFF_REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
+      # Fixed preview settings
       BFF_PUBLIC_ORIGINS: http://127.0.0.1:4201,http://localhost:4201
       BFF_COOKIE_SECURE: "false"
       BFF_BACKEND: ${BFF_BACKEND:-current}
       BFF_BACKEND_URL: http://backend:8080
       BFF_SIMPLE_BACKEND_URL: http://simple-backend:8081
-      BFF_REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
-      BFF_SESSION_SECRET: ${BFF_SESSION_SECRET:?}
-      BFF_SERVICE_KEY: ${BFF_SERVICE_KEY:?}
       BFF_SMTP_URL: smtp://mailpit:1025
       BFF_MAIL_FROM: Northgate Cover <no-reply@northgate.test>
       BFF_DEFAULT_LOCALE: es
@@ -154,17 +134,6 @@ services:
         condition: service_healthy
       simple-backend:
         condition: service_healthy
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "node",
-          "-e",
-          "fetch('http://127.0.0.1:4000/api/auth/csrf').then(r=>process.exit(r.ok?0:1))",
-        ]
-      interval: 5s
-      timeout: 4s
-      retries: 20
 volumes:
   database:
   broker:

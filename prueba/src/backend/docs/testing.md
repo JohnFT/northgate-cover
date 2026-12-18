@@ -16,7 +16,7 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
   missing. `-PallowSkippedTests` exists only for deliberate partial runs.
 - **Isolation.** Every database and broker test uses Testcontainers:
   - PostgreSQL `postgres:17-alpine` and RabbitMQ `rabbitmq:4.2-management`, one container each per JVM;
-  - a throwaway RSA key pair generated for the JWT keys.
+  - a random JWT signing secret (`northgate.identity.jwt.secret`).
   Context tests override every connection property, so they never touch the developer's database, broker or
   `secrets/` keys, whatever environment variables are set.
 

@@ -101,3 +101,17 @@ tasks.register<Test>("exportOpenApi") {
 	systemProperty("northgate.openapi.export-dir", layout.projectDirectory.dir("docs/api").asFile.absolutePath)
 	outputs.upToDateWhen { false }
 }
+
+// ./gradlew bootRun reads the repository's .env, like npm run dev does.
+// Variables already set in the shell win.
+tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
+    val envFile = rootProject.file("../../../.env")
+    if (envFile.isFile) {
+        envFile.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") && "=" in it }
+            .map { it.substringBefore("=").trim() to it.substringAfter("=").trim().removeSurrounding("\"") }
+            .filter { (key, _) -> System.getenv(key) == null }
+            .forEach { (key, value) -> environment(key, value) }
+    }
+}

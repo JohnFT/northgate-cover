@@ -2,10 +2,12 @@ package com.northgate.insurance.identity.internal.adapter.configuration;
 
 import java.time.Clock;
 
+import javax.crypto.SecretKey;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
-import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
@@ -17,7 +19,6 @@ import com.northgate.insurance.identity.internal.adapter.in.security.jwt.convert
 import com.northgate.insurance.identity.internal.adapter.in.security.jwt.validators.JwtAudienceValidator;
 import com.northgate.insurance.identity.internal.adapter.in.security.jwt.validators.JwtRequiredClaimsValidator;
 import com.northgate.insurance.identity.internal.adapter.in.security.jwt.validators.JwtTokenTypeValidator;
-import com.northgate.insurance.identity.internal.adapter.out.security.RsaKeyProvider;
 import com.northgate.insurance.identity.internal.application.services.SessionValidationService;
 
 @Configuration(proxyBeanMethods = false)
@@ -25,15 +26,15 @@ public class JwtDecoderConfiguration {
 
     @Bean
     JwtDecoder jwtDecoder(
-            RsaKeyProvider rsaKeyProvider,
+            SecretKey jwtSigningKey,
             IdentityProperties properties,
             Clock clock) {
 
         var jwtProperties = properties.jwt();
 
         var decoder = NimbusJwtDecoder
-                .withPublicKey(rsaKeyProvider.getPublicKey())
-                .signatureAlgorithm(SignatureAlgorithm.RS256)
+                .withSecretKey(jwtSigningKey)
+                .macAlgorithm(MacAlgorithm.HS256)
                 .validateType(false)
                 .build();
 
@@ -53,8 +54,7 @@ public class JwtDecoderConfiguration {
                 jwtProperties.accessTokenTtl(),
                 jwtProperties.clockSkew());
 
-        var tokenTypeValidator = new JwtTokenTypeValidator(
-                rsaKeyProvider.getKeyId());
+        var tokenTypeValidator = new JwtTokenTypeValidator();
 
         var validators = new DelegatingOAuth2TokenValidator<Jwt>(
                 timestampValidator,

@@ -20,9 +20,9 @@ northgate:
       audience: northgate-api
       access-token-ttl: 15m
       clock-skew: 30s
-      key-id: ${JWT_KEY_ID:northgate-key-1}
-      private-key-location: ${JWT_PRIVATE_KEY_LOCATION:file:./secrets/jwt/private.pem}
-      public-key-location: ${JWT_PUBLIC_KEY_LOCATION:file:./secrets/jwt/public.pem}
+      # HMAC-SHA256 signing key for access tokens, at least 32 bytes
+      # (openssl rand -base64 48). Required: the backend refuses to start without it.
+      secret: ${JWT_SECRET:}
 
     bootstrap:
       enabled: ${ADMIN_BOOTSTRAP_ENABLED:false}

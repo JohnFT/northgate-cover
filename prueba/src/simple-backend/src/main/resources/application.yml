@@ -1,6 +1,6 @@
 # Simple backend: n-layer Spring Boot API over its own schema "simple".
 server:
-  port: ${SIMPLE_PORT:8090}
+  port: ${SIMPLE_PORT:8081}
 
 spring:
   application:
@@ -42,8 +42,9 @@ spring:
 
 simple:
   jwt:
-    # HMAC-SHA256 key, at least 32 characters. Set SIMPLE_JWT_SECRET outside development.
-    secret: ${SIMPLE_JWT_SECRET:change-me-simple-backend-dev-secret-0123456789}
+    # HMAC-SHA256 signing key, at least 32 bytes (openssl rand -base64 48).
+    # Required: the simple backend refuses to start without it.
+    secret: ${SIMPLE_JWT_SECRET:}
     access-ttl: 15m
     refresh-ttl: 7d
     session-ttl: 30d

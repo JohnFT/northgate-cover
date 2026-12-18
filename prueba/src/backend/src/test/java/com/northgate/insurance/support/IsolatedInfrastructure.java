@@ -1,12 +1,6 @@
 package com.northgate.insurance.support;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
-import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.util.Base64;
 
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -15,16 +9,19 @@ import org.testcontainers.rabbitmq.RabbitMQContainer;
 
 /**
  * Throwaway infrastructure for Spring application context tests: one
- * PostgreSQL 17 and one RabbitMQ 4.2 container per test JVM, plus a freshly
- * generated RSA key pair for JWT signing.
+ * PostgreSQL 17 and one RabbitMQ 4.2 container per test JVM, plus a random JWT
+ * signing secret.
  *
  * <p>
  * Every connection property of the application is overridden, so a context
- * test can never reach the developer's database, broker or JWT keys, whatever
+ * test can never reach the developer's database, broker or JWT secret, whatever
  * DB_URL, RABBITMQ_* or JWT_* environment variables are set. Docker is
  * mandatory: without it these tests fail instead of being skipped.
  */
 public final class IsolatedInfrastructure {
+
+    /** HS256 access-token secret; random per JVM. */
+    private static final String JWT_SECRET = randomSecret();
 
     /** Shared secret of the BFF for POST /api/auth/temporary-password; random per JVM. */
     public static final String SERVICE_KEY = "test-service-key-" + java.util.UUID.randomUUID();
@@ -36,8 +33,6 @@ public final class IsolatedInfrastructure {
     private static PostgreSQLContainer postgres;
 
     private static RabbitMQContainer rabbitmq;
-
-    private static Path keyDirectory;
 
     private IsolatedInfrastructure() {
     }
@@ -78,7 +73,6 @@ public final class IsolatedInfrastructure {
 
         PostgreSQLContainer database = postgres();
         RabbitMQContainer broker = rabbitmq();
-        Path keys = jwtKeys();
         String jdbcUrl = database(databaseName);
 
         registry.add("spring.datasource.url", () -> jdbcUrl);
@@ -94,10 +88,7 @@ public final class IsolatedInfrastructure {
         registry.add("spring.rabbitmq.virtual-host", () -> "/");
         registry.add("spring.rabbitmq.ssl.enabled", () -> "false");
 
-        registry.add("northgate.identity.jwt.private-key-location",
-                () -> "file:" + keys.resolve("private.pem").toAbsolutePath());
-        registry.add("northgate.identity.jwt.public-key-location",
-                () -> "file:" + keys.resolve("public.pem").toAbsolutePath());
+        registry.add("northgate.identity.jwt.secret", () -> JWT_SECRET);
         registry.add("northgate.identity.bootstrap.enabled", () -> "false");
         registry.add("northgate.identity.password-reset.service-key", () -> SERVICE_KEY);
     }
@@ -128,40 +119,9 @@ public final class IsolatedInfrastructure {
         return container.getJdbcUrl().replace("/" + container.getDatabaseName(), "/" + name);
     }
 
-    private static synchronized Path jwtKeys() {
-
-        if (keyDirectory != null) {
-            return keyDirectory;
-        }
-
-        try {
-            KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
-            generator.initialize(2048);
-            KeyPair pair = generator.generateKeyPair();
-
-            Path directory = Files.createTempDirectory("northgate-test-jwt-");
-            Files.writeString(directory.resolve("private.pem"),
-                    pem("PRIVATE KEY", pair.getPrivate().getEncoded()));
-            Files.writeString(directory.resolve("public.pem"),
-                    pem("PUBLIC KEY", pair.getPublic().getEncoded()));
-
-            directory.toFile().deleteOnExit();
-            directory.resolve("private.pem").toFile().deleteOnExit();
-            directory.resolve("public.pem").toFile().deleteOnExit();
-
-            keyDirectory = directory;
-            return directory;
-
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException(exception);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
-    }
-
-    private static String pem(String type, byte[] der) {
-        return "-----BEGIN " + type + "-----\n"
-                + Base64.getMimeEncoder(64, "\n".getBytes()).encodeToString(der)
-                + "\n-----END " + type + "-----\n";
+    private static String randomSecret() {
+        byte[] bytes = new byte[48];
+        new SecureRandom().nextBytes(bytes);
+        return Base64.getEncoder().encodeToString(bytes);
     }
 }

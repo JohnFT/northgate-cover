@@ -1,0 +1,115 @@
+{
+  "family": "northgate-backend",
+  "requiresCompatibilities": [
+    "FARGATE"
+  ],
+  "networkMode": "awsvpc",
+  "cpu": "1024",
+  "memory": "2048",
+  "runtimePlatform": {
+    "cpuArchitecture": "X86_64",
+    "operatingSystemFamily": "LINUX"
+  },
+  "executionRoleArn": "arn:aws:iam::ACCOUNT:role/ecsTaskExecutionRole",
+  "containerDefinitions": [
+    {
+      "name": "backend",
+      "image": "ACCOUNT.dkr.ecr.REGION.amazonaws.com/northgate-backend:TAG",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 8080,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        {
+          "name": "DB_URL",
+          "value": "jdbc:postgresql://RDS_ENDPOINT:5432/northgate?sslmode=require"
+        },
+        {
+          "name": "RABBITMQ_HOST",
+          "value": "b-xxxx.mq.REGION.amazonaws.com"
+        },
+        {
+          "name": "RABBITMQ_PORT",
+          "value": "5671"
+        },
+        {
+          "name": "RABBITMQ_USER",
+          "value": "northgate"
+        },
+        {
+          "name": "RABBITMQ_VHOST",
+          "value": "northgate"
+        },
+        {
+          "name": "RABBITMQ_SSL_ENABLED",
+          "value": "true"
+        },
+        {
+          "name": "DB_USERNAME",
+          "value": "northgate"
+        },
+        {
+          "name": "AUTH_COOKIE_SECURE",
+          "value": "true"
+        },
+        {
+          "name": "LOGGING_STRUCTURED_FORMAT_CONSOLE",
+          "value": "ecs"
+        },
+        {
+          "name": "OUTBOX_PUBLISHER_ENABLED",
+          "value": "true"
+        },
+        {
+          "name": "PROJECTION_CONSUMERS_ENABLED",
+          "value": "true"
+        },
+        {
+          "name": "SIMPLE_SYNC_ENABLED",
+          "value": "true"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "DB_PASSWORD",
+          "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:northgate/prod:DB_PASSWORD::"
+        },
+        {
+          "name": "RABBITMQ_PASSWORD",
+          "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:northgate/prod:RABBITMQ_PASSWORD::"
+        },
+        {
+          "name": "JWT_SECRET",
+          "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:northgate/prod:JWT_SECRET::"
+        },
+        {
+          "name": "BFF_SERVICE_KEY",
+          "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:northgate/prod:BFF_SERVICE_KEY::"
+        }
+      ],
+      "healthCheck": {
+        "command": [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1:8080/actuator/health/readiness || exit 1"
+        ],
+        "interval": 15,
+        "timeout": 5,
+        "retries": 5,
+        "startPeriod": 90
+      },
+      "stopTimeout": 40,
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/northgate-backend",
+          "awslogs-region": "REGION",
+          "awslogs-stream-prefix": "ecs",
+          "awslogs-create-group": "true"
+        }
+      }
+    }
+  ]
+}

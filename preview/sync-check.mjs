@@ -5,7 +5,7 @@ import { parseEnv } from "node:util";
 import { randomUUID } from "node:crypto";
 
 const { PREVIEW_PASSWORD: password } = parseEnv(
-  readFileSync(new URL("./secrets/preview/.env", import.meta.url), "utf8"),
+  readFileSync(new URL("../secrets/preview/.env", import.meta.url), "utf8"),
 );
 const TIMEOUT_MS = 30_000;
 // Coverage starts today so the policies are active and can be endorsed.

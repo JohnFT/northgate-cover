@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 
 const origin = "http://127.0.0.1:4201";
 const { PREVIEW_PASSWORD: password } = parseEnv(
-  readFileSync(new URL("./secrets/preview/.env", import.meta.url), "utf8"),
+  readFileSync(new URL("../secrets/preview/.env", import.meta.url), "utf8"),
 );
 const cookies = new Map();
 async function request(path, body) {

@@ -1,0 +1,10 @@
+build/
+.gradle/
+bin/
+out/
+.idea/
+secrets/
+*.pem
+.env*
+docs/
+HELP.md

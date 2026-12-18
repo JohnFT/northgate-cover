@@ -58,6 +58,7 @@ abstract class PostgresTestBase {
         // The container has no main backend schema (only its user tables, created for the tests).
         registry.add("simple.policy-number-sequence", () -> "simple.policy_number_seq");
         registry.add("simple.service-key", () -> SERVICE_KEY);
+        registry.add("simple.jwt.secret", () -> "test-jwt-secret-" + java.util.UUID.randomUUID());
         registry.add("simple.cookie.secure", () -> "false");
     }
 }

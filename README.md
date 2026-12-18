@@ -13,7 +13,7 @@ prueba/src/frontend/     SPA Angular con SSR y BFF Express
 prueba/tests/            índice de suites y casos manuales
 ```
 
-En la raíz quedan la infraestructura local (`docker-compose.yml`, `compose.preview.yaml`, `preview.sh`) y `.env.example`.
+En la raíz quedan la infraestructura local (`docker-compose.yml`, `preview.sh` con su carpeta `preview/`), `deploy/aws/` y `.env.example`.
 
 ## Arquitectura
 
@@ -29,7 +29,7 @@ El backend es un monolito modular. Cada comando de negocio guarda el cambio, la 
 
 ## Requisitos y cómo ejecutar
 
-Instala Docker con Compose, Java 21, Node.js 24 o posterior, npm y OpenSSL. Desde la raíz ejecuta la [vista previa aislada](PREVIEW.md).
+Para la [vista previa aislada](PREVIEW.md) basta con Docker (Compose v2) y OpenSSL; para desarrollar fuera de Docker, Java 21 y Node.js 24 o posterior. Desde la raíz ejecuta `./preview.sh`.
 
 ```sh
 ./preview.sh
@@ -39,7 +39,14 @@ grep '^PREVIEW_PASSWORD=' secrets/preview/.env
 
 Entra en [la aplicación](http://127.0.0.1:4201/login) como `admin` con la contraseña local del último comando. Consulta los correos en [Mailpit](http://127.0.0.1:8026). Usa datos ficticios y conserva los secretos mientras mantengas los volúmenes. Ejecuta `./preview.sh stop` para detener y `./preview.sh start` para reanudar.
 
-El script compila localmente y usa [compose.preview.yaml](compose.preview.yaml). Para desarrollo por separado, [docker-compose.yml](docker-compose.yml) levanta PostgreSQL, RabbitMQ, Redis y Mailpit. Consulta la [guía del frontend](prueba/src/frontend/README.md) y la [guía del backend](prueba/src/backend/docs/testing.md).
+El script construye las imágenes en Docker con [preview/compose.yaml](preview/compose.yaml); las mismas imágenes se [despliegan en AWS](deploy/aws/README.md). Para desarrollar fuera de Docker:
+
+1. Copia `.env.example` a `.env` y rellena los secretos (`openssl rand -base64 48`).
+2. Ejecuta `docker compose up -d`. [docker-compose.yml](docker-compose.yml) levanta PostgreSQL, RabbitMQ, Redis y Mailpit.
+3. En `prueba/src/backend` y `prueba/src/simple-backend`, ejecuta `./gradlew bootRun`.
+4. En `prueba/src/frontend`, ejecuta `npm run dev`.
+
+Los tres leen el mismo `.env`. Si la vista previa está activa, ocupa los puertos 8080 y 8081: detenla antes con `./preview.sh stop`. Consulta la [guía del frontend](prueba/src/frontend/README.md) y la [guía del backend](prueba/src/backend/docs/testing.md).
 
 ## Tests
 
@@ -58,7 +65,7 @@ Ejecuta cada suite desde su módulo.
 (cd prueba/src/frontend && npm run test:bff)
 ```
 
-Con la vista previa activa, `node preview-check.mjs` comprueba acceso, consultas, SSR y cierre de sesión. Sigue también los [casos manuales](prueba/tests/casos-manuales.md). El [índice de tests](prueba/tests/) indica dónde está cada suite.
+Con la vista previa activa, `node preview/check.mjs` comprueba acceso, consultas, SSR y cierre de sesión. Sigue también los [casos manuales](prueba/tests/casos-manuales.md). El [índice de tests](prueba/tests/) indica dónde está cada suite.
 
 ## Especificación
 

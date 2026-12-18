@@ -116,7 +116,7 @@ from a bare user id. Inside the caller's transaction it:
 3. Reserves a unique refresh token hash.
 4. Creates the session with `AuthenticationSession.create`.
 5. Persists the session and the `SessionCreated` audit record.
-6. Signs the RS256 access token last, capped at the effective session
+6. Signs the HS256 access token last, capped at the effective session
    expiration (`min(absolute, refresh token expiration)`).
 
 A signing failure rolls everything back.
@@ -399,7 +399,7 @@ Access token `iat` and `exp` are whole seconds, and `exp` is rounded down.
 ## Pending work (Phase 6.19.9 and later)
 
 - **JWT decoder and validators:** verify issuer, audience, `typ=at+jwt`,
-  RS256, `exp` and `nbf` with the configured clock skew, `sid` and `sub`.
+  HS256, `exp` and `nbf` with the configured clock skew, `sid` and `sub`.
 - **JWT authentication converter:** call `SessionValidationService` on every
   request and resolve permissions server-side.
 - **Resource server integration.**
@@ -473,3 +473,13 @@ Access token `iat` and `exp` are whole seconds, and `exp` is rounded down.
     current (V20). (Smoke-tested.)
 24. **Infrastructure failures during token validation.** They return 5xx,
     never 401.
+
+## Update 2026-12-18: HS256 with JWT_SECRET
+
+Access tokens are now signed with HS256 using the `JWT_SECRET` environment
+variable (at least 32 bytes) instead of an RS256 key pair. The backend is the
+only issuer and the only verifier, so a public key brings nothing and the PEM
+files only complicated deployment. The `kid` header and the
+`JWT_KEY_ID` / `JWT_*_KEY_LOCATION` settings were removed; the decoder still
+rejects any other algorithm. Rotating the secret signs out every access token,
+which the BFF recovers from with the refresh token.

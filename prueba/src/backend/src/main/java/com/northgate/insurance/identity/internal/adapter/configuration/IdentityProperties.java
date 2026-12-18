@@ -1,5 +1,6 @@
 package com.northgate.insurance.identity.internal.adapter.configuration;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Objects;
 
@@ -134,15 +135,18 @@ public record IdentityProperties(
 
             @NotNull Duration clockSkew,
 
-            @NotBlank String keyId,
-
-            @NotBlank String privateKeyLocation,
-
-            @NotBlank String publicKeyLocation
+            @NotBlank String secret
 
     ) {
 
         public Jwt {
+
+            if (secret != null
+                    && secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+
+                throw new IllegalArgumentException(
+                        "JWT_SECRET must be at least 32 bytes (openssl rand -base64 48)");
+            }
 
             if (accessTokenTtl != null
                     && (accessTokenTtl.isZero()

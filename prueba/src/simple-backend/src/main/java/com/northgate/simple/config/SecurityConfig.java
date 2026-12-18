@@ -105,9 +105,11 @@ public class SecurityConfig {
 
     @Bean
     SecretKey jwtKey(SimpleProperties properties) {
-        byte[] bytes = properties.jwt().secret().getBytes(StandardCharsets.UTF_8);
+        String secret = properties.jwt().secret();
+        byte[] bytes = secret == null ? new byte[0] : secret.getBytes(StandardCharsets.UTF_8);
         if (bytes.length < 32) {
-            throw new IllegalStateException("simple.jwt.secret must have at least 32 bytes");
+            throw new IllegalStateException(
+                    "SIMPLE_JWT_SECRET must be set, at least 32 bytes (openssl rand -base64 48)");
         }
         return new SecretKeySpec(bytes, "HmacSHA256");
     }

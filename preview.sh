@@ -1,56 +1,50 @@
 #!/bin/sh
+# Local preview of the whole stack in Docker (see PREVIEW.md).
+# Needs only Docker (Compose v2) and OpenSSL: the images compile the code.
 set -eu
 cd "$(dirname "$0")"
+
+ENV_FILE=secrets/preview/.env
+
 # Compose prefers shell variables over --env-file: never let the development
 # environment (DB_PASSWORD...) leak into the preview.
-unset PREVIEW_UID PREVIEW_GID DB_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD \
-  BFF_SESSION_SECRET PREVIEW_PASSWORD BFF_SERVICE_KEY SIMPLE_JWT_SECRET
+unset DB_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD JWT_SECRET SIMPLE_JWT_SECRET \
+  BFF_SESSION_SECRET BFF_SERVICE_KEY PREVIEW_PASSWORD
+
 compose() {
-  docker compose --env-file secrets/preview/.env -f compose.preview.yaml "$@"
+  docker compose --env-file "$ENV_FILE" -f preview/compose.yaml "$@"
 }
+
 case "${1:-up}" in
   stop|start|ps|logs|down) compose "$@"; exit ;;
   up) ;;
   *) echo "Usage: ./preview.sh [up|start|stop|ps|logs|down]" >&2; exit 2 ;;
 esac
+
+# 1. Secrets: generated once, kept in secrets/preview/.env (git-ignored).
+#    Adds any variable an older file lacks; never changes existing values.
 (
   umask 077
-  mkdir -p secrets/preview/jwt
-  cd secrets/preview
-  if [ ! -f .env ]; then
-    cat > .env <<ENV
-PREVIEW_UID=$(id -u)
-PREVIEW_GID=$(id -g)
-DB_PASSWORD=$(openssl rand -hex 24)
-RABBITMQ_PASSWORD=$(openssl rand -hex 24)
-REDIS_PASSWORD=$(openssl rand -hex 24)
-BFF_SESSION_SECRET=$(openssl rand -base64 32)
-PREVIEW_PASSWORD=Ng!$(openssl rand -hex 12)7
-ENV
-  fi
-  # Added after the first version: appended to existing .env files too
-  grep -q '^BFF_SERVICE_KEY=' .env || echo "BFF_SERVICE_KEY=$(openssl rand -hex 32)" >> .env
-  grep -q '^SIMPLE_JWT_SECRET=' .env || echo "SIMPLE_JWT_SECRET=$(openssl rand -hex 32)" >> .env
-  if [ ! -f jwt/private.pem ]; then
-    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out jwt/private.pem
-  fi
-  openssl pkey -in jwt/private.pem -pubout -out jwt/public.pem
+  mkdir -p "$(dirname "$ENV_FILE")"
+  touch "$ENV_FILE"
+  add() { # add NAME VALUE COMMENT
+    grep -q "^$1=" "$ENV_FILE" || printf '# %s\n%s=%s\n' "$3" "$1" "$2" >> "$ENV_FILE"
+  }
+  add DB_PASSWORD "$(openssl rand -hex 24)" "PostgreSQL password (backend, simple-backend)"
+  add RABBITMQ_PASSWORD "$(openssl rand -hex 24)" "RabbitMQ password (backend, simple-backend)"
+  add REDIS_PASSWORD "$(openssl rand -hex 24)" "Redis password (frontend BFF sessions)"
+  add JWT_SECRET "$(openssl rand -base64 48)" "backend: HS256 key that signs access tokens"
+  add SIMPLE_JWT_SECRET "$(openssl rand -hex 32)" "simple-backend: HS256 key that signs its tokens"
+  add BFF_SESSION_SECRET "$(openssl rand -base64 32)" "frontend BFF: encrypts the session cookie"
+  add BFF_SERVICE_KEY "$(openssl rand -hex 32)" "shared by the BFF and both backends (X-Service-Key)"
+  add PREVIEW_PASSWORD "Ng!$(openssl rand -hex 12)7" "password of the admin user (admin / admin@northgate.test)"
+  # No longer used: the containers no longer run as the host user.
+  sed -i.bak '/^PREVIEW_[UG]ID=/d' "$ENV_FILE" && rm -f "$ENV_FILE.bak"
 )
+
+# 2. Build the images and start everything.
 compose config -q
-(cd prueba/src/backend && ./gradlew bootJar)
-(cd prueba/src/simple-backend && ./gradlew bootJar)
-(
-  cd prueba/src/frontend
-  if [ ! -d node_modules ]; then npm ci; fi
-  npm run build
-  # SSR external packages need their production dependencies, including Express.
-  cp package.json package-lock.json dist/frontend/server/
-  (cd dist/frontend/server && npm ci --omit=dev --ignore-scripts --prefer-offline --no-audit --no-fund)
-)
-compose up -d --build --wait --wait-timeout 240
-# The bootstrap only creates the admin on an empty database: give an admin
-# created before emails existed the preview address (idempotent).
-compose exec -T postgres psql -q -U northgate -d northgate -c \
-  "UPDATE write_model.users SET email = 'admin@northgate.test' WHERE username = 'admin' AND email IS NULL"
+compose up -d --build --wait --wait-timeout 600
+
 echo 'http://127.0.0.1:4201/login — admin or admin@northgate.test (PREVIEW_PASSWORD in secrets/preview/.env)'
 echo 'http://127.0.0.1:8026 — Mailpit: the emails the preview sends'
