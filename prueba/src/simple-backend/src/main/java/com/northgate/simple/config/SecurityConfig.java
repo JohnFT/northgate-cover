@@ -66,6 +66,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, COOKIE_ENDPOINTS.toArray(String[]::new)).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
+                        // Exposed only when listed in MANAGEMENT_ENDPOINTS; the port is never public.
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/prometheus").permitAll()
                         // Authenticated by X-Service-Key (the BFF), checked by the task.
                         .requestMatchers(HttpMethod.POST, "/api/auth/temporary-password").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error")
