@@ -1,0 +1,66 @@
+# Simple backend: n-layer Spring Boot API over its own schema "simple".
+server:
+  port: ${SIMPLE_PORT:8090}
+
+spring:
+  application:
+    name: northgate-simple
+  datasource:
+    url: ${SIMPLE_DB_URL:jdbc:postgresql://localhost:5432/northgate}
+    username: ${DB_USERNAME:northgate}
+    password: ${DB_PASSWORD:}
+    hikari:
+      # Every query runs against the simple schema (public stays reachable for shared sequences).
+      connection-init-sql: SET search_path TO simple, public
+  flyway:
+    schemas: simple
+    default-schema: simple
+    create-schemas: true
+    table: flyway_schema_history
+
+simple:
+  jwt:
+    # HMAC-SHA256 key, at least 32 characters. Set SIMPLE_JWT_SECRET outside development.
+    secret: ${SIMPLE_JWT_SECRET:change-me-simple-backend-dev-secret-0123456789}
+    ttl: 8h
+  admin:
+    # Created on startup when the users table is empty.
+    username: admin
+    password: ${SIMPLE_ADMIN_PASSWORD:}
+  # Shared with the current backend so both systems issue unique POL-YYYY-NNNNNN numbers.
+  policy-number-sequence: ${SIMPLE_POLICY_NUMBER_SEQUENCE:simple.policy_number_seq}
+  default-currency: EUR
+  quote:
+    start-window-days: 60
+    max-validity-days: 30
+  markets:
+    - id: EXERCISE_EUR
+      version: 1
+      currency: EUR
+      minimum-insured-value: 10000
+      maximum-insured-value: 2000000
+      minimum-premium: 150
+      risk-loading-threshold: 500000
+      risk-loading-factor: 1.10
+      manual-review-threshold: 500000
+      rates: { OFFICE: 1.20, RETAIL_SHOP: 2.10, RESTAURANT: 3.40, WORKSHOP: 4.50 }
+    - id: EXERCISE_USD
+      version: 1
+      currency: USD
+      minimum-insured-value: 11000
+      maximum-insured-value: 2150000
+      minimum-premium: 160
+      risk-loading-threshold: 535000
+      risk-loading-factor: 1.10
+      manual-review-threshold: 535000
+      rates: { OFFICE: 1.20, RETAIL_SHOP: 2.10, RESTAURANT: 3.40, WORKSHOP: 4.50 }
+    - id: EXERCISE_COP
+      version: 1
+      currency: COP
+      minimum-insured-value: 38000000
+      maximum-insured-value: 7500000000
+      minimum-premium: 560000
+      risk-loading-threshold: 1880000000
+      risk-loading-factor: 1.10
+      manual-review-threshold: 1880000000
+      rates: { OFFICE: 1.20, RETAIL_SHOP: 2.10, RESTAURANT: 3.40, WORKSHOP: 4.50 }
