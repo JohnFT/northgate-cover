@@ -1,3 +1,5 @@
+import { PathIcon } from '../../../shared/ui/path-icon/path-icon';
+import { ICONS } from '../../../shared/util/icons';
 import { Component, inject } from '@angular/core';
 import { DayPipe, FillPipe } from '../../../core/content/format.pipes';
 import { MarketDialog } from './components/market-dialog/market-dialog';
@@ -8,9 +10,10 @@ export { groupByCurrency } from './markets.store';
 @Component({
   selector: 'app-markets',
   providers: [MarketsStore],
-  imports: [MarketList, MarketDialog, DayPipe, FillPipe],
+  imports: [PathIcon, MarketList, MarketDialog, DayPipe, FillPipe],
   templateUrl: './markets.html',
 })
 export class Markets {
+  readonly icons = ICONS;
   readonly store = inject(MarketsStore);
 }

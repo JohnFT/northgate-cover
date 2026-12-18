@@ -1,13 +1,11 @@
 import { Component, inject, input } from '@angular/core';
 import type { PageContent } from '@shared/contracts/content.contract';
 import { MarketsStore } from '../../markets.store';
-import { ActivationPeriods } from '../activation-periods/activation-periods';
-import { MarketVersions } from '../market-versions/market-versions';
-
+import { MarketCard } from '../market-card/market-card';
 @Component({
   selector: 'app-market-list',
   host: { class: 'contents' },
-  imports: [MarketVersions, ActivationPeriods],
+  imports: [MarketCard],
   templateUrl: './market-list.html',
 })
 export class MarketList {

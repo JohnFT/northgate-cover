@@ -8,4 +8,6 @@ import { Component, input } from '@angular/core';
 })
 export class TableHeader {
   readonly labels = input.required<readonly string[]>();
+  /** Indexes of the columns aligned to the end (numbers, actions). */
+  readonly alignEnd = input<readonly number[]>([]);
 }

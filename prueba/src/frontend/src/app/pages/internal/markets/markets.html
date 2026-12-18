@@ -5,8 +5,13 @@
       <h1 class="text-[26px] font-semibold tracking-tight">{{ t.heading }}</h1>
       <p class="mt-1.5 max-w-3xl text-muted">{{ t.intro }}</p>
     </div>
-    <button type="button" class="btn" [disabled]="store.busy()" (click)="store.openVersion(null)">
-      {{ t.newMarket }}
+    <button
+      type="button"
+      class="btn btn-primary"
+      [disabled]="store.busy()"
+      (click)="store.openVersion(null)"
+    >
+      <app-path-icon [path]="icons.plus" [size]="16" /> {{ t.newMarket }}
     </button>
   </div>
   @if (store.done(); as d) {
@@ -17,8 +22,7 @@
       }
     </p>
   }
-  <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-    <app-market-list [content]="c" />
-    <app-market-dialog (dismiss)="store.close()" [content]="c" />
-  </div>
+
+  <app-market-list [content]="c" />
+  <app-market-dialog (dismiss)="store.close()" [content]="c" />
 }

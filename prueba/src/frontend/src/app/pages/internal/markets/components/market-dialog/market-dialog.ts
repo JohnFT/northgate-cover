@@ -1,3 +1,4 @@
+import { Modal } from '../../../../../shared/ui/modal/modal';
 import { Component, inject, input, output } from '@angular/core';
 import type { PageContent } from '@shared/contracts/content.contract';
 import { FillPipe } from '../../../../../core/content/format.pipes';
@@ -7,7 +8,7 @@ import { VersionEditor } from '../version-editor/version-editor';
 @Component({
   selector: 'app-market-dialog',
   host: { class: 'contents' },
-  imports: [VersionEditor, FillPipe],
+  imports: [Modal, VersionEditor, FillPipe],
   templateUrl: './market-dialog.html',
 })
 export class MarketDialog {
