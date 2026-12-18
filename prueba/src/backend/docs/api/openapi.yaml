@@ -754,6 +754,92 @@ paths:
       summary: Endorse a policy
       tags:
       - Policies
+  /api/policies/{id}/cancel/simulation:
+    post:
+      description: Read-only calculation. Requires POLICY_CANCEL.
+      operationId: simulateCancel
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelPreview"
+        required: true
+      responses:
+        "200":
+          description: Calculated premium impact
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancellationSimulation"
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+        - bearerAuth: []
+      summary: Simulate cancel
+      tags:
+        - Policies
+  /api/policies/{id}/endorsements/simulation:
+    post:
+      description: Returns both premium breakdowns using historical market rates, the annual difference and the prorated financial impact including reconciliation. Requires POLICY_ENDORSE.
+      operationId: simulateEndorse
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EndorsePreview"
+        required: true
+      responses:
+        "200":
+          description: Calculated premium impact
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Simulation"
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+        - bearerAuth: []
+      summary: Simulate endorsements
+      tags:
+        - Policies
   /api/policies/{id}/movements:
     get:
       description: "Immutable financial movement history of a policy, in ledger order\
@@ -1500,6 +1586,137 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Market"
+    CancelPreview:
+      type: object
+      properties:
+        effectiveDate: &a1
+          type: string
+          format: date
+      required:
+        - effectiveDate
+    EndorsePreview:
+      type: object
+      properties:
+        insuredValue:
+          type: number
+          exclusiveMinimum: 0
+        effectiveDate: *a1
+      required:
+        - insuredValue
+        - effectiveDate
+    EndorsementBreakdown:
+      type: object
+      properties:
+        insuredValue:
+          type: number
+        basePremium:
+          type: number
+        riskLoading:
+          type: number
+        riskLoadingApplied:
+          type: boolean
+        minimumPremiumAdjustment:
+          type: number
+        annualPremium:
+          type: number
+      required:
+        - insuredValue
+        - basePremium
+        - riskLoading
+        - riskLoadingApplied
+        - minimumPremiumAdjustment
+        - annualPremium
+    Simulation:
+      type: object
+      properties:
+        policyId: &a3
+          type: string
+          format: uuid
+        currentInsuredValue:
+          type: number
+        newInsuredValue:
+          type: number
+        currentAnnualPremium:
+          type: number
+        newAnnualPremium:
+          type: number
+        effectiveDate: *a1
+        termStart: *a1
+        termEnd: *a1
+        termDays: &a2
+          type: integer
+          format: int64
+        remainingDays: *a2
+        financialImpact:
+          type: number
+        currency: &a4
+          type: string
+        businessType:
+          type: string
+          enum:
+            - OFFICE
+            - RETAIL_SHOP
+            - RESTAURANT
+            - WORKSHOP
+        ratePerMille:
+          type: number
+        minimumPremium:
+          type: number
+        riskLoadingThreshold:
+          type: number
+        riskLoadingFactor:
+          type: number
+        annualPremiumDifference:
+          type: number
+        currentBreakdown:
+          $ref: "#/components/schemas/EndorsementBreakdown"
+        newBreakdown:
+          $ref: "#/components/schemas/EndorsementBreakdown"
+      required:
+        - policyId
+        - currentInsuredValue
+        - newInsuredValue
+        - currentAnnualPremium
+        - newAnnualPremium
+        - effectiveDate
+        - termStart
+        - termEnd
+        - termDays
+        - remainingDays
+        - financialImpact
+        - currency
+        - businessType
+        - ratePerMille
+        - minimumPremium
+        - riskLoadingThreshold
+        - riskLoadingFactor
+        - annualPremiumDifference
+        - currentBreakdown
+        - newBreakdown
+    CancellationSimulation:
+      type: object
+      properties:
+        policyId: *a3
+        annualPremium:
+          type: number
+        effectiveDate: *a1
+        termStart: *a1
+        termEnd: *a1
+        termDays: *a2
+        remainingDays: *a2
+        refund:
+          type: number
+        currency: *a4
+      required:
+        - policyId
+        - annualPremium
+        - effectiveDate
+        - termStart
+        - termEnd
+        - termDays
+        - remainingDays
+        - refund
+        - currency
     QuoteSimulationOption:
       type: object
       required:

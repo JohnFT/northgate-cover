@@ -137,11 +137,34 @@ async function simulate(http: HttpTestingController, harness: RouterTestingHarne
   expect(preview.request.body.reason).toBeUndefined();
   preview.flush({
     currency: 'EUR',
+    termDays: 365,
     remainingDays: 123,
     termEnd: '2026-12-31',
     ...(path === 'cancel'
       ? { annualPremium: 680, refund: 937.75 }
       : {
+          businessType: 'RESTAURANT',
+          ratePerMille: 3.4,
+          minimumPremium: 150,
+          riskLoadingThreshold: 500000,
+          riskLoadingFactor: 1.1,
+          annualPremiumDifference: 170,
+          currentBreakdown: {
+            insuredValue: 200000,
+            basePremium: 680,
+            riskLoading: 0,
+            riskLoadingApplied: false,
+            minimumPremiumAdjustment: 0,
+            annualPremium: 680,
+          },
+          newBreakdown: {
+            insuredValue: 250000,
+            basePremium: 850,
+            riskLoading: 0,
+            riskLoadingApplied: false,
+            minimumPremiumAdjustment: 0,
+            annualPremium: 850,
+          },
           currentInsuredValue: 200000,
           currentAnnualPremium: 680,
           newAnnualPremium: 850,
@@ -150,6 +173,11 @@ async function simulate(http: HttpTestingController, harness: RouterTestingHarne
   });
   harness.detectChanges();
   expect(harness.routeNativeElement!.textContent).toContain('123 days');
+  expect(harness.routeNativeElement!.textContent).toContain('How it is calculated');
+  expect(harness.routeNativeElement!.textContent).toContain('365 days');
+  expect(harness.routeNativeElement!.textContent).toContain(
+    path === 'cancel' ? '937.75' : '127.40',
+  );
 }
 
 async function type(
@@ -303,4 +331,54 @@ it('cancels stale simulations and blocks confirmation on a preview error', async
   expect(page.querySelector('[role=alert]')?.textContent).toContain('must differ');
   expect(page.querySelector<HTMLButtonElement>('[type=submit]')?.disabled).toBe(true);
   http.verify();
+});
+
+it('explains a zero adjustment when both annual premiums reach the minimum', async () => {
+  const { http, harness, page } = await open(ALL, details(), [], '/endorse');
+  await type(harness, page, { insuredValue: '60000', effectiveDate: '2026-04-01' });
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  http.expectOne('/api/policies/' + ID + '/endorsements/simulation').flush({
+    businessType: 'RETAIL_SHOP',
+    ratePerMille: 2.1,
+    minimumPremium: 150,
+    riskLoadingThreshold: 500000,
+    riskLoadingFactor: 1.1,
+    annualPremiumDifference: 0,
+    currentBreakdown: {
+      insuredValue: 45000,
+      basePremium: 94.5,
+      riskLoading: 0,
+      riskLoadingApplied: false,
+      minimumPremiumAdjustment: 55.5,
+      annualPremium: 150,
+    },
+    newBreakdown: {
+      insuredValue: 60000,
+      basePremium: 126,
+      riskLoading: 0,
+      riskLoadingApplied: false,
+      minimumPremiumAdjustment: 24,
+      annualPremium: 150,
+    },
+
+    currency: 'EUR',
+    termDays: 365,
+    remainingDays: 324,
+    currentInsuredValue: 45000,
+    newInsuredValue: 60000,
+    currentAnnualPremium: 150,
+    newAnnualPremium: 150,
+    financialImpact: 0,
+  });
+  harness.detectChanges();
+  for (const fragment of [
+    'Both premiums',
+    '94.50',
+    '126.00',
+    '55.50',
+    '24.00',
+    '2.10 ‰',
+    '324 / 365 days',
+  ])
+    expect(page.textContent).toContain(fragment);
 });

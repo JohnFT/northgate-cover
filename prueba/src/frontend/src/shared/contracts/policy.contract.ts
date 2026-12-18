@@ -209,7 +209,24 @@ interface SimulationTerm {
   readonly remainingDays: number;
   readonly currency: string;
 }
+export interface EndorsementBreakdown {
+  readonly insuredValue: number;
+  readonly basePremium: number;
+  readonly riskLoading: number;
+  readonly riskLoadingApplied: boolean;
+  readonly minimumPremiumAdjustment: number;
+  readonly annualPremium: number;
+}
 export interface EndorseSimulation extends SimulationTerm {
+  readonly businessType: BusinessType;
+  readonly ratePerMille: number;
+  readonly minimumPremium: number;
+  readonly riskLoadingThreshold: number;
+  readonly riskLoadingFactor: number;
+  readonly annualPremiumDifference: number;
+  readonly currentBreakdown: EndorsementBreakdown;
+  readonly newBreakdown: EndorsementBreakdown;
+
   readonly currentInsuredValue: number;
   readonly newInsuredValue: number;
   readonly currentAnnualPremium: number;

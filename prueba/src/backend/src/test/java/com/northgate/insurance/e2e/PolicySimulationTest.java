@@ -83,6 +83,53 @@ class PolicySimulationTest extends ApplicationIntegrationTest {
         compare(policyId, path + "/cancel", Map.of("effectiveDate", start.plusDays(20)), "refund", 200);
     }
 
+    @Test
+    void bothPremiumsReachTheMarketMinimum() throws Exception {
+        LocalDate start = LocalDate.now(clock.withZone(ZoneOffset.UTC));
+
+        var created = api.command(agent, "/api/quotes", Map.of(
+                "businessIdType", "VAT", "businessIdNumber", "ES1234",
+                "businessName", "Trattoria Lifecycle",
+                "businessType", "RETAIL_SHOP",
+                "insuredValue", new BigDecimal("45000"),
+                "startDate", start.toString(),
+                "reason", "New business"), UUID.randomUUID());
+
+        assertThat(created.getStatus()).isEqualTo(201);
+        UUID quoteId = UUID.fromString(api.read(created).get("quoteId").asString());
+        var issued = api.command(agent, "/api/quotes/" + quoteId + "/issue",
+                Map.of("reason", "Customer accepted"), UUID.randomUUID());
+        assertThat(issued.getStatus()).isEqualTo(201);
+        UUID policyId = UUID.fromString(api.read(issued).get("policyId").asString());
+
+        var path = "/api/policies/" + policyId;
+        var response = api.command(agent, path + "/endorsements/simulation",
+                Map.of("insuredValue", 60000, "effectiveDate", start.plusDays(10)), null);
+        assertThat(response.getStatus()).isEqualTo(200);
+        var result = api.read(response);
+        assertThat(result.get("businessType").asString()).isEqualTo("RETAIL_SHOP");
+        assertThat(result.get("ratePerMille").decimalValue()).isEqualByComparingTo("2.10");
+        assertThat(result.get("minimumPremium").decimalValue()).isEqualByComparingTo("150");
+        assertThat(result.get("riskLoadingThreshold").decimalValue()).isEqualByComparingTo("500000");
+        assertThat(result.get("riskLoadingFactor").decimalValue()).isEqualByComparingTo("1.10");
+        assertThat(result.get("annualPremiumDifference").decimalValue()).isEqualByComparingTo("0");
+        assertThat(result.get("financialImpact").decimalValue()).isEqualByComparingTo("0");
+        var currentBreakdown = result.get("currentBreakdown");
+        assertThat(currentBreakdown.get("insuredValue").decimalValue()).isEqualByComparingTo("45000");
+        assertThat(currentBreakdown.get("basePremium").decimalValue()).isEqualByComparingTo("94.50");
+        assertThat(currentBreakdown.get("riskLoading").decimalValue()).isEqualByComparingTo("0");
+        assertThat(currentBreakdown.get("minimumPremiumAdjustment").decimalValue()).isEqualByComparingTo("55.50");
+        assertThat(currentBreakdown.get("annualPremium").decimalValue()).isEqualByComparingTo("150");
+        assertThat(currentBreakdown.get("riskLoadingApplied").asBoolean()).isFalse();
+        var newBreakdown = result.get("newBreakdown");
+        assertThat(newBreakdown.get("insuredValue").decimalValue()).isEqualByComparingTo("60000");
+        assertThat(newBreakdown.get("basePremium").decimalValue()).isEqualByComparingTo("126.00");
+        assertThat(newBreakdown.get("riskLoading").decimalValue()).isEqualByComparingTo("0");
+        assertThat(newBreakdown.get("minimumPremiumAdjustment").decimalValue()).isEqualByComparingTo("24.00");
+        assertThat(newBreakdown.get("annualPremium").decimalValue()).isEqualByComparingTo("150");
+        assertThat(newBreakdown.get("riskLoadingApplied").asBoolean()).isFalse();
+    }
+
     private void compare(UUID id, String path, Map<String, Object> body, String field, int status) throws Exception {
         var version = policies.findById(new PolicyId(id)).orElseThrow().getVersion();
         var movements = ledger.findByPolicyId(id);

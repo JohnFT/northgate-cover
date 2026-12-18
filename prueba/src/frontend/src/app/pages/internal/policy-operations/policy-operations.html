@@ -44,7 +44,10 @@
             >{{ o.insuredValue | fill: { currency: s.currency } }}
             <input
               class="input py-2.5 text-lg"
-              type="number"
+              type="text"
+              inputmode="decimal"
+              [appCurrency]="s.currency"
+              [locale]="f.locale"
               min="0.01"
               step="0.01"
               name="insuredValue"
@@ -173,6 +176,64 @@
                 <dd class="font-bold">{{ u.days | fill: { n: p.remainingDays } }}</dd>
               </div>
             </dl>
+            <section class="mt-3 space-y-3 border-t border-line pt-4 text-sm tabular-nums">
+              <h3 class="text-lg font-bold">{{ u.calculation }}</h3>
+              @if ('financialImpact' in p) {
+                @for (b of [p.currentBreakdown, p.newBreakdown]; track $index) {
+                  <div>
+                    <h4 class="font-semibold">{{ $first ? u.currentPremium : u.newPremium }}</h4>
+                    <p>
+                      {{ { amount: b.insuredValue, currency: p.currency } | money: f }} ×
+                      {{ factor(p.ratePerMille) }} ‰ =
+                      {{ { amount: b.basePremium, currency: p.currency } | money: f }}
+                    </p>
+                    @if (b.riskLoadingApplied) {
+                      <p>
+                        {{ u.riskCharge }} (× {{ factor(p.riskLoadingFactor) }}): +{{
+                          { amount: b.riskLoading, currency: p.currency } | money: f
+                        }}
+                      </p>
+                    }
+                    @if (b.minimumPremiumAdjustment > 0) {
+                      <p>
+                        {{ u.minimumAdjustment }} ({{
+                          { amount: p.minimumPremium, currency: p.currency } | money: f
+                        }}): +{{
+                          { amount: b.minimumPremiumAdjustment, currency: p.currency } | money: f
+                        }}
+                      </p>
+                    }
+                    <p>
+                      {{ t.policy.annualPremium }}:
+                      {{ { amount: b.annualPremium, currency: p.currency } | money: f }}
+                    </p>
+                  </div>
+                }
+                @if (
+                  p.annualPremiumDifference === 0 &&
+                  p.currentBreakdown.minimumPremiumAdjustment > 0 &&
+                  p.newBreakdown.minimumPremiumAdjustment > 0
+                ) {
+                  <p class="rounded-lg bg-soft p-3">{{ u.bothMinimum }}</p>
+                }
+              }
+              <p class="font-semibold">
+                {{ 'financialImpact' in p ? u.difference : t.policy.annualPremium }}
+                {{
+                  {
+                    amount: 'financialImpact' in p ? p.annualPremiumDifference : p.annualPremium,
+                    currency: p.currency,
+                  } | money: f
+                }}
+                × {{ p.remainingDays }} / {{ u.days | fill: { n: p.termDays } }} =
+                {{
+                  {
+                    amount: 'financialImpact' in p ? p.financialImpact : p.refund,
+                    currency: p.currency,
+                  } | money: f
+                }}
+              </p>
+            </section>
             <div
               class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-soft p-4"
             >

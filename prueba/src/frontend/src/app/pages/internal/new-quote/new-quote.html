@@ -293,12 +293,14 @@
                   >
                   <input
                     name="budget"
-                    type="number"
+                    type="text"
+                    inputmode="decimal"
+                    [appCurrency]="currency"
+                    [locale]="f.locale"
                     min="0"
                     class="input"
-                    #cap
-                    [value]="budget()"
-                    (input)="budget.set(optional(cap.valueAsNumber))"
+                    [amount]="budget()"
+                    (amountChange)="budget.set($event)"
                 /></label>
                 <label class="field"
                   ><span
@@ -306,12 +308,14 @@
                   >
                   <input
                     name="minimum"
-                    type="number"
+                    type="text"
+                    inputmode="decimal"
+                    [appCurrency]="currency"
+                    [locale]="f.locale"
                     min="0"
                     class="input"
-                    #floor
-                    [value]="minimum()"
-                    (input)="minimum.set(optional(floor.valueAsNumber))"
+                    [amount]="minimum()"
+                    (amountChange)="minimum.set($event)"
                 /></label>
                 <button type="button" class="btn" (click)="recalculate()">
                   {{ w.recalculate }}
@@ -355,14 +359,16 @@
                       <label class="block"
                         >{{ w.insured }} ({{ currency }})
                         <input
-                          type="number"
+                          type="text"
+                          inputmode="decimal"
+                          [appCurrency]="currency"
+                          [locale]="f.locale"
                           class="input mt-1"
-                          #amount
                           [name]="'option' + letter"
                           [min]="limits().min"
                           [max]="limits().max"
-                          [value]="values()[i]"
-                          (input)="updateOption(i, amount.valueAsNumber)"
+                          [amount]="values()[i]"
+                          (amountChange)="updateOption(i, $event)"
                       /></label>
                       <input
                         class="w-full accent-ink"
@@ -672,20 +678,18 @@
                         <span aria-hidden="true" class="text-destructive">*</span></span
                       >
                       <span class="relative flex items-center"
-                        ><span class="pointer-events-none absolute left-4">{{ market.symbol }}</span
                         ><input
-                          #amount
-                          class="input pl-20!"
+                          class="input"
                           name="insuredValue"
-                          type="number"
+                          type="text"
+                          inputmode="decimal"
+                          [appCurrency]="market.currency"
+                          [locale]="f.locale"
                           required
-                          step="any"
                           [min]="limits().min"
                           [max]="limits().max"
-                          [value]="d.insuredValue"
-                          (input)="
-                            change('insuredValue', amount.value ? amount.valueAsNumber : null)
-                          "
+                          [amount]="d.insuredValue"
+                          (amountChange)="change('insuredValue', $event)"
                       /></span>
                       @if (e.insuredValue || (d.insuredValue !== null && !amountValid())) {
                         <span class="text-destructive" role="alert">{{
@@ -706,7 +710,7 @@
                             [ngTemplateOutletContext]="{ $implicit: icons.calendar }" /></span
                         ><input
                           #start
-                          class="input pl-20!"
+                          class="input"
                           name="startDate"
                           type="date"
                           required

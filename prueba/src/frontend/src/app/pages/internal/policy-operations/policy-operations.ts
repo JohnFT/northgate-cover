@@ -1,3 +1,4 @@
+import { CurrencyInput } from '../../../shared/ui/currency-input';
 import { Router, RouterLink } from '@angular/router';
 import { Subscription, switchMap, timer } from 'rxjs';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -42,7 +43,7 @@ const PATHS: Record<PolicyAction, string> = {
  */
 @Component({
   selector: 'app-policy-operations',
-  imports: [FormsModule, RouterLink, ...FORMAT_PIPES],
+  imports: [CurrencyInput, FormsModule, RouterLink, ...FORMAT_PIPES],
   templateUrl: './policy-operations.html',
 })
 export class PolicyOperations {
@@ -51,6 +52,12 @@ export class PolicyOperations {
   /** The policy once its projection includes the command just accepted. */
   readonly updated = output<PolicyDetails>();
 
+  protected factor(value: number) {
+    return new Intl.NumberFormat(this.content().format.locale, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 10,
+    }).format(value);
+  }
   protected readonly icons = ICONS;
   private readonly http = inject(HttpClient);
   private readonly tracker = inject(ProjectionTracker);

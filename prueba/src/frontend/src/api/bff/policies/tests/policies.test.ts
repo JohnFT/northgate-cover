@@ -43,13 +43,35 @@ describe('BFF policies (/api/policies)', () => {
     expect((await browser.request('POST', path, {})).status).toBe(400);
     const result = await browser.request('POST', path, {
       effectiveDate: '2027-09-01',
-      insuredValue: 150000,
+      insuredValue: 60000,
     });
     expect(result.status).toBe(200);
     expect(await result.json()).toMatchObject({
       policyId: id,
       remainingDays: 122,
-      financialImpact: 250.12,
+      businessType: 'RETAIL_SHOP',
+      ratePerMille: 2.1,
+      minimumPremium: 150,
+      riskLoadingThreshold: 500000,
+      riskLoadingFactor: 1.1,
+      annualPremiumDifference: 0,
+      currentBreakdown: {
+        insuredValue: 45000,
+        basePremium: 94.5,
+        riskLoading: 0,
+        riskLoadingApplied: false,
+        minimumPremiumAdjustment: 55.5,
+        annualPremium: 150,
+      },
+      newBreakdown: {
+        insuredValue: 60000,
+        basePremium: 126,
+        riskLoading: 0,
+        riskLoadingApplied: false,
+        minimumPremiumAdjustment: 24,
+        annualPremium: 150,
+      },
+      financialImpact: 0,
     });
     expect(backend.requests.at(-1)?.headers.idempotencyKey).toBeUndefined();
   });

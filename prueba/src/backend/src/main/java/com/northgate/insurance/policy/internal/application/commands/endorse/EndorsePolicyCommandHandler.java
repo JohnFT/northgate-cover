@@ -5,7 +5,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 import com.northgate.insurance.policy.internal.domain.aggregates.Policy;
-import com.northgate.insurance.shared.Money;
+import com.northgate.insurance.rating.api.models.BusinessType;
+import com.northgate.insurance.rating.api.models.PremiumBreakdown;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -81,7 +82,7 @@ public class EndorsePolicyCommandHandler {
         this.clock = clock;
     }
 
-    private record Prepared(Policy policy, Instant now, LocalDate today, InsuredValue insuredValue, Money annualPremium) {}
+    private record Prepared(Policy policy, Instant now, LocalDate today, InsuredValue insuredValue, PremiumBreakdown price) {}
 
     private Prepared prepare(EndorsePolicyCommand command) {
         // 1. Authorize operation
@@ -141,18 +142,31 @@ public class EndorsePolicyCommandHandler {
 
         // 8. Calculate new annual premium
 
-        var annualPremium = ratingService.calculatePremium(
+        var price = ratingService.calculatePremiumBreakdown(
                 policy.getBusinessInformation().businessType(),
                 insuredValue,
                 marketConfiguration);
 
-        return new Prepared(policy, now, today, insuredValue, annualPremium);
+        return new Prepared(policy, now, today, insuredValue, price);
+    }
+
+    public record EndorsementBreakdown(BigDecimal insuredValue, BigDecimal basePremium,
+            BigDecimal riskLoading, boolean riskLoadingApplied, BigDecimal minimumPremiumAdjustment,
+            BigDecimal annualPremium) {
+        static EndorsementBreakdown of(InsuredValue value, PremiumBreakdown price) {
+            return new EndorsementBreakdown(value.amount(), price.basePremium(), price.riskLoading(),
+                    price.riskLoadingApplied(), price.minimumPremiumAdjustment(), price.annualPremium().amount());
+        }
     }
 
     public record Simulation(UUID policyId, BigDecimal currentInsuredValue, BigDecimal newInsuredValue,
             BigDecimal currentAnnualPremium, BigDecimal newAnnualPremium,
             LocalDate effectiveDate, LocalDate termStart, LocalDate termEnd, long termDays,
-            long remainingDays, BigDecimal financialImpact, String currency) {}
+            long remainingDays, BigDecimal financialImpact, String currency,
+            BusinessType businessType, BigDecimal ratePerMille, BigDecimal minimumPremium,
+            BigDecimal riskLoadingThreshold, BigDecimal riskLoadingFactor,
+            EndorsementBreakdown currentBreakdown, EndorsementBreakdown newBreakdown,
+            BigDecimal annualPremiumDifference) {}
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Simulation simulate(EndorsePolicyCommand command) {
@@ -161,7 +175,7 @@ public class EndorsePolicyCommandHandler {
         var term = policy.getPolicyTerm();
         var date = command.effectiveDate();
         var current = policy.getVersionAt(date).orElseThrow();
-        var proposed = policy.previewEndorsement(input.insuredValue(), input.annualPremium(), date,
+        var proposed = policy.previewEndorsement(input.insuredValue(), input.price().annualPremium(), date,
                 command.performedBy(), input.today(), input.now());
         long version = proposed.getLatestVersion().versionNumber();
         var primary = premiumMovementService.findExpectedEndorsement(proposed, version);
@@ -169,10 +183,17 @@ public class EndorsePolicyCommandHandler {
                 command.reason(), input.now(), version).stream()
                 .map(request -> request.amount().amount())
                 .reduce(primary.expectedAmount().amount(), BigDecimal::add);
+        var market = policy.getMarketConfiguration();
+        var type = policy.getBusinessInformation().businessType();
+        var previous = ratingService.calculatePremiumBreakdown(type, current.insuredValue(), market);
         return new Simulation(command.policyId(), current.insuredValue().amount(), input.insuredValue().amount(),
-                current.annualPremium().amount(), input.annualPremium().amount(),
+                current.annualPremium().amount(), input.price().annualPremium().amount(),
                 date, term.startDate(), term.endDate(), term.totalDays(), term.remainingDays(date),
-                impact, policy.getMarketConfiguration().currency().getCurrencyCode());
+                impact, market.currency().getCurrencyCode(), type, market.rateFor(type), market.minimumPremium(),
+                market.riskLoadingThreshold(), market.riskLoadingFactor(),
+                EndorsementBreakdown.of(current.insuredValue(), previous),
+                EndorsementBreakdown.of(input.insuredValue(), input.price()),
+                input.price().annualPremium().amount().subtract(current.annualPremium().amount()));
     }
 
     @Transactional(isolation = Isolation.REPEATABLE_READ)
@@ -185,7 +206,7 @@ public class EndorsePolicyCommandHandler {
         var now = input.now();
         var today = input.today();
         var insuredValue = input.insuredValue();
-        var annualPremium = input.annualPremium();
+        var annualPremium = input.price().annualPremium();
         // 9. Apply endorsement
 
         var policyVersion = policy.endorse(

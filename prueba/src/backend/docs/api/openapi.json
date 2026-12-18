@@ -1016,6 +1016,148 @@
         "tags" : [ "Policies" ]
       }
     },
+    "/api/policies/{id}/cancel/simulation" : {
+      "post" : {
+        "description" : "Read-only calculation. Requires POLICY_CANCEL.",
+        "operationId" : "simulateCancel",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          {
+            "$ref" : "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CancelPreview"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Calculated premium impact",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CancellationSimulation"
+                }
+              }
+            },
+            "headers" : {
+              "X-Correlation-ID" : {
+                "$ref" : "#/components/headers/X-Correlation-ID"
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : []
+          }
+        ],
+        "summary" : "Simulate cancel",
+        "tags" : [
+          "Policies"
+        ]
+      }
+    },
+    "/api/policies/{id}/endorsements/simulation" : {
+      "post" : {
+        "description" : "Returns both premium breakdowns using historical market rates, the annual difference and the prorated financial impact including reconciliation. Requires POLICY_ENDORSE.",
+        "operationId" : "simulateEndorse",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          {
+            "$ref" : "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EndorsePreview"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Calculated premium impact",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Simulation"
+                }
+              }
+            },
+            "headers" : {
+              "X-Correlation-ID" : {
+                "$ref" : "#/components/headers/X-Correlation-ID"
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : []
+          }
+        ],
+        "summary" : "Simulate endorsements",
+        "tags" : [
+          "Policies"
+        ]
+      }
+    },
     "/api/policies/{id}/movements" : {
       "get" : {
         "description" : "Immutable financial movement history of a policy, in ledger order (aggregate version, creation time). Requires **POLICY_READ**.",
@@ -2056,6 +2198,214 @@
             }
           }
         }
+      },
+      "CancelPreview" : {
+        "type" : "object",
+        "properties" : {
+          "effectiveDate" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [
+          "effectiveDate"
+        ]
+      },
+      "EndorsePreview" : {
+        "type" : "object",
+        "properties" : {
+          "insuredValue" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0
+          },
+          "effectiveDate" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [
+          "insuredValue",
+          "effectiveDate"
+        ]
+      },
+      "EndorsementBreakdown" : {
+        "type" : "object",
+        "properties" : {
+          "insuredValue" : {
+            "type" : "number"
+          },
+          "basePremium" : {
+            "type" : "number"
+          },
+          "riskLoading" : {
+            "type" : "number"
+          },
+          "riskLoadingApplied" : {
+            "type" : "boolean"
+          },
+          "minimumPremiumAdjustment" : {
+            "type" : "number"
+          },
+          "annualPremium" : {
+            "type" : "number"
+          }
+        },
+        "required" : [
+          "insuredValue",
+          "basePremium",
+          "riskLoading",
+          "riskLoadingApplied",
+          "minimumPremiumAdjustment",
+          "annualPremium"
+        ]
+      },
+      "Simulation" : {
+        "type" : "object",
+        "properties" : {
+          "policyId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "currentInsuredValue" : {
+            "type" : "number"
+          },
+          "newInsuredValue" : {
+            "type" : "number"
+          },
+          "currentAnnualPremium" : {
+            "type" : "number"
+          },
+          "newAnnualPremium" : {
+            "type" : "number"
+          },
+          "effectiveDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "termStart" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "termEnd" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "termDays" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "remainingDays" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "financialImpact" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "businessType" : {
+            "type" : "string",
+            "enum" : [
+              "OFFICE",
+              "RETAIL_SHOP",
+              "RESTAURANT",
+              "WORKSHOP"
+            ]
+          },
+          "ratePerMille" : {
+            "type" : "number"
+          },
+          "minimumPremium" : {
+            "type" : "number"
+          },
+          "riskLoadingThreshold" : {
+            "type" : "number"
+          },
+          "riskLoadingFactor" : {
+            "type" : "number"
+          },
+          "annualPremiumDifference" : {
+            "type" : "number"
+          },
+          "currentBreakdown" : {
+            "$ref" : "#/components/schemas/EndorsementBreakdown"
+          },
+          "newBreakdown" : {
+            "$ref" : "#/components/schemas/EndorsementBreakdown"
+          }
+        },
+        "required" : [
+          "policyId",
+          "currentInsuredValue",
+          "newInsuredValue",
+          "currentAnnualPremium",
+          "newAnnualPremium",
+          "effectiveDate",
+          "termStart",
+          "termEnd",
+          "termDays",
+          "remainingDays",
+          "financialImpact",
+          "currency",
+          "businessType",
+          "ratePerMille",
+          "minimumPremium",
+          "riskLoadingThreshold",
+          "riskLoadingFactor",
+          "annualPremiumDifference",
+          "currentBreakdown",
+          "newBreakdown"
+        ]
+      },
+      "CancellationSimulation" : {
+        "type" : "object",
+        "properties" : {
+          "policyId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "annualPremium" : {
+            "type" : "number"
+          },
+          "effectiveDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "termStart" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "termEnd" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "termDays" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "remainingDays" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "refund" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "policyId",
+          "annualPremium",
+          "effectiveDate",
+          "termStart",
+          "termEnd",
+          "termDays",
+          "remainingDays",
+          "refund",
+          "currency"
+        ]
       },
       "QuoteSimulationOption" : {
         "type" : "object",
