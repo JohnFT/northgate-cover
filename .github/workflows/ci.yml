@@ -8,9 +8,10 @@ on:
     branches: [main, develop]
   pull_request:
   workflow_dispatch:
+  workflow_call: # reused by deploy.yml before deploying
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:

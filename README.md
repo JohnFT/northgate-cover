@@ -269,6 +269,11 @@ The same Docker images run in the preview and in AWS:
   Compose, step by step, the cheapest option.
 - [deploy/aws/README.md](deploy/aws/README.md): ECS Fargate for production.
 
+Continuous deployment: every merge into `main` runs the CI, builds the ARM
+images and deploys them to the EC2 machine through AWS Systems Manager
+([.github/workflows/deploy.yml](.github/workflows/deploy.yml); one-time AWS
+setup in [step 15 of the EC2 guide](deploy/ec2/README.md#step-15-continuous-deployment-from-github-optional)).
+
 ## Limitations and known gaps
 
 - The preview and the EC2 guide use plain HTTP; production needs HTTPS.
