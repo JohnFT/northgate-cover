@@ -28,6 +28,7 @@ dependencies {
     // (W3C traceparent over HTTP and RabbitMQ). See docs/OBSERVABILITY.md.
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry")
+    implementation("io.micrometer:micrometer-tracing-bridge-otel") // puts traceId/spanId in the MDC
     runtimeOnly("io.micrometer:micrometer-registry-prometheus")
     // Argon2, the password hashing of the shared user tables.
     implementation("org.bouncycastle:bcprov-jdk18on:1.83")
