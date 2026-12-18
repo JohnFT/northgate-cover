@@ -66,6 +66,11 @@ export class AuthRepository {
     });
   }
 
+  /** False without BFF_SERVICE_KEY: forgotten passwords are off. */
+  get canIssueTemporaryPasswords(): boolean {
+    return !!this.serviceKey;
+  }
+
   /**
    * Stores a temporary password for whoever `login` names (BFF only: service
    * key). The recipient, or null when nothing must be sent (unknown user, no

@@ -166,7 +166,7 @@ The built server loads `swagger-ui-express` and `swagger-ui-dist` from
 |---|---|:-:|---|
 | GET | `/api/auth/csrf` | | 204; sets `XSRF-TOKEN`. Angular calls it once at startup; login and logout responses renew the cookie |
 | POST | `/api/auth/login` | ✔ | `{ username, password }`, username or email. 200 `{ user, sessionExpiresAt }`; sets the session cookie. With a temporary password `user.passwordChangeRequired` is true and everything but `/session`, `/change-password` and `/logout` answers 403 `PASSWORD_CHANGE_REQUIRED` |
-| POST | `/api/auth/forgot-password` | ✔ | `{ login }`, username or email. Always 202. If the account exists and has an email, the BFF generates a temporary password, the backend stores it (30 min; the current password keeps working) and the BFF emails it. Limited like login |
+| POST | `/api/auth/forgot-password` | ✔ | `{ login }`, username or email. Always 202, at once (the work runs in the background, so neither the answer nor its timing reveals the account; failures are logged). If the account exists and has an email, the BFF generates a temporary password, the backend stores it (30 min; the current password keeps working) and the BFF emails it. Limited like login |
 | POST | `/api/auth/logout` | ✔ | 204; ends the BFF and backend sessions |
 | GET | `/api/auth/session` | | 200 `{ user, sessionExpiresAt }` or 401 |
 | POST | `/api/auth/change-password` | ✔ | Session, `{ currentPassword, newPassword }`. 204: the backend ends every session of the user, the cookie is cleared, sign in again. 400 `INVALID_PASSWORD`, `PASSWORD_POLICY_VIOLATION`, `PASSWORD_REUSE_NOT_ALLOWED`; limited like login |
