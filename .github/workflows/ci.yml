@@ -1,0 +1,99 @@
+# Continuous integration and regression tests.
+# Runs every test suite in parallel, then starts the whole stack in Docker
+# (./preview.sh) and runs the end-to-end checks against it.
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Main backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: prueba/src/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew test --no-daemon
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-report
+          path: prueba/src/backend/build/reports/tests/test
+
+  simple-backend:
+    name: Simple backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: prueba/src/simple-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew test --no-daemon
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simple-backend-test-report
+          path: prueba/src/simple-backend/build/reports/tests/test
+
+  frontend:
+    name: Frontend tests and build (BFF + Angular)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: prueba/src/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: prueba/src/frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:bff
+      - run: npm test -- --watch=false
+      - run: npm run build
+
+  regression:
+    name: Regression (whole stack in Docker)
+    needs: [backend, simple-backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Start the stack (both backends, BFF, PostgreSQL, RabbitMQ, Redis, Mailpit)
+        run: ./preview.sh
+      - name: Sign-in, queries, server-rendered pages, sign-out
+        run: node preview/check.mjs
+      - name: Two-way sync between the backends
+        run: node preview/sync-check.mjs
+      - name: Service logs
+        if: failure()
+        run: ./preview.sh logs --tail 200

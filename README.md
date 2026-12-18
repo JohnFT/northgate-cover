@@ -191,6 +191,18 @@ With the preview running:
 The [acceptance criteria](prueba/especificacion/criterios-aceptacion.md) link
 each requirement to the test that proves it.
 
+### Continuous integration and regression
+
+[.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push to
+`main` or `develop` and on every pull request:
+
+1. In parallel: main backend tests, simple backend tests, BFF tests, Angular
+   tests and the production build of the frontend.
+2. Regression: when those pass, it starts the whole stack with `./preview.sh`
+   and runs `preview/check.mjs` and `preview/sync-check.mjs` against it, so a
+   change that breaks the frontend, the BFF, a backend or the sync between them
+   fails the build. Service logs are printed when it fails.
+
 ## Main user flows and business rules
 
 1. **Quote** (R01): business, activity, insured value, start date. Premium =
