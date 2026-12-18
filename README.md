@@ -22,6 +22,7 @@ depth.
 ├── README.md                 this file
 ├── PREVIEW.md                the whole stack in Docker on your machine
 ├── docs/ARCHITECTURE.md      how the system works, component by component
+├── docs/RUNNING.md           URLs, Swagger, and how to start each app on its own
 ├── prueba/
 │   ├── especificacion/       specification written before the code: scope,
 │   │                         acceptance criteria, assumptions, FE↔BE contract, AI usage
@@ -118,12 +119,26 @@ grep '^PREVIEW_PASSWORD=' secrets/preview/.env # password of the admin user
 | `./preview.sh down` | Remove the containers, keep the data volumes |
 | `BFF_BACKEND=simple ./preview.sh` | Run the frontend against the simple backend |
 
+Swagger pages in the preview (all turned on):
+
+| API | Swagger UI |
+|---|---|
+| BFF (what the browser calls, session cookie) | http://127.0.0.1:4201/api/docs |
+| Main backend (Bearer token) | http://127.0.0.1:8080/swagger-ui.html |
+| Simple backend (Bearer token) | http://127.0.0.1:8081/swagger-ui.html |
+
+How to sign in from each Swagger page, every URL per environment and how to
+start each application on its own: [docs/RUNNING.md](docs/RUNNING.md).
+
 The preview generates its secrets once in `secrets/preview/.env`
 (git-ignored); keep that folder as long as you keep the volumes. It uses plain
 HTTP and development cookies: never expose it to the Internet. More in
 [PREVIEW.md](PREVIEW.md).
 
 ## Local development (apps outside Docker)
+
+Short version below; [docs/RUNNING.md](docs/RUNNING.md) explains each
+application on its own (what it needs, how to start it, how to check it is up).
 
 Requirements: Java 21, Node.js 24 or later, Docker for the infrastructure.
 
