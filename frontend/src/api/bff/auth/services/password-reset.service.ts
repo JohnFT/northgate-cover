@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import type { Mailer, MailMessage } from '../../core/mailer';
+import { BffError } from '../../shared/errors';
 import type { AuthRepository, TemporaryPasswordRecipient } from '../repositories/auth.repository';
 
 /**
@@ -18,27 +19,35 @@ export class PasswordResetService {
   ) {}
 
   /**
-   * Resolves the same way whether or not the account exists, so the browser
-   * cannot tell. The email is sent in the background for the same reason (a
-   * slow SMTP server would otherwise reveal it); a failure is only logged.
+   * Returns at once and does the work in the background, so the response
+   * takes the same time whether or not the account exists: the backend only
+   * hashes and stores a password for real accounts, and only those get an
+   * email. Failures are logged, never reported to the browser (that would
+   * reveal the account too). Only a missing BFF_SERVICE_KEY, which says
+   * nothing about any account, fails the request (503).
    */
-  async requestTemporaryPassword(login: string, correlationId: string): Promise<void> {
+  requestTemporaryPassword(login: string, correlationId: string): void {
+    if (!this.northgate.canIssueTemporaryPasswords) {
+      throw BffError.backendUnavailable('BFF_SERVICE_KEY is not set');
+    }
+    void this.issueAndSend(login, correlationId).catch((error: unknown) => {
+      console.error(
+        `[bff] forgotten password request failed (correlationId=${correlationId})`,
+        error,
+      );
+    });
+  }
+
+  private async issueAndSend(login: string, correlationId: string): Promise<void> {
     const temporaryPassword = generateTemporaryPassword();
     const recipient = await this.northgate.issueTemporaryPassword(
       login,
       temporaryPassword,
       correlationId,
     );
-    if (!recipient) {
-      return;
+    if (recipient) {
+      await this.mailer.send(temporaryPasswordEmail(recipient, temporaryPassword, this.siteOrigin));
     }
-    const message = temporaryPasswordEmail(recipient, temporaryPassword, this.siteOrigin);
-    void this.mailer.send(message).catch((error: unknown) => {
-      console.error(
-        `[bff] could not send the temporary password email (correlationId=${correlationId})`,
-        error,
-      );
-    });
   }
 }
 

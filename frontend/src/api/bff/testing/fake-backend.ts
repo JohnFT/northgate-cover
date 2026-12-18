@@ -45,6 +45,8 @@ export class FakeBackend {
   }[] = [];
   /** Answer of /api/auth/temporary-password: issue (200), nothing to send (204) or fail (503). */
   temporaryPasswordMode: 'issue' | 'none' | 'fail' = 'issue';
+  /** Slows /api/auth/temporary-password down for known accounts (hashing, storing). */
+  temporaryPasswordDelayMs = 0;
 
   private server?: Server;
   private readonly users = new Map([['admin', 'correct-password']]);
@@ -186,7 +188,7 @@ export class FakeBackend {
     });
 
     // BFF only (service key). The temporary password works next to the current one.
-    app.post('/api/auth/temporary-password', (req, res) => {
+    app.post('/api/auth/temporary-password', async (req, res) => {
       const { login, temporaryPassword } = req.body as Record<string, string>;
       this.temporaryPasswordRequests.push({
         serviceKey: req.get('X-Service-Key'),
@@ -206,6 +208,7 @@ export class FakeBackend {
         res.status(204).end();
         return;
       }
+      await new Promise((resolve) => setTimeout(resolve, this.temporaryPasswordDelayMs));
       this.temporaryPassword = temporaryPassword;
       res.json({
         email: ADMIN_EMAIL,

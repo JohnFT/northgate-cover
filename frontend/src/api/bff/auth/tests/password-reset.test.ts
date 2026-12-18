@@ -36,6 +36,12 @@ describe('Forgotten password', () => {
     return mails[0];
   }
 
+  /** The temporary password the BFF generated, once its background call reached the backend. */
+  async function issuedPassword(): Promise<string> {
+    await vi.waitFor(() => expect(backend.temporaryPasswordRequests).toHaveLength(1));
+    return backend.temporaryPasswordRequests[0].temporaryPassword;
+  }
+
   beforeEach(async () => {
     mails = [];
     mailFailure = null;
@@ -65,12 +71,11 @@ describe('Forgotten password', () => {
     expect(response.status).toBe(202);
     expect(body).toBe('');
 
+    const mail = await sentMail();
     const [request] = backend.temporaryPasswordRequests;
     expect(request.serviceKey).toBe(TEST_SERVICE_KEY);
     expect(request.login).toBe('admin');
     expect(request.temporaryPassword).toMatch(/^[A-Za-z0-9_-]{24}$/);
-
-    const mail = await sentMail();
     expect(mail.to).toBe(ADMIN_EMAIL);
     expect(mail.text).toContain(request.temporaryPassword);
     expect(mail.html).toContain(request.temporaryPassword);
@@ -85,23 +90,41 @@ describe('Forgotten password', () => {
     backend.temporaryPasswordMode = 'none'; // e.g. no email, or asked a minute ago
     expect((await forgot(new Browser(bff.baseUrl), 'admin')).status).toBe(202);
 
+    await vi.waitFor(() => expect(backend.temporaryPasswordRequests).toHaveLength(2));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mails).toHaveLength(0);
   });
 
-  it('still answers 202 when the email cannot be sent (and logs it)', async () => {
+  it('answers right away, so the response time does not reveal the account', async () => {
+    backend.temporaryPasswordDelayMs = 500; // the backend hashes and stores for real accounts
+
+    const started = performance.now();
+    const response = await forgot(new Browser(bff.baseUrl), 'admin');
+    const elapsed = performance.now() - started;
+
+    expect(response.status).toBe(202);
+    expect(elapsed).toBeLessThan(250);
+    expect(mails).toHaveLength(0); // still working in the background
+    await sentMail();
+  });
+
+  it('still answers 202 when the email or the backend fails (and logs it)', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     mailFailure = new Error('SMTP down');
 
     expect((await forgot(new Browser(bff.baseUrl), 'admin')).status).toBe(202);
+    await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(1));
 
-    await vi.waitFor(() => expect(error).toHaveBeenCalled());
+    backend.temporaryPasswordMode = 'fail';
+    expect((await forgot(new Browser(bff.baseUrl), 'admin')).status).toBe(202);
+    await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(2));
     error.mockRestore();
   });
 
   it('signing in with the temporary password requires changing it before anything else', async () => {
     await forgot(new Browser(bff.baseUrl), ADMIN_EMAIL);
-    const temporary = backend.temporaryPasswordRequests[0].temporaryPassword;
+    const temporary = await issuedPassword();
+    await sentMail();
 
     const browser = new Browser(bff.baseUrl);
     const login = await browser.login('admin', temporary);
@@ -139,6 +162,7 @@ describe('Forgotten password', () => {
     expect(
       (await browser.request('POST', '/api/auth/forgot-password', { login: ' ' })).status,
     ).toBe(400);
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(backend.temporaryPasswordRequests).toHaveLength(0);
 
     await bff.close();
@@ -149,10 +173,7 @@ describe('Forgotten password', () => {
     expect((await forgot(limited, 'admin')).status).toBe(429);
   });
 
-  it('answers 503 when the backend fails or no service key is configured', async () => {
-    backend.temporaryPasswordMode = 'fail';
-    expect((await forgot(new Browser(bff.baseUrl), 'admin')).status).toBe(503);
-
+  it('answers 503 only when no service key is configured (it says nothing about accounts)', async () => {
     await bff.close();
     await start({ serviceKey: undefined });
     expect((await forgot(new Browser(bff.baseUrl), 'admin')).status).toBe(503);

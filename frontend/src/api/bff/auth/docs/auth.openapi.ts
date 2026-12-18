@@ -103,8 +103,9 @@ export const authOpenApi: OpenApiModuleDocs = {
         description:
           'If the username or email names an active account with an email address, emails it a temporary ' +
           'password valid for 30 minutes (at most one per minute per account). The current password keeps ' +
-          'working; signing in with the temporary one requires changing it right away. Always 202, whether ' +
-          'or not the account exists. Limited per client like login.',
+          'working; signing in with the temporary one requires changing it right away. Always 202, at once, ' +
+          'whether or not the account exists (the work continues in the background, so the response time ' +
+          'reveals nothing either). Limited per client like login.',
         parameters: [csrfHeader, correlationHeader],
         requestBody: {
           required: true,
@@ -117,7 +118,7 @@ export const authOpenApi: OpenApiModuleDocs = {
           '400': problemResponse('VALIDATION_ERROR'),
           '403': problemResponse('CSRF_REJECTED'),
           '429': problemResponse('TOO_MANY_REQUESTS'),
-          '503': problemResponse('BACKEND_UNAVAILABLE'),
+          '503': problemResponse('BACKEND_UNAVAILABLE (no BFF_SERVICE_KEY configured)'),
         },
       },
     },

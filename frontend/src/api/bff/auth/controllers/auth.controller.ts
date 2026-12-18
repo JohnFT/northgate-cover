@@ -63,10 +63,13 @@ export class AuthController {
     res.status(204).end();
   };
 
-  /** Always 202: the browser cannot tell whether the account exists. */
-  readonly forgotPassword = async (req: Request, res: Response) => {
+  /**
+   * Always 202, right away: neither the answer nor its timing tells whether
+   * the account exists (the work continues in the background).
+   */
+  readonly forgotPassword = (req: Request, res: Response) => {
     const { login } = req.body as ForgotPasswordRequest;
-    await this.passwordReset.requestTemporaryPassword(login, res.locals['correlationId'] as string);
+    this.passwordReset.requestTemporaryPassword(login, res.locals['correlationId'] as string);
     res.status(202).end();
   };
 
