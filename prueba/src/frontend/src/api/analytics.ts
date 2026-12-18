@@ -7,25 +7,36 @@ interface AnalyticsConfig {
   tagId?: string;
 }
 
-export function loadAnalyticsConfig(env: NodeJS.ProcessEnv = process.env): AnalyticsConfig {
-  const websiteId = env['ANALYTICS_UMAMI_WEBSITE_ID'] || undefined;
-  const scriptUrl = env['ANALYTICS_UMAMI_SCRIPT_URL'] || 'https://cloud.umami.is/script.js';
-  const siteId = env['ANALYTICS_HOTJAR_SITE_ID'] || undefined;
+/**
+ * Reads the analytics ids. An invalid value (e.g. pasted twice) only disables
+ * that service and logs a warning: analytics must never take the site down.
+ */
+export function loadAnalyticsConfig(
+  env: NodeJS.ProcessEnv = process.env,
+  warn: (message: string) => void = console.warn,
+): AnalyticsConfig {
+  const read = (name: string, pattern: RegExp, expected: string): string | undefined => {
+    const value = env[name]?.trim() || undefined;
+    if (value && !pattern.test(value)) {
+      warn(`${name} invalid (expected ${expected}): analytics service disabled`);
+      return undefined;
+    }
+    return value;
+  };
+  const websiteId = read(
+    'ANALYTICS_UMAMI_WEBSITE_ID',
+    /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i,
+    'a UUID',
+  );
+  const siteId = read('ANALYTICS_HOTJAR_SITE_ID', /^\d+$/, 'digits only');
   // Contentsquare (new Hotjar accounts): the id in t.contentsquare.net/uxa/<id>.js
-  const tagId = env['ANALYTICS_CONTENTSQUARE_TAG_ID'] || undefined;
+  const tagId = read('ANALYTICS_CONTENTSQUARE_TAG_ID', /^[\da-f]+$/i, 'a hex id');
 
-  if (websiteId && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(websiteId)) {
-    throw new Error('ANALYTICS_UMAMI_WEBSITE_ID invalid: expected a UUID');
-  }
-  if (siteId && !/^\d+$/.test(siteId)) {
-    throw new Error('ANALYTICS_HOTJAR_SITE_ID invalid: expected digits only');
-  }
-  if (tagId && !/^[\da-f]+$/i.test(tagId)) {
-    throw new Error('ANALYTICS_CONTENTSQUARE_TAG_ID invalid: expected a hex id');
-  }
+  let scriptUrl = env['ANALYTICS_UMAMI_SCRIPT_URL']?.trim() || 'https://cloud.umami.is/script.js';
   const url = URL.parse(scriptUrl);
   if (url?.protocol !== 'https:' && !(url?.protocol === 'http:' && url.hostname === 'localhost')) {
-    throw new Error('ANALYTICS_UMAMI_SCRIPT_URL invalid: expected HTTPS or http://localhost');
+    warn('ANALYTICS_UMAMI_SCRIPT_URL invalid (expected HTTPS or http://localhost): using Umami Cloud');
+    scriptUrl = 'https://cloud.umami.is/script.js';
   }
   return { websiteId, scriptUrl, siteId, tagId };
 }

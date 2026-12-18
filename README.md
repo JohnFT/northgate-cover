@@ -203,7 +203,7 @@ application on its own (what it needs, how to start it, how to check it is up).
 
 Requirements: Java 21, Node.js 24 or later, Docker for the infrastructure.
 
-1. Copy `.env.example` to `.env` and fill in the secrets
+1. Copy `.env.example` to `.env` and fill in the secrets (see [CONFIGURATION.md](docs/CONFIGURATION.md))
    (`openssl rand -base64 48`). Set `OUTBOX_PUBLISHER_ENABLED=true` and
    `PROJECTION_CONSUMERS_ENABLED=true`, otherwise the main backend's queries
    never see new data. To create the first admin, set the

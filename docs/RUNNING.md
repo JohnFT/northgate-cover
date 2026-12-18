@@ -70,6 +70,8 @@ Fill in `.env` at the repository root. Every app reads this file
 | `OPENAPI_ENABLED`, `SWAGGER_UI_ENABLED` | main backend | `true` to get its Swagger page |
 | `SIMPLE_SYNC_ENABLED` | both backends | `true` only when both run and should share data |
 
+Full list: [CONFIGURATION.md](CONFIGURATION.md)
+
 Then start the infrastructure:
 
 ```sh
