@@ -32,6 +32,16 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
+      # Maven Central sometimes answers 429 (rate limit) to GitHub runners:
+      # download and compile with up to 3 attempts before running the tests.
+      - name: Dependencies and compilation (retries Maven Central rate limits)
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew compileTestJava --no-daemon && exit 0
+            echo "::warning::Attempt $attempt failed; retrying in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
+          exit 1
       - run: ./gradlew test --no-daemon
       - if: failure()
         uses: actions/upload-artifact@v4
@@ -53,6 +63,16 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
+      # Maven Central sometimes answers 429 (rate limit) to GitHub runners:
+      # download and compile with up to 3 attempts before running the tests.
+      - name: Dependencies and compilation (retries Maven Central rate limits)
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew compileTestJava --no-daemon && exit 0
+            echo "::warning::Attempt $attempt failed; retrying in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
+          exit 1
       - run: ./gradlew test --no-daemon
       - if: failure()
         uses: actions/upload-artifact@v4

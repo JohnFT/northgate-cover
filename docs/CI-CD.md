@@ -62,8 +62,10 @@ Regression steps, in order:
 6. On failure: the Playwright report and screenshots are uploaded as an
    artifact (7 days) and the last 200 lines of every service log are printed.
 
-**Known flake.** Gradle occasionally gets HTTP 429 from Maven Central; rerun
-the failed job.
+**Known flake.** Maven Central occasionally answers HTTP 429 (rate limit) to
+GitHub runners. Both backend jobs download dependencies and compile in their
+own step with up to 3 attempts (30 s, then 60 s apart), so a short limit no
+longer fails the run. If all three fail, rerun the failed job.
 
 ## 3. Rules — ruleset `Main`
 
