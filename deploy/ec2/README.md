@@ -863,11 +863,14 @@ Visit the site. Your visit appears in Umami's realtime view, and the
 Contentsquare home stops showing *No data detected* after a few minutes.
 
 **If it fails.** Ad blockers can block both scripts. Try a private window
-without extensions. An `ANALYTICS_... invalid` startup error for an ID means
-its format is wrong. To turn analytics off, delete the `ANALYTICS_` lines
+without extensions. If an ID is missing from `analytics.js`, its format is
+wrong (for example pasted twice): the site keeps working without that service,
+and `docker compose logs frontend | grep ANALYTICS` shows which one. To turn analytics off, delete the `ANALYTICS_` lines
 from the server's `.env` and run `sh update.sh` again.
 
 ## Files in this folder
+
+See [CONFIGURATION.md](../../docs/CONFIGURATION.md) for the server environment variables.
 
 | File | Runs on | What it does |
 | --- | --- | --- |
