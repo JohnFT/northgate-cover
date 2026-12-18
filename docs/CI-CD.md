@@ -62,8 +62,14 @@ Regression steps, in order:
 6. On failure: the Playwright report and screenshots are uploaded as an
    artifact (7 days) and the last 200 lines of every service log are printed.
 
-**Known flake.** Gradle occasionally gets HTTP 429 from Maven Central; rerun
-the failed job.
+**Maven Central rate limits.** Maven Central often answers HTTP 429 to
+GitHub runners, and the Gradle cache is only saved from `main`, where CI does
+not run, so pull requests download the newest dependencies every time. Both
+backend jobs therefore resolve through Google's mirror of Maven Central first
+([`.github/gradle/maven-mirror.init.gradle.kts`](../.github/gradle/maven-mirror.init.gradle.kts),
+passed with `--init-script`; Maven Central stays as the fallback) and download
+and compile in their own step with up to 3 attempts. Local builds are
+unchanged. If all three attempts fail, rerun the failed job.
 
 ## 3. Rules — ruleset `Main`
 

@@ -64,7 +64,7 @@ changing only `--instance-type` in step 7.
 **Limitations:**
 - Plain, unencrypted HTTP: use made-up data only.
 - If the machine goes down, the application goes down.
-- Emails do not leave the machine: Mailpit catches them.
+- Mailpit catches emails on the machine unless you enable real email (step 20).
 
 ## Before you start
 
@@ -524,7 +524,8 @@ Inbound rules**.
 ## Step 14. Delete everything
 
 Run the commands in order. **The data is lost**: take the copy from step 12
-first if you need it.
+first if you need it. If you followed step 19, disable the policy and delete
+any snapshots and detached disks you no longer need to avoid ongoing charges.
 
 ```sh
 aws ec2 terminate-instances --instance-ids "$INSTANCE"
@@ -868,13 +869,186 @@ wrong (for example pasted twice): the site keeps working without that service,
 and `docker compose logs frontend | grep ANALYTICS` shows which one. To turn analytics off, delete the `ANALYTICS_` lines
 from the server's `.env` and run `sh update.sh` again.
 
+## Step 19. Daily disk backups (optional)
+
+**What it does.** Amazon Data Lifecycle Manager (DLM) schedules a disk snapshot
+every day at 03:00 UTC and keeps the last 7. The database, broker, certificates
+and `.env` all live on this disk, so you can restore the whole server. Protect
+snapshots like secrets. The first snapshot stores the used blocks, then only
+changed blocks are added. At about USD 0.05 per GB-month stored, expect
+under USD 1/month here with light use.
+
+Snapshots are crash-consistent. PostgreSQL recovers as it would after a power
+cut. For a portable copy, keep using `pg_dump` in the **Copy the database to
+my Mac** row of [step 12](#step-12-day-to-day).
+
+**19.1 Create the service role.** Run this once per AWS account from your Mac.
+
+```sh
+aws dlm create-default-role --resource-type snapshot
+```
+
+**19.2 Tag the disk.** This machine has one volume.
+
+```sh
+INSTANCE=$(aws ec2 describe-instances --filters Name=tag:Name,Values=northgate Name=instance-state-name,Values=running --query 'Reservations[0].Instances[0].InstanceId' --output text)
+VOL=$(aws ec2 describe-instances --instance-ids $INSTANCE --query 'Reservations[0].Instances[0].BlockDeviceMappings[0].Ebs.VolumeId' --output text)
+aws ec2 create-tags --resources $VOL --tags Key=Backup,Value=northgate
+```
+
+**19.3 Create the policy.** Save the policy ID.
+
+```sh
+ROLE_ARN=$(aws iam get-role --role-name AWSDataLifecycleManagerDefaultRole --query Role.Arn --output text)
+aws dlm create-lifecycle-policy --description "northgate daily disk snapshot" \
+  --state ENABLED --execution-role-arn "$ROLE_ARN" \
+  --policy-details '{"PolicyType":"EBS_SNAPSHOT_MANAGEMENT","ResourceTypes":["VOLUME"],"TargetTags":[{"Key":"Backup","Value":"northgate"}],"Schedules":[{"Name":"daily","CreateRule":{"Interval":24,"IntervalUnit":"HOURS","Times":["03:00"]},"RetainRule":{"Count":7},"CopyTags":true}]}'
+```
+
+```json
+{"PolicyId": "policy-0123456789abcdef0"}
+```
+
+**What you will see.** The next day, look for a row marked `completed`.
+
+```sh
+aws ec2 describe-snapshots --owner-ids self --filters Name=tag:Backup,Values=northgate --query 'Snapshots[].[StartTime,State,VolumeSize]' --output table
+```
+
+**To restore.** In EC2 → Snapshots, copy the ID of the completed snapshot
+you want. Replace the example below. Check that `$INSTANCE` and `$VOL` still
+identify the machine and its current root disk (step 19.2). This takes the
+site offline and rolls everything back to the snapshot. The Elastic IP stays.
+
+```sh
+SNAP=snap-0123456789abcdef0
+AZ=$(aws ec2 describe-instances --instance-ids "$INSTANCE" --query 'Reservations[0].Instances[0].Placement.AvailabilityZone' --output text)
+NEW=$(aws ec2 create-volume --snapshot-id "$SNAP" --availability-zone "$AZ" --volume-type gp3 --query VolumeId --output text) &&
+aws ec2 wait volume-available --volume-ids "$NEW" &&
+aws ec2 stop-instances --instance-ids "$INSTANCE" &&
+aws ec2 wait instance-stopped --instance-ids "$INSTANCE" &&
+aws ec2 detach-volume --volume-id "$VOL" &&
+aws ec2 wait volume-available --volume-ids "$VOL" &&
+aws ec2 attach-volume --volume-id "$NEW" --instance-id "$INSTANCE" --device /dev/xvda &&
+aws ec2 wait volume-in-use --volume-ids "$NEW" &&
+aws ec2 start-instances --instance-ids "$INSTANCE"
+```
+
+Once the site works, move the backup tag to the new disk. Keep the old disk
+until you are sure you no longer need it.
+
+```sh
+aws ec2 create-tags --resources "$NEW" --tags Key=Backup,Value=northgate &&
+aws ec2 delete-tags --resources "$VOL" --tags Key=Backup &&
+VOL=$NEW
+```
+
+**If it fails.** `AccessDenied` on `iam:CreateRole` or `dlm:*` means the deployer
+lacks permissions. Use an admin profile once for 19.1 or ask an administrator
+to run the denied command. No snapshots after a day? Check that the volume
+has the tag `Backup=northgate` and run `aws dlm get-lifecycle-policies`.
+
+**To stop.** Replace the example ID with yours. Delete old snapshots by hand.
+
+```sh
+aws dlm update-lifecycle-policy --policy-id policy-0123456789abcdef0 --state DISABLED
+```
+
+## Step 20. Real email for forgotten passwords (optional)
+
+**What it does.** By default Mailpit catches password reset emails inside
+the server and nobody receives them. This sends them through Brevo instead
+([300 emails a day for free](https://help.brevo.com/hc/en-us/articles/208580669)).
+
+Why Brevo: you verify only the sender address, once, and can then email any
+user. Amazon SES starts in a sandbox that only emails verified recipients
+until AWS approves production access, and Resend needs a domain with DNS
+records, which an `sslip.io` host cannot have. With your own domain later,
+authenticate it in Brevo for better delivery. New Brevo accounts may have to
+complete their profile (name, company, website) before SMTP sending is
+enabled. Mail sent through a third party from a free address
+like Gmail may land in spam. Ask the recipient to check there.
+
+**20.1 Verify the sender.** Sign up at https://www.brevo.com. Go to
+**Senders, domains & dedicated IPs → Senders → Add a sender**. Enter
+**Northgate Cover** and the address the emails will come from. Follow the
+[instructions](https://help.brevo.com/hc/en-us/articles/208836149) to enter
+the code Brevo emails to that address.
+
+**20.2 Get the SMTP credentials.** Open **SMTP & API → SMTP → Generate a new
+SMTP key**. Note the **Login** (like `8a1b2c001@smtp-brevo.com`) and the key
+(`xsmtpsib-...`, shown only once). **The key is a secret.** Save it only in
+the server's `.env`. Never paste it into chats or commit it.
+
+**Authorize the server's IP.** Brevo blocks SMTP logins from unknown IP
+addresses. Open your account menu (top right) → **Security → Authorized IPs**
+and add the Elastic IP (`echo $IP`). Brevo may also email you a link that
+authorizes it. Without this, every email fails with
+`525 5.7.1 Unauthorized IP address`.
+
+**20.3 Copy Compose to the server and restart.** Run this from the repository
+on your Mac after setting up HTTPS (step 17).
+
+```sh
+scp -i ~/.ssh/northgate.pem deploy/ec2/compose.yaml ec2-user@${IP}:northgate/
+```
+
+Then run this: it asks for the login, the key and the sender. Enter them as
+Brevo shows them. Python URL-encodes the login and key and passes them to SSH without putting the key in shell
+history. Enter just the verified email address for the sender.
+
+```sh
+python3 -c '
+from getpass import getpass
+from urllib.parse import quote
+login = quote(getpass("SMTP login: "), safe="")
+key = quote(getpass("SMTP key: "), safe="")
+sender = getpass("Verified sender address: ")
+print(f"SMTP_URL=smtp://{login}:{key}@smtp-relay.brevo.com:587")
+print(f"MAIL_FROM=\x27Northgate Cover <{sender}>\x27")
+' | ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cd northgate &&
+read -r smtp && read -r sender &&
+sed -i "/^SMTP_URL=/d; /^MAIL_FROM=/d" .env &&
+printf "%s\n" "$smtp" "$sender" >> .env &&
+sh update.sh'
+```
+
+The two lines look like this. Compose removes the single quotes around the
+sender. Nodemailer automatically uses STARTTLS on port 587 with Brevo.
+
+```dotenv
+SMTP_URL=smtp://<encoded-login>:<encoded-key>@smtp-relay.brevo.com:587
+MAIL_FROM='Northgate Cover <your-verified-sender>'
+```
+
+**What you will see.** Choose **Forgot password** at `https://$HOST/login`
+and enter a real user's email address. Check the inbox and spam folder.
+Brevo shows the message under **Transactional → Logs**.
+
+**If it fails.** On the server, in `~/northgate`, run:
+
+```sh
+docker compose logs --tail 30 frontend | grep -i -e smtp -e mail
+```
+
+**Invalid login: 525 5.7.1 Unauthorized IP address** means Brevo does not
+know the server's IP: authorize it (end of 20.2); no restart is needed.
+**Invalid login** with any other code means the login or key is wrong or was
+not URL-encoded.
+**Sender not valid** means the address in `MAIL_FROM` is not a verified
+sender. To go back to Mailpit, run this in the same directory.
+
+```sh
+sed -i '/^SMTP_URL=/d; /^MAIL_FROM=/d' .env && sh update.sh
+```
+
 ## Files in this folder
 
 See [CONFIGURATION.md](../../docs/CONFIGURATION.md) for the server environment variables.
 
 | File | Runs on | What it does |
 | --- | --- | --- |
-| `compose.yaml` | Server | Defines the 8 containers (plus the optional `alloy`, step 16): automatic restart, memory limits and capped logs |
+| `compose.yaml` | Server | Defines the 8 containers (plus the optional `alloy`, step 16): automatic restart, memory limits, capped logs and optional SMTP (step 20) |
 | `Caddyfile` | Server | Sends requests to the frontend and handles HTTPS (step 17) |
 | `user-data.sh` | Server, first boot only | Installs Docker and Compose |
 | `make-env.sh` | Server, once | Creates `.env` with the version, the URL and new secrets. Never overwrites an existing one |

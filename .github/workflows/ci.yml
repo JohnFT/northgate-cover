@@ -32,7 +32,17 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew test --no-daemon
+      # Maven Central rate-limits GitHub runners (HTTP 429): dependencies come
+      # from Google's mirror of it first (init script), with up to 3 attempts.
+      - name: Dependencies and compilation
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew compileTestJava --no-daemon --init-script "$GITHUB_WORKSPACE/.github/gradle/maven-mirror.init.gradle.kts" && exit 0
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "::warning::Attempt $attempt failed; retrying in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
+      - run: ./gradlew test --no-daemon --init-script "$GITHUB_WORKSPACE/.github/gradle/maven-mirror.init.gradle.kts"
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -53,7 +63,17 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew test --no-daemon
+      # Maven Central rate-limits GitHub runners (HTTP 429): dependencies come
+      # from Google's mirror of it first (init script), with up to 3 attempts.
+      - name: Dependencies and compilation
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew compileTestJava --no-daemon --init-script "$GITHUB_WORKSPACE/.github/gradle/maven-mirror.init.gradle.kts" && exit 0
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "::warning::Attempt $attempt failed; retrying in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
+      - run: ./gradlew test --no-daemon --init-script "$GITHUB_WORKSPACE/.github/gradle/maven-mirror.init.gradle.kts"
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

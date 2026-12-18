@@ -233,6 +233,40 @@ rounding. The premium ledger is append-only: a correction is a new movement
 (`ISSUE`, `ENDORSEMENT`, `CANCELLATION`, `CANCELLATION_REVERSAL`,
 `ENDORSEMENT_REVERSAL`, `ADJUSTMENT`), never an update.
 
+### Statuses come from dates (no scheduled job)
+
+No status is stored and then updated when a date arrives, so there is no
+cron job or Lambda to keep them current. Every status is computed when it is
+read, from the dates and the business date (`asOf`, today in UTC by default):
+
+| Policy on `asOf` | Status |
+|---|---|
+| before the start date | `PENDING` |
+| a cancellation is already effective | `CANCELLED` |
+| after the end date | `EXPIRED` |
+| a cancellation is scheduled for a later date | `CANCELLATION_SCHEDULED` |
+| otherwise | `ACTIVE` |
+
+The same rule lives in `Policy.getStatus(today)` (commands),
+`PolicyStatusEvaluator` (read model) and `PolicyStatusService` (simple
+backend). Likewise a future-dated endorsement becomes the current version on
+its effective date, and a quote expires when `expiredAt` passes
+(`QuoteValidity`). List filters are SQL date predicates equivalent to the
+evaluator (for example `EXPIRED` is `end_date < :asOf`), and a test checks
+them on the boundary days. Details: ADR
+[0003](../prueba/src/backend/docs/adr/0003-cqrs-projection-persistence.md).
+
+Why: a status can never be stale (a failed or late job cannot leave a policy
+`ACTIVE` one day too long), there is nothing extra to run or monitor, and the
+ledger stays immutable.
+
+A scheduled process is needed only to *do* something on a date: an
+"expires in 30 days" email, automatic renewals or a `PolicyExpired` event for
+other systems. On the single EC2 that would be a daily Spring `@Scheduled`
+task in the backend (scheduling is already enabled), reusing the outbox and
+the mailer; with the ECS setup in `deploy/aws/`, EventBridge Scheduler could
+trigger it instead.
+
 ## 5. Messaging
 
 | Exchange / queue | Producer → consumer | Purpose |
