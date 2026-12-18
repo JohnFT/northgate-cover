@@ -53,6 +53,7 @@ public final class QuoteReadModelQueryService {
                 summary.annualPremium(),
                 summary.startDate(),
                 summary.createdAt(),
+                summary.createdBy(),
                 summary.expiresAt(),
                 evaluator.status(summary.lifecycleStatus(), summary.expiresAt(), now),
                 summary.reviewStatus(),

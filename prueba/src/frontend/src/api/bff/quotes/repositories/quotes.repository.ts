@@ -128,6 +128,7 @@ const QuoteMapper = {
       createdAt: dto.createdAt,
       expiresAt: dto.expiresAt,
       reviewedAt: dto.reviewedAt,
+      createdByName: dto.createdByName ?? null,
       reviewedByName: dto.reviewedByName ?? null,
       reviewReason: dto.reviewReason ?? null,
       issuedAt: dto.issuedAt,

@@ -68,6 +68,7 @@ class QuoteProjectionProcessorTest {
         assertThat(pending.createdAt()).isEqualTo(CREATED);
         assertThat(pending.expiresAt()).isEqualTo(EXPIRES);
         assertThat(pending.marketId()).isEqualTo("EXERCISE_EUR");
+        assertThat(pending.createdBy()).isEqualTo(IntegrationEventFixtures.ACTOR.value());
 
         var ready = new QuoteSearchCriteria(null, null, null, null, null, true);
         var first = new PageQuery(0, 1);

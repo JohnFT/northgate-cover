@@ -31,7 +31,7 @@ public class QuoteReadModelRepositoryAdapter
 
     private static final String COLUMNS = """
             quote_id, business_name, business_id_type, business_id_number, business_type, insured_value, annual_premium,
-            currency, start_date, created_at, expires_at, lifecycle_status,
+            currency, start_date, created_at, created_by, expires_at, lifecycle_status,
             review_status, reviewed_at, market_id, market_version, policy_id,
             issued_at, aggregate_version, last_event_id, projected_at
             """;
@@ -40,7 +40,7 @@ public class QuoteReadModelRepositoryAdapter
     private static final String SELECT_COLUMNS = COLUMNS + ", reviewed_by, review_reason\n";
 
     private static final String INSERT = "INSERT INTO read_model.quote_summary (" + COLUMNS + """
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (quote_id) DO NOTHING
             """;
 
@@ -101,6 +101,7 @@ public class QuoteReadModelRepositoryAdapter
                 entity.currency(),
                 entity.startDate(),
                 timestamp(entity.createdAt()),
+                entity.createdBy(),
                 timestamp(entity.expiresAt()),
                 entity.lifecycleStatus(),
                 entity.reviewStatus(),

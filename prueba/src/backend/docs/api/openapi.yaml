@@ -2741,6 +2741,18 @@ components:
         createdAt:
           type: string
           format: date-time
+        createdBy:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: User who created the quote; null for quotes projected before
+            it was recorded
+        createdByName:
+          type:
+          - string
+          - "null"
+          description: Creator full name; null when unknown
         evaluatedAt:
           type: string
           format: date-time
@@ -2835,6 +2847,8 @@ components:
       - businessName
       - businessType
       - createdAt
+      - createdBy
+      - createdByName
       - evaluatedAt
       - expiresAt
       - insuredValue

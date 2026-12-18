@@ -1262,6 +1262,13 @@ export interface components {
       /** Format: date-time */
       createdAt: string;
       /**
+       * Format: uuid
+       * @description User who created the quote; null for quotes projected before it was recorded
+       */
+      createdBy: string | null;
+      /** @description Creator full name; null when unknown */
+      createdByName: string | null;
+      /**
        * Format: date-time
        * @description Instant at which date-derived status was evaluated
        */

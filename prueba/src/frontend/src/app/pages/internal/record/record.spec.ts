@@ -26,6 +26,7 @@ const quote = (over: Partial<QuoteView> = {}): QuoteView => ({
   expiresAt: '2999-01-01T00:00:00Z',
   reviewedAt: null,
   reviewedByName: null,
+  createdByName: null,
   reviewReason: null,
   issuedAt: null,
   policyId: null,
@@ -105,11 +106,14 @@ it('shows who reviewed the quote and the review message', async () => {
     quote({
       reviewStatus: 'APPROVED',
       reviewedAt: today + 'T12:00:00Z',
+      createdByName: 'Luis Pérez',
       reviewedByName: 'Ana García',
       reviewReason: 'Aprobada con inspección',
     }),
   );
   expect(page.textContent).toContain('Reviewed by');
   expect(page.textContent).toContain('Ana García');
+  expect(page.textContent).toContain('Created by');
+  expect(page.textContent).toContain('Luis Pérez');
   expect(page.textContent).toContain('Aprobada con inspección');
 });

@@ -83,6 +83,7 @@ public final class QuoteSummaryProjector implements AggregateVersionProjectorInt
                 new Money(payload.annualPremium(), currency),
                 payload.startDate(),
                 event.occurredAt(),
+                payload.createdBy(),
                 payload.expiredAt(),
                 QuoteStatus.OPEN,
                 payload.reviewStatus(),

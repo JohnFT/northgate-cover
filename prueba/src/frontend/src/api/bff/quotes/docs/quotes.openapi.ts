@@ -191,6 +191,10 @@ export const quotesOpenApi: OpenApiModuleDocs = {
         createdAt: { type: 'string', format: 'date-time' },
         expiresAt: { type: 'string', format: 'date-time' },
         reviewedAt: { type: ['string', 'null'], format: 'date-time' },
+        createdByName: {
+          type: ['string', 'null'],
+          description: 'Full name of the user who created the quote',
+        },
         reviewedByName: {
           type: ['string', 'null'],
           description: 'Full name of the user who approved or rejected the quote',
