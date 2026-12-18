@@ -45,4 +45,7 @@ Los tokens se firman con un secreto (HS256): ya no hay claves RSA ni archivos `.
 
 ## Desplegar en AWS
 
-Las mismas imágenes se despliegan en AWS: ver [deploy/aws/README.md](deploy/aws/README.md).
+Las mismas imágenes se despliegan en AWS. Hay dos guías:
+
+- [deploy/ec2/README.md](deploy/ec2/README.md): una sola máquina, unos USD 30 al mes, paso a paso.
+- [deploy/aws/README.md](deploy/aws/README.md): ECS Fargate, para producción.

@@ -18,6 +18,9 @@ spring:
     username: ${RABBITMQ_USER:northgate}
     password: ${RABBITMQ_PASSWORD:}
     virtual-host: ${RABBITMQ_VHOST:northgate}
+    ssl:
+      # true for a TLS broker such as Amazon MQ (port 5671), like the main backend
+      enabled: ${RABBITMQ_SSL_ENABLED:false}
     listener:
       simple:
         # A message that still fails after the retries goes to the dead letter queue.
