@@ -224,7 +224,6 @@
                   </p>
                 </header>
                 <form #form="ngForm" (submit)="$event.preventDefault()" class="grid gap-4 p-6">
-                  <p class="text-xs text-muted">{{ c.common.requiredFields }}</p>
                   <fieldset class="grid gap-4" [disabled]="busy()">
                     <label class="field"
                       ><span

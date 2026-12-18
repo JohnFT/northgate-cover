@@ -33,9 +33,18 @@ services:
     image: redis:8-alpine
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?}
-    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no']
+    command:
+      [
+        "sh",
+        "-c",
+        'exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no',
+      ]
     healthcheck:
-      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      test:
+        [
+          "CMD-SHELL",
+          'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG',
+        ]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -73,8 +82,16 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health/readiness"]
+      test:
+        [
+          "CMD",
+          "wget",
+          "-qO-",
+          "http://127.0.0.1:8080/actuator/health/readiness",
+        ]
       interval: 5s
       timeout: 4s
       retries: 30
@@ -106,7 +123,13 @@ services:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/auth/csrf').then(r=>process.exit(r.ok?0:1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/api/auth/csrf').then(r=>process.exit(r.ok?0:1))",
+        ]
       interval: 5s
       timeout: 4s
       retries: 20

@@ -8,7 +8,7 @@ import { LocaleService } from '../core/content/locale.service';
   selector: 'app-language-picker',
   template: `
     <select
-      class="cursor-pointer rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink"
+      class="cursor-pointer rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink input"
       [attr.aria-label]="common().language"
       [value]="locales.locale()"
       (change)="change($any($event.target).value)"

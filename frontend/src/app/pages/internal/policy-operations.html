@@ -87,7 +87,6 @@
         }
         <p class="text-muted">{{ o.hints[a] }}</p>
         <form #form="ngForm" (ngSubmit)="submit()" class="grid gap-4">
-          <p class="text-xs text-muted">{{ c.common.requiredFields }}</p>
           <fieldset class="grid gap-4" [disabled]="busy()">
             @if (a === 'endorse') {
               <label class="field"
