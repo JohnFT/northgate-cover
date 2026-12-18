@@ -156,6 +156,8 @@ The built server loads `swagger-ui-express` and `swagger-ui-dist` from
 | Variable | Default | Meaning |
 |---|---|---|
 | `BFF_BACKEND_URL` | `http://127.0.0.1:8080` | Spring backend (private network) |
+| `BFF_SIMPLE_BACKEND_URL` | unset | Simple Spring backend (`prueba/src/simple-backend`); when set, the login page offers it |
+| `BFF_DEFAULT_BACKEND` | `current` | `current` or `simple`: the backend a sign-in uses when none is chosen |
 | `BFF_PUBLIC_ORIGINS` | `http://localhost:4200,http://localhost:4000` | Origins the site is served from: allowed `Origin` for mutations and allowed SSR hosts |
 | `BFF_COOKIE_SECURE` | `true` | `Secure` cookies and the `__Host-` prefix. `false` only for plain-HTTP local development |
 | `BFF_SESSION_SECRET` | ephemeral (required when `NODE_ENV=production`) | Base64, at least 32 bytes. Encrypts sessions in Redis and signs CSRF tokens |
@@ -168,6 +170,15 @@ The built server loads `swagger-ui-express` and `swagger-ui-dist` from
 | `BFF_DEFAULT_LOCALE` | `es` | Page language when the browser asks for none served (`es`, `en`) |
 | `BFF_CURRENCY` | `EUR` | Currency of new quotations; must match the backend market |
 | `PORT` | `4000` | Port of the built server |
+
+### Two backends
+
+Both Spring backends serve the same API under `/api/v1`, and the BFF always calls
+that path. The backend is chosen at sign-in (`backend` in the login body, or the
+selector on the login page) and stored in the BFF session: every call of that
+session goes there, since each backend signs its own tokens. Switching means
+signing in again. The simple backend has no `/api/operations` (no read model), so
+those calls answer 404 in a simple session.
 
 ## BFF endpoints (`/api`)
 

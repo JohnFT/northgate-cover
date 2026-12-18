@@ -24,6 +24,16 @@
           [placeholder]="t.usernamePlaceholder"
         />
       </label>
+      @if (c.backends.length > 1) {
+        <label class="field"
+          ><span>{{ t.backend }}</span>
+          <select class="input px-3.5 py-2.5" formControlName="backend">
+            @for (b of c.backends; track b) {
+              <option [value]="$first ? '' : b">{{ t.backends[b] }}</option>
+            }
+          </select>
+        </label>
+      }
       <div class="field">
         <div class="flex items-center justify-between gap-2.5">
           <label for="password"
