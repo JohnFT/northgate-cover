@@ -91,7 +91,7 @@ public class ImportCurrentEventTask implements ImportCurrentEventTaskInterface {
             }
             case "quote.quote.issued" -> {
                 var quote = quote(id);
-                quote.markIssued(uuid(p, "policyId"));
+                quote.markIssued(uuid(p, "policyId"), event.occurredAt());
                 quote.syncVersion(version);
             }
             case "policy.policy.issued" -> {
@@ -101,12 +101,12 @@ public class ImportCurrentEventTask implements ImportCurrentEventTaskInterface {
                         p.get("marketVersion").asInt(), date(p, "startDate"), date(p, "endDate"), issuedAt,
                         uuid(p, "issuedBy"), text(p, "reason"), Origin.CURRENT.name()));
                 versions.save(new PolicyVersion(id, 1, decimal(p, "insuredValue"), decimal(p, "annualPremium"),
-                        date(p, "startDate"), text(p, "reason"), issuedAt, uuid(p, "issuedBy")));
+                        date(p, "startDate"), text(p, "reason"), issuedAt, uuid(p, "issuedBy")).atAggregateVersion(version));
             }
             case "policy.policy.endorsed" -> {
                 versions.save(new PolicyVersion(id, p.get("versionNumber").asInt(), decimal(p, "newInsuredValue"),
                         decimal(p, "newAnnualPremium"), date(p, "effectiveDate"), text(p, "reason"),
-                        event.occurredAt(), uuid(p, "performedBy")));
+                        event.occurredAt(), uuid(p, "performedBy")).atAggregateVersion(version));
                 policy(id).syncVersion(version);
             }
             case "policy.cancellation.scheduled" -> {
@@ -126,7 +126,7 @@ public class ImportCurrentEventTask implements ImportCurrentEventTaskInterface {
                             text(m, "currency"), date(m, "effectiveDate"),
                             versionNumber == null || versionNumber.isNull() ? null : versionNumber.asInt(),
                             uuid(m, "cancellationId"), uuid(m, "relatedMovementId"), text(m, "reason"),
-                            instant(m, "createdAt"), uuid(m, "performedBy")));
+                            instant(m, "createdAt"), uuid(m, "performedBy")).atAggregateVersion(version));
                 }
             }
             default -> {

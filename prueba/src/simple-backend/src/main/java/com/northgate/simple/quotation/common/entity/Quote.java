@@ -35,6 +35,7 @@ public class Quote {
     private UUID createdBy;
     private Instant expiresAt;
     private UUID policyId;
+    private Instant issuedAt;
     private String origin;
     /** Aggregate version, numbered like the main backend (not JPA optimistic locking). */
     private long version = 1;
@@ -78,9 +79,10 @@ public class Quote {
         this.reviewReason = reason;
     }
 
-    public void markIssued(UUID policyId) {
+    public void markIssued(UUID policyId, Instant at) {
         this.status = "ISSUED";
         this.policyId = policyId;
+        this.issuedAt = at;
     }
 
     public long nextVersion() {
@@ -113,6 +115,7 @@ public class Quote {
     public UUID createdBy() { return createdBy; }
     public Instant expiresAt() { return expiresAt; }
     public UUID policyId() { return policyId; }
+    public Instant issuedAt() { return issuedAt; }
     public String origin() { return origin; }
     public long version() { return version; }
 }

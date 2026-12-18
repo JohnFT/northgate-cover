@@ -1,6 +1,9 @@
 package com.northgate.simple.identity.base.dto.response;
 
 import java.time.Instant;
+import java.util.UUID;
 
-public record LoginResponse(String token, Instant expiresAt, UserResponse user) {
+/** The refresh token goes in the northgate_refresh cookie, not here. */
+public record LoginResponse(String accessToken, String tokenType, long expiresIn, Instant expiresAt,
+        Instant sessionExpiresAt, UUID userId, boolean passwordChangeRequired) {
 }

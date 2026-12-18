@@ -1,14 +1,15 @@
 package com.northgate.simple.identity.common.service;
 
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.stereotype.Component;
+
 import com.northgate.simple.identity.common.entity.User;
 import com.northgate.simple.identity.common.entity.UserCredentials;
 import com.northgate.simple.identity.common.repository.UserCredentialsRepository;
 import com.northgate.simple.identity.common.repository.UserRepository;
 import com.northgate.simple.shared.exception.ApiException;
-
-import java.util.UUID;
-
-import org.springframework.stereotype.Component;
 
 /** Loads a user together with its credentials, shared by the user tasks. */
 @Component
@@ -23,9 +24,11 @@ public class UserAccount {
     }
 
     public Loaded load(UUID id) {
-        var user = users.findById(id)
-                .orElseThrow(() -> ApiException.notFound("USER_NOT_FOUND", "User " + id + " not found"));
-        return new Loaded(user, credentials.findById(id).orElse(null));
+        return find(id).orElseThrow(() -> ApiException.notFound("USER_NOT_FOUND", "User " + id + " not found"));
+    }
+
+    public Optional<Loaded> find(UUID id) {
+        return users.findById(id).map(user -> new Loaded(user, credentials.findById(id).orElse(null)));
     }
 
     public record Loaded(User user, UserCredentials credentials) {

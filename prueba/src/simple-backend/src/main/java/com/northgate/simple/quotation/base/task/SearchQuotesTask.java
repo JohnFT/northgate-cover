@@ -1,7 +1,7 @@
 package com.northgate.simple.quotation.base.task;
 
 import com.northgate.simple.identity.common.repository.UserRepository;
-import com.northgate.simple.quotation.base.dto.response.QuoteResponse;
+import com.northgate.simple.quotation.base.dto.response.QuoteViewResponse;
 import com.northgate.simple.quotation.base.interfaces.SearchQuotesTaskInterface;
 import com.northgate.simple.quotation.base.marshaller.QuoteMarshaller;
 import com.northgate.simple.quotation.common.model.QuoteFilter;
@@ -30,13 +30,13 @@ public class SearchQuotesTask implements SearchQuotesTaskInterface {
     }
 
     @Override
-    public PageResult<QuoteResponse> execute(QuoteFilter filter, int page, int size) {
+    public PageResult<QuoteViewResponse> execute(QuoteFilter filter, int page, int size) {
         var now = clock.instant();
         var found = quotes.findAll(QuoteSpecifications.of(filter, now),
                 PageRequest.of(page, size, QuoteSpecifications.sort(filter)));
         var result = PageResult.of(found.getContent(), page, size, found.getTotalElements());
         var names = users.fullNames(result.content().stream()
                 .flatMap(q -> Stream.of(q.createdBy(), q.reviewedBy())).toList());
-        return result.map(q -> QuoteMarshaller.toResponse(q, names, now));
+        return result.map(q -> QuoteMarshaller.toView(q, names, now));
     }
 }

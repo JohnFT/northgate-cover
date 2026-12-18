@@ -1,11 +1,9 @@
 package com.northgate.simple.rating.base.interfaces;
 
-import com.northgate.simple.rating.common.model.Market;
+import com.northgate.simple.rating.base.dto.response.MarketsResponse;
 
-import java.util.List;
-
-/** Contract of ListMarketsTask. */
+/** Markets that rate new quotes (the latest version per currency) and the default currency. */
 public interface ListMarketsTaskInterface {
 
-    List<Market> execute();
+    MarketsResponse execute();
 }

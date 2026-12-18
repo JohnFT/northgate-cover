@@ -43,9 +43,24 @@ simple:
   jwt:
     # HMAC-SHA256 key, at least 32 characters. Set SIMPLE_JWT_SECRET outside development.
     secret: ${SIMPLE_JWT_SECRET:change-me-simple-backend-dev-secret-0123456789}
-    ttl: 8h
-  # Users are the main backend's (write_model.users); new users get a temporary password valid this long.
-  temporary-password-ttl: 72h
+    access-ttl: 15m
+    refresh-ttl: 7d
+    session-ttl: 30d
+  # Refresh token cookie, the same as the main backend's.
+  cookie:
+    name: northgate_refresh
+    secure: ${AUTH_COOKIE_SECURE:true}
+    same-site: Strict
+    path: /api/auth
+  # Users are the main backend's (write_model.users), with its password rules.
+  passwords:
+    initial-ttl: 72h
+    temporary-ttl: 30m
+    reissue-interval: 1m
+    minimum-length: 8
+    maximum-length: 128
+  # Shared secret of the BFF for POST /api/auth/temporary-password (empty disables it).
+  service-key: ${BFF_SERVICE_KEY:}
   # Shared with the current backend so both systems issue unique POL-YYYY-NNNNNN numbers.
   policy-number-sequence: ${SIMPLE_POLICY_NUMBER_SEQUENCE:write_model.policy_number_seq}
   default-currency: EUR
@@ -65,6 +80,7 @@ simple:
   quote:
     start-window-days: 60
     max-validity-days: 30
+    coverage-months: 12
   markets:
     - id: EXERCISE_EUR
       version: 1

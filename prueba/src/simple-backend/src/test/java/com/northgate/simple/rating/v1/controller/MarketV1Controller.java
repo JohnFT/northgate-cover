@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class MarketV1Controller {
 
-    @GetMapping("/api/v1/markets")
+    @GetMapping("/api/v1/quotes/markets")
     Map<String, String> markets() {
         return Map.of("version", "v1");
     }

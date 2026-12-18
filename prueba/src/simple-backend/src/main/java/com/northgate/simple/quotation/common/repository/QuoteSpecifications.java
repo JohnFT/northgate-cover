@@ -4,6 +4,7 @@ import com.northgate.simple.quotation.common.entity.Quote;
 import com.northgate.simple.quotation.common.model.QuoteFilter;
 
 import java.time.Instant;
+import java.time.ZoneOffset;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -25,6 +26,16 @@ public final class QuoteSpecifications {
                             cb.lessThanOrEqualTo(root.get("expiresAt"), now));
                     default -> cb.equal(root.get("status"), filter.status());
                 });
+            }
+            if (filter.readyToIssue()) {
+                // Same rule as issuing: open, valid, reviewed (or not needed) and not starting in the past.
+                where = cb.and(where, cb.equal(root.get("status"), "OPEN"),
+                        cb.lessThanOrEqualTo(root.get("createdAt"), now), cb.greaterThan(root.get("expiresAt"), now),
+                        root.get("reviewStatus").in("NOT_REQUIRED", "APPROVED"),
+                        cb.greaterThanOrEqualTo(root.get("startDate"), now.atZone(ZoneOffset.UTC).toLocalDate()));
+            }
+            if (filter.businessIdNumber() != null) {
+                where = cb.and(where, cb.equal(root.get("businessIdNumber"), filter.businessIdNumber()));
             }
             if (filter.reviewStatuses() != null && !filter.reviewStatuses().isEmpty()) {
                 where = cb.and(where, root.get("reviewStatus").in(filter.reviewStatuses()));

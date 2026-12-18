@@ -1,13 +1,10 @@
 package com.northgate.simple.identity.base.interfaces;
 
 import com.northgate.simple.identity.base.dto.request.CreateUserRequest;
-import com.northgate.simple.identity.base.dto.response.TemporaryPasswordResponse;
+import com.northgate.simple.identity.base.dto.response.CreateUserResponse;
 
-/**
- * Creates a user in the shared tables with a temporary password, returned only
- * in this response; it can be used in either backend.
- */
+/** Creates a user in the shared tables; the identification number is its initial password. */
 public interface CreateUserTaskInterface {
 
-    TemporaryPasswordResponse execute(CreateUserRequest request);
+    CreateUserResponse execute(CreateUserRequest request);
 }

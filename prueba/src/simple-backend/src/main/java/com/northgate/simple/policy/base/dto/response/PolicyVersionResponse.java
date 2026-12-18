@@ -1,10 +1,12 @@
 package com.northgate.simple.policy.base.dto.response;
 
-import com.northgate.simple.shared.dto.MoneyResponse;
-
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.UUID;
 
-public record PolicyVersionResponse(int versionNumber, MoneyResponse insuredValue, MoneyResponse annualPremium,
-        LocalDate effectiveDate, String reason, Instant createdAt) {
+import com.northgate.simple.shared.dto.MoneyResponse;
+
+public record PolicyVersionResponse(long versionNumber, Long previousVersionNumber, long aggregateVersion,
+        MoneyResponse insuredValue, MoneyResponse annualPremium, LocalDate effectiveDate, String reason,
+        Instant createdAt, UUID createdBy) {
 }

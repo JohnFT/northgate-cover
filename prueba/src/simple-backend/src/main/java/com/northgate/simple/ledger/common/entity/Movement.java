@@ -30,6 +30,7 @@ public class Movement {
     private String reason;
     private Instant createdAt;
     private UUID createdBy;
+    private long aggregateVersion = 1;
 
     protected Movement() {
     }
@@ -51,6 +52,12 @@ public class Movement {
         this.createdBy = createdBy;
     }
 
+    /** Set before saving: the policy's aggregate version that recorded this movement. */
+    public Movement atAggregateVersion(long aggregateVersion) {
+        this.aggregateVersion = aggregateVersion;
+        return this;
+    }
+
     public UUID id() { return id; }
     public UUID policyId() { return policyId; }
     public String type() { return type; }
@@ -63,4 +70,5 @@ public class Movement {
     public String reason() { return reason; }
     public Instant createdAt() { return createdAt; }
     public UUID createdBy() { return createdBy; }
+    public long aggregateVersion() { return aggregateVersion; }
 }

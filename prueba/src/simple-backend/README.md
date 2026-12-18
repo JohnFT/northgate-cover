@@ -51,14 +51,35 @@ RISK_ANALYST; Argon2 hashes), with its rules: a new user gets a temporary passwo
 signing in with it activates it and forces a change. A user created or changed in
 one backend works in the other, and actor ids are the same in both.
 
+## Same contract as the main backend
+
+Paths, request and response JSON, status codes, error body (problem+json with
+`code`) and session handling are the main backend's, so the BFF can call either
+one. `ApiFlowTest` checks every answer against the main backend's OpenAPI
+(`prueba/src/backend/docs/api/openapi.json`, `support/OpenApiContract`).
+
+- Session: `GET /api/auth/csrf` sets `XSRF-TOKEN`; login, refresh and logout need
+  it echoed in `X-XSRF-TOKEN`. Login returns the access token and sets the
+  `northgate_refresh` HttpOnly cookie (path `/api/auth`); refresh rotates it inside
+  the same absolute session (30 days).
+- New users sign in first with their identification number and must change it;
+  `POST /api/auth/temporary-password` (header `X-Service-Key`, the BFF's key) stores
+  a reset password the BFF emails, with the same throttle.
+- Authorization uses the main backend's role → permission table.
+
 ## What is simpler than the main backend
 
 - State is stored, not rebuilt from events: `quotes`, `policies`, `policy_versions`,
   `cancellations`, and `premium_movements` (insert only).
 - One schema and no read model: lists are SQL queries; the policy status for the
-  day is computed in SQL with the same rule as `PolicyStatusRules`.
-- No Redis, idempotency keys or e-mail: login returns a token, a new user gets a
-  temporary password in the response and must change it.
+  day (or `asOf`) is computed in SQL with the same rule as `PolicyStatusService`.
+- Stateless tokens: no session table, no Redis. Logout clears the cookie, the
+  refresh token itself just expires; a refresh reads the user again, so a
+  deactivated user loses access on the next refresh.
+- No idempotency store: the `Idempotency-Key` header is accepted and ignored.
+- No failed-login lockout counter (an existing lock is respected), no audit log.
+- Endorsements do not reconcile later versions (no `ADJUSTMENT` movements).
+- No operations endpoints (outbox, projections): there is no read model to manage.
 - No own users: it shares the main backend's user tables.
 - Markets (EUR, USD, COP) come from `application.yml`.
 
@@ -66,7 +87,7 @@ one backend works in the other, and actor ids are the same in both.
 
 ```bash
 # Same PostgreSQL as the main backend (docker compose up postgres)
-DB_PASSWORD=... SIMPLE_JWT_SECRET=... ./gradlew bootRun
+DB_PASSWORD=... SIMPLE_JWT_SECRET=... BFF_SERVICE_KEY=... ./gradlew bootRun
 ```
 
 The main backend's migrations must have run (users and the policy number sequence). Swagger UI: http://localhost:8090/swagger-ui.html
@@ -75,17 +96,22 @@ The main backend's migrations must have run (users and the policy number sequenc
 
 All of them also under `/api/v1/...`.
 
-| Method | Path | Role |
-|--------|------|------|
-| POST | `/api/auth/login`, `/api/auth/password`; GET `/api/auth/me` | any |
-| GET | `/api/markets` | any |
-| POST | `/api/quotes`, `/api/quotes/{id}/issue` | AGENT, ADMIN |
-| POST | `/api/quotes/simulations`; GET `/api/quotes`, `/api/quotes/{id}` | any |
-| POST | `/api/quotes/{id}/approve`, `/api/quotes/{id}/reject` | RISK_ANALYST, ADMIN |
-| GET | `/api/policies`, `/api/policies/{id}`, `/api/policies/{id}/movements` | any |
-| POST | `/api/policies/{id}/endorsements/simulations`, `/cancellations/simulations` | any |
-| POST | `/api/policies/{id}/endorsements`, `/cancellations`, `/cancellations/withdrawal` | AGENT, ADMIN |
-| GET, POST | `/api/users`, `/api/users/{id}/enable`, `/api/users/{id}/disable` | ADMIN |
+| Method | Path | Permission |
+|--------|------|------------|
+| GET | `/api/auth/csrf` | public |
+| POST | `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` | public + CSRF |
+| POST | `/api/auth/temporary-password` | `X-Service-Key` |
+| GET | `/api/auth/me`; POST `/api/auth/change-password` | signed in |
+| POST | `/api/users` | USER_CREATE |
+| GET | `/api/roles` | ROLE_ASSIGN |
+| GET | `/api/quotes/markets`; POST `/api/quotes`, `/api/quotes/simulations` | QUOTE_CREATE |
+| GET | `/api/quotes`, `/api/quotes/{id}` | QUOTE_READ |
+| POST | `/api/quotes/{id}/approve`, `/api/quotes/{id}/reject` | QUOTE_APPROVE, QUOTE_REJECT |
+| POST | `/api/quotes/{id}/issue` | POLICY_ISSUE |
+| GET | `/api/policies`, `/api/policies/{id}`, `/api/policies/{id}/movements` | POLICY_READ |
+| POST | `/api/policies/{id}/endorsements/simulation`, `/api/policies/{id}/endorsements` | POLICY_ENDORSE |
+| POST | `/api/policies/{id}/cancel/simulation`, `/api/policies/{id}/cancel` | POLICY_CANCEL |
+| POST | `/api/policies/{id}/cancellation/withdraw` | POLICY_WITHDRAW_CANCELLATION |
 
 ## Tests
 
@@ -95,8 +121,10 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock ./gradlew test
 ```
 
 Unit tests for the rules, and `ApiFlowTest` over HTTP against PostgreSQL
-(Testcontainers): login, quote, review, issue, endorse, cancel, withdraw, roles,
-temporary password and the error shape.
+(Testcontainers): session (CSRF, refresh cookie), quote, review, issue, endorse,
+cancel, withdraw, users and permissions, temporary password, versions and the error
+shape, each answer checked against the main backend's OpenAPI. `ArchitectureTest`
+keeps the folder rules.
 
 ## Two-way sync with the main backend
 

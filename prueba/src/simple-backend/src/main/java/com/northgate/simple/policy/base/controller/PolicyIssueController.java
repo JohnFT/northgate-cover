@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.northgate.simple.policy.base.dto.response.CommandResponse;
+import com.northgate.simple.policy.base.dto.response.IssuePolicyResponse;
 import com.northgate.simple.policy.base.interfaces.IssuePolicyTaskInterface;
 import com.northgate.simple.shared.dto.ReasonRequest;
 import com.northgate.simple.shared.web.Actor;
@@ -31,8 +31,8 @@ public class PolicyIssueController {
 
     @PostMapping("/api/quotes/{id}/issue")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('AGENT', 'ADMIN')")
-    public CommandResponse issue(@PathVariable UUID id, @Valid @RequestBody ReasonRequest request,
+    @PreAuthorize("hasAuthority('POLICY_ISSUE')")
+    public IssuePolicyResponse issue(@PathVariable UUID id, @Valid @RequestBody ReasonRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         return issue.execute(id, request.reason(), Actor.of(jwt));
     }

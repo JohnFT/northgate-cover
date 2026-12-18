@@ -36,6 +36,14 @@ public class ApiException extends RuntimeException {
         return new ApiException(401, "UNAUTHORIZED", message, null);
     }
 
+    public static ApiException unauthorized(String code, String message) {
+        return new ApiException(401, code, message, null);
+    }
+
+    public static ApiException forbidden(String code, String message) {
+        return new ApiException(403, code, message, null);
+    }
+
     public int status() {
         return status;
     }
