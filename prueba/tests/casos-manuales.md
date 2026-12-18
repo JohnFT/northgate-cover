@@ -1,6 +1,6 @@
 # Casos de prueba manuales
 
-Se prueban en la vista previa aislada (`./preview.sh`, ver [PREVIEW.md](PREVIEW.md)), nunca contra la base de desarrollo.
+Se prueban en la vista previa aislada (`./preview.sh`, ver [PREVIEW.md](../../PREVIEW.md)), nunca contra la base de desarrollo.
 
 - Aplicación: http://127.0.0.1:4201/login
 - Correos: http://127.0.0.1:8026 (Mailpit)

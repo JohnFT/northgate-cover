@@ -90,7 +90,7 @@ Set these values for the first start only, then remove them (procedure step 4):
 
 ```bash
 cd backend
-set -a; source ../.env; set +a
+set -a; source ../../../.env; set +a
 export ADMIN_BOOTSTRAP_ENABLED=true \
        ADMIN_BOOTSTRAP_USERNAME=admin \
        ADMIN_BOOTSTRAP_PASSWORD='choose-a-local-password-of-8+-chars' \

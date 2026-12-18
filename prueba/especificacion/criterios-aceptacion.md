@@ -30,16 +30,16 @@ Se usa la [numeración de alcance](alcance.md). Salvo indicación contraria, el 
 | NFR2.1 | Página negativa o ID de cotización inexistente | Se consulta la API | Devuelve 400 VALIDATION_ERROR o 404 QUOTE_NOT_FOUND con correlationId | [Consultas][q] |
 | NFR2.2 | Campos inválidos en el cuerpo | El BFF valida la cotización | Problem Details identifica los campos en errors[] | [Cotizaciones BFF][b] |
 
-[c]: ../../backend/src/test/java/com/northgate/insurance/e2e/PolicyLifecycleEndToEndTest.java
-[t]: ../../backend/src/test/java/com/northgate/insurance/rating/internal/domain/service/RatingServiceTest.java
-[q]: ../../backend/src/test/java/com/northgate/insurance/api/QueryAndOperationsApiTest.java
-[v]: ../../backend/src/test/java/com/northgate/insurance/projection/application/QuoteProjectionProcessorTest.java
-[d]: ../../backend/src/test/java/com/northgate/insurance/policy/internal/domain/aggregates/PolicyTest.java
-[e]: ../../backend/src/test/java/com/northgate/insurance/projection/persistence/ProcessedEventRepositoryAdapterTest.java
-[i]: ../../backend/src/test/java/com/northgate/insurance/api/IdempotentCommandConcurrencyTest.java
-[p]: ../../frontend/src/api/bff/policies/tests/policies.test.ts
-[b]: ../../frontend/src/api/bff/quotes/tests/quotes.test.ts
+[c]: ../src/backend/src/test/java/com/northgate/insurance/e2e/PolicyLifecycleEndToEndTest.java
+[t]: ../src/backend/src/test/java/com/northgate/insurance/rating/internal/domain/service/RatingServiceTest.java
+[q]: ../src/backend/src/test/java/com/northgate/insurance/api/QueryAndOperationsApiTest.java
+[v]: ../src/backend/src/test/java/com/northgate/insurance/projection/application/QuoteProjectionProcessorTest.java
+[d]: ../src/backend/src/test/java/com/northgate/insurance/policy/internal/domain/aggregates/PolicyTest.java
+[e]: ../src/backend/src/test/java/com/northgate/insurance/projection/persistence/ProcessedEventRepositoryAdapterTest.java
+[i]: ../src/backend/src/test/java/com/northgate/insurance/api/IdempotentCommandConcurrencyTest.java
+[p]: ../src/frontend/src/api/bff/policies/tests/policies.test.ts
+[b]: ../src/frontend/src/api/bff/quotes/tests/quotes.test.ts
 
-[qa]: ../../backend/src/test/java/com/northgate/insurance/quotation/internal/domain/aggregates/QuoteAcceptanceTest.java
-[pr]: ../../backend/src/test/java/com/northgate/insurance/policy/internal/domain/services/ProrationTest.java
-[ps]: ../../backend/src/test/java/com/northgate/insurance/e2e/PolicySimulationTest.java
+[qa]: ../src/backend/src/test/java/com/northgate/insurance/quotation/internal/domain/aggregates/QuoteAcceptanceTest.java
+[pr]: ../src/backend/src/test/java/com/northgate/insurance/policy/internal/domain/services/ProrationTest.java
+[ps]: ../src/backend/src/test/java/com/northgate/insurance/e2e/PolicySimulationTest.java

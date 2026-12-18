@@ -56,8 +56,8 @@ services:
 
   backend:
     build:
-      context: ./backend/build/libs
-      dockerfile: ../../../backend.preview.Dockerfile
+      context: ./prueba/src/backend/build/libs
+      dockerfile: ../../../../../backend.preview.Dockerfile
     user: "${PREVIEW_UID:?}:${PREVIEW_GID:?}"
     volumes:
       - ./secrets/preview/jwt:/app/secrets/jwt:ro
@@ -98,8 +98,8 @@ services:
 
   frontend:
     build:
-      context: ./frontend/dist/frontend
-      dockerfile: ../../../frontend.preview.Dockerfile
+      context: ./prueba/src/frontend/dist/frontend
+      dockerfile: ../../../../../frontend.preview.Dockerfile
     environment:
       NODE_ENV: production
       PORT: 4000
