@@ -975,12 +975,9 @@ EUR, USD and COP all use two decimal places. Quotes retain their original market
 | USD | 11,000–2,150,000 | 160 | 535,000 |
 | COP | 38,000,000–7,500,000,000 | 560,000 | 1,880,000,000 |
 
-Create requires identification. Invalid numbers return 400 `INVALID_BUSINESS_ID`.
-NIT accepts 8–10 digits plus the DIAN check digit, with an optional hyphen
-(e.g. `9001234568` becomes `900123456-8`). EIN accepts nine digits with an optional
-hyphen after digit two and stores `12-3456789`. VAT accepts two country letters
-followed by 2–13 alphanumerics without spaces and stores uppercase. OTHER accepts
-3–20 ASCII letters, digits or hyphens. A change to identification or currency
+Create requires identification. The number is trimmed and stored as typed; only its
+length is checked: 1–20 characters, whatever the type (NIT, VAT, EIN or OTHER). An empty
+or longer number returns 400 `INVALID_BUSINESS_ID`. A change to identification or currency
 requires a fresh idempotency key.
 
 ### Quote simulation

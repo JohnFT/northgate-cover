@@ -38,7 +38,7 @@ export const createQuoteBody = z
   .object({
     businessName: text(255),
     businessIdType: z.enum(BUSINESS_ID_TYPES),
-    businessIdNumber: z.string().max(20),
+    businessIdNumber: z.string(),
     currency: z
       .string()
       .regex(/^[A-Z]{3}$/)
@@ -50,7 +50,7 @@ export const createQuoteBody = z
     reason: text(500),
   })
   .transform((d, ctx) => {
-    const businessIdNumber = normalizedBusinessId(d.businessIdType, d.businessIdNumber);
+    const businessIdNumber = normalizedBusinessId(d.businessIdNumber);
     if (!businessIdNumber) {
       ctx.addIssue({
         code: 'custom',

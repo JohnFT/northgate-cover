@@ -368,7 +368,7 @@ export interface Catalog {
         readonly currencyError: string;
         readonly idError: string;
         readonly idLabels: Record<'VAT' | 'NIT' | 'EIN' | 'OTHER', string>;
-        readonly idHints: Record<'VAT' | 'NIT' | 'EIN' | 'OTHER', string>;
+        readonly idHint: string;
         readonly budgetHint: string;
         readonly minimum: string;
         readonly minimumHint: string;

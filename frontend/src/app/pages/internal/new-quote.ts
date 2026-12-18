@@ -56,7 +56,7 @@ export class NewQuote {
   private manualId = false;
   protected readonly editIdentification = signal(false);
   protected readonly normalizedId = computed(() =>
-    normalizedBusinessId(this.draft().businessIdType, this.draft().businessIdNumber),
+    normalizedBusinessId(this.draft().businessIdNumber),
   );
   private readonly fallbackMarket = signal<QuoteSimulation | null>(null);
   protected readonly market = computed(() => {

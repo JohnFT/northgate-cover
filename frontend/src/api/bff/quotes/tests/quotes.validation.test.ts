@@ -111,13 +111,13 @@ it('validates simulation type, bounds and finite positive amounts', () => {
   }
 });
 
-it('checks company identification formats and currency', () => {
+it('checks company identification length and currency', () => {
   for (const [businessIdType, businessIdNumber] of [
-    ['NIT', '9001234568'],
-    ['NIT', '900123456-8'],
-    ['EIN', '12-3456789'],
+    ['NIT', '900123456-7'],
+    ['NIT', '1'],
+    ['EIN', 'abc 123'],
     ['VAT', 'es1234'],
-    ['OTHER', 'A-1'],
+    ['OTHER', 'x'.repeat(20)],
   ]) {
     expect(
       createQuoteBody.safeParse({
@@ -129,9 +129,8 @@ it('checks company identification formats and currency', () => {
     ).toBe(true);
   }
   for (const fields of [
-    { businessIdType: 'NIT', businessIdNumber: '900123456-7' },
-    { businessIdNumber: 'ES 1234' },
-    { businessIdType: 'EIN', businessIdNumber: '1' },
+    { businessIdNumber: 'x'.repeat(21) },
+    { businessIdNumber: '   ' },
     { businessIdNumber: undefined },
     { currency: 'EU' },
   ]) {
