@@ -980,6 +980,12 @@ SMTP key**. Note the **Login** (like `8a1b2c001@smtp-brevo.com`) and the key
 (`xsmtpsib-...`, shown only once). **The key is a secret.** Save it only in
 the server's `.env`. Never paste it into chats or commit it.
 
+**Authorize the server's IP.** Brevo blocks SMTP logins from unknown IP
+addresses. Open your account menu (top right) → **Security → Authorized IPs**
+and add the Elastic IP (`echo $IP`). Brevo may also email you a link that
+authorizes it. Without this, every email fails with
+`525 5.7.1 Unauthorized IP address`.
+
 **20.3 Copy Compose to the server and restart.** Run this from the repository
 on your Mac after setting up HTTPS (step 17).
 
@@ -1025,7 +1031,10 @@ Brevo shows the message under **Transactional → Logs**.
 docker compose logs --tail 30 frontend | grep -i -e smtp -e mail
 ```
 
-**Invalid login** means the login or key is wrong or was not URL-encoded.
+**Invalid login: 525 5.7.1 Unauthorized IP address** means Brevo does not
+know the server's IP: authorize it (end of 20.2); no restart is needed.
+**Invalid login** with any other code means the login or key is wrong or was
+not URL-encoded.
 **Sender not valid** means the address in `MAIL_FROM` is not a verified
 sender. To go back to Mailpit, run this in the same directory.
 
