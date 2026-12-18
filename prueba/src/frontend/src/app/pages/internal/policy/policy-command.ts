@@ -15,6 +15,7 @@ import { rememberPeriod } from './endorsement-period';
 
 import { PATHS, commandBody, type PolicyAction } from './policy-operation';
 import { PolicyPreview } from './policy-preview';
+import { newIdempotencyKey } from '../../../shared/util/idempotency-key';
 export type { PolicyAction } from './policy-operation';
 type Result = EndorsePolicyResult | CancelPolicyResult | WithdrawCancellationResult;
 /** What the last accepted command did, for the confirmation message. */
@@ -76,8 +77,8 @@ export class PolicyCommand<A extends PolicyAction = PolicyAction> extends Policy
     // Same action and body → same key: a retry after an unknown outcome is safe.
     const signature = action + JSON.stringify(body);
     if (this.previous !== signature) {
+      this.key = newIdempotencyKey();
       this.previous = signature;
-      this.key = crypto.randomUUID();
     }
     const id = this.details().summary.policyId;
     this.busy.set(true);

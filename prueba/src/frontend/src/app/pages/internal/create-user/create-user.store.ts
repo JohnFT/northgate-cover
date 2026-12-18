@@ -17,6 +17,7 @@ import {
 
 import { injectPageContent } from '../../../core/content/page-content';
 import { injectRoleCatalog } from '../../../core/users/role-catalog';
+import { newIdempotencyKey } from '../../../shared/util/idempotency-key';
 
 type Texts = PageTexts<'createUser'>;
 type Permission = keyof Texts['permissions'];
@@ -151,8 +152,8 @@ export class CreateUserStore {
   private keyFor(request: CreateUserRequest): string {
     const signature = JSON.stringify(request);
     if (signature !== this.signature) {
+      this.key = newIdempotencyKey();
       this.signature = signature;
-      this.key = crypto.randomUUID();
     }
     return this.key;
   }

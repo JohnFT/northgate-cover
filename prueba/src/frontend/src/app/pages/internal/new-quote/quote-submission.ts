@@ -10,6 +10,7 @@ import { type Subscription } from 'rxjs';
 import { ProjectionTracker } from '../../../shared/util/projection-tracker';
 
 import type { QuoteForm } from './quote-form';
+import { newIdempotencyKey } from '../../../shared/util/idempotency-key';
 export class QuoteSubmission {
   constructor(private readonly form: QuoteForm) {}
   private readonly http = inject(HttpClient);
@@ -35,7 +36,7 @@ export class QuoteSubmission {
       reason: reason.trim(),
     };
     const signature = JSON.stringify(body);
-    const key = this.keys.get(signature) ?? crypto.randomUUID();
+    const key = this.keys.get(signature) ?? newIdempotencyKey();
     this.keys.set(signature, key);
     this.busy.set(true);
     this.form.failure.set(null);

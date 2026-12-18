@@ -14,6 +14,7 @@ import { injectPageContent } from '../../../core/content/page-content';
 import { ICONS } from '../../../shared/util/icons';
 import { ProjectionTracker } from '../../../shared/util/projection-tracker';
 import { initialData } from '../../../shared/util/render-data';
+import { newIdempotencyKey } from '../../../shared/util/idempotency-key';
 
 @Injectable()
 export class RecordPageStore {
@@ -115,8 +116,8 @@ export class RecordPageStore {
     // Same action and reason → same key: a retry after an unknown outcome is safe.
     const signature = action + JSON.stringify(body);
     if (this.previous !== signature) {
+      this.key = newIdempotencyKey();
       this.previous = signature;
-      this.key = crypto.randomUUID();
     }
     this.busy.set(true);
     this.error.set(null);
