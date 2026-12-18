@@ -3,6 +3,7 @@ package com.northgate.simple.sync.listener;
 import com.northgate.simple.sync.interfaces.ImportCurrentEventTaskInterface;
 import com.northgate.simple.sync.serializer.EventSerializer;
 
+import org.slf4j.MDC;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -26,6 +27,11 @@ public class CurrentEventListener {
 
     @RabbitListener(id = LISTENER_ID, queues = "${simple.sync.queue}", autoStartup = "false")
     public void onMessage(Message message) {
-        importEvent.execute(events.unmarshalMessage(message));
+        var event = events.unmarshalMessage(message);
+        // Same MDC keys as the main backend, so one correlationId finds the whole flow in the logs.
+        try (var eventScope = MDC.putCloseable("eventId", String.valueOf(event.eventId()));
+                var correlationScope = MDC.putCloseable("correlationId", String.valueOf(event.correlationId()))) {
+            importEvent.execute(event);
+        }
     }
 }

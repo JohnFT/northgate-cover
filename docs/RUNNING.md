@@ -17,6 +17,8 @@ does, see [ARCHITECTURE.md](ARCHITECTURE.md).
 | Simple backend OpenAPI JSON | http://127.0.0.1:8081/v3/api-docs | http://localhost:8081/v3/api-docs | not reachable |
 | Main backend health | http://127.0.0.1:8080/actuator/health | http://localhost:8080/actuator/health | not reachable |
 | Mailpit (emails) | http://127.0.0.1:8026 | http://localhost:8025 | http://127.0.0.1:8025 through an SSH tunnel ([guide](../deploy/ec2/README.md#step-11-test)) |
+| Grafana (logs and metrics) | http://127.0.0.1:3001 with `./preview.sh observability` (user `admin`, `GRAFANA_PASSWORD`) | — | not deployed ([why](OBSERVABILITY.md#6-production)) |
+| Prometheus metrics | http://127.0.0.1:8080/actuator/prometheus, :8081 likewise | `MANAGEMENT_ENDPOINTS=health,info,prometheus` | not exposed |
 | RabbitMQ console | not published | http://localhost:15672 (user `northgate`, `RABBITMQ_PASSWORD`) | not published |
 | PostgreSQL | not published | `localhost:5432`, database and user `northgate`, `DB_PASSWORD` | not published |
 
@@ -38,7 +40,8 @@ private Docker network: that is the point of the BFF.
 
 This starts PostgreSQL, RabbitMQ, Redis, Mailpit, both backends and the
 frontend, with every Swagger page turned on. Details in
-[PREVIEW.md](../PREVIEW.md).
+[PREVIEW.md](../PREVIEW.md). `./preview.sh observability` also starts Grafana,
+Loki, Alloy and Prometheus ([OBSERVABILITY.md](OBSERVABILITY.md)).
 
 ## 3. Each application on its own (local development)
 

@@ -78,7 +78,9 @@ public class SecurityConfiguration {
                                                 .requestMatchers(
                                                                 "/actuator/health",
                                                                 "/actuator/health/liveness",
-                                                                "/actuator/health/readiness")
+                                                                "/actuator/health/readiness",
+                                                                // Exposed only when listed in MANAGEMENT_ENDPOINTS; the port is never public.
+                                                                "/actuator/prometheus")
                                                 .permitAll()
 
                                                 .requestMatchers(

@@ -24,6 +24,11 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-rabbitmq")
+    // Observability: health and Prometheus metrics, traceId/spanId in every log line
+    // (W3C traceparent over HTTP and RabbitMQ). See docs/OBSERVABILITY.md.
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry")
+    runtimeOnly("io.micrometer:micrometer-registry-prometheus")
     // Argon2, the password hashing of the shared user tables.
     implementation("org.bouncycastle:bcprov-jdk18on:1.83")
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")

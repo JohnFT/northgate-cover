@@ -27,6 +27,37 @@ export const correlationId: RequestHandler = (req, res, next) => {
   next();
 };
 
+/**
+ * One JSON line per /api request when LOG_FORMAT=json (the Docker stacks), for
+ * Loki/Grafana: same correlationId the backends log, so one query finds the
+ * whole request. Off by default to keep local and test output quiet.
+ */
+export const accessLog: RequestHandler = (req, res, next) => {
+  if (process.env['LOG_FORMAT'] !== 'json') {
+    next();
+    return;
+  }
+  const started = process.hrtime.bigint();
+  res.on('finish', () => {
+    const status = res.statusCode;
+    const path = req.originalUrl.split('?')[0];
+    console.log(
+      // Same nested ECS shape as the Spring Boot backends' JSON logs.
+      JSON.stringify({
+        '@timestamp': new Date().toISOString(),
+        log: { level: status >= 500 ? 'ERROR' : status >= 400 ? 'WARN' : 'INFO' },
+        service: { name: 'northgate-bff' },
+        message: `${req.method} ${path} ${status}`,
+        http: { request: { method: req.method }, response: { status_code: status } },
+        url: { path },
+        event: { duration_ms: Number(process.hrtime.bigint() - started) / 1e6 },
+        correlationId: res.locals['correlationId'],
+      }),
+    );
+  });
+  next();
+};
+
 /** The X-API-Version the app asked for (v1 when absent); another value is a 400. */
 export const apiVersion: RequestHandler = (req, res, next) => {
   const header = req.get(API_VERSION_HEADER)?.toLowerCase() ?? API_VERSION;

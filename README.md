@@ -81,6 +81,7 @@ backends and at phone size.
 ├── PREVIEW.md                the whole stack in Docker on your machine
 ├── docs/ARCHITECTURE.md      how the system works, component by component
 ├── docs/RUNNING.md           URLs, Swagger, and how to start each app on its own
+├── docs/OBSERVABILITY.md     JSON logs, correlation id, metrics, local Grafana + Loki
 ├── prueba/
 │   ├── especificacion/       specification written before the code: scope,
 │   │                         acceptance criteria, assumptions, FE↔BE contract, AI usage
@@ -338,6 +339,16 @@ Endorsement and cancellation previews come from
 
 The ADRs in [prueba/src/backend/docs/adr/](prueba/src/backend/docs/adr/) give
 the full reasoning (sessions, idempotency, projections, events, BFF).
+
+## Observability
+
+The BFF and both backends write JSON logs (ECS) that share one correlation id
+per user action, from the browser request through the outbox and RabbitMQ to
+the simple backend; the backends also publish Prometheus metrics.
+`./preview.sh observability` adds Grafana, Loki, Alloy and Prometheus with a
+ready-made dashboard at http://127.0.0.1:3001. Grafana + Loki rather than
+Elasticsearch + Kibana, because it fits in memory next to the app. Details in
+[docs/OBSERVABILITY.md](docs/OBSERVABILITY.md).
 
 ## Deployment
 

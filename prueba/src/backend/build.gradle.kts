@@ -42,6 +42,10 @@ dependencies {
 	implementation("org.bouncycastle:bcprov-jdk18on:1.83")
 	runtimeOnly("org.springframework.modulith:spring-modulith-actuator")
 	runtimeOnly("org.springframework.modulith:spring-modulith-observability-core")
+	// Observability: traceId/spanId in every log line (W3C traceparent over HTTP and RabbitMQ)
+	// and Prometheus metrics at /actuator/prometheus. See docs/OBSERVABILITY.md.
+	implementation("org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry")
+	runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
