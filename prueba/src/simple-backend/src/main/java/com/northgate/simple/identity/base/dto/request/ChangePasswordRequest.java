@@ -1,7 +1,7 @@
 package com.northgate.simple.identity.base.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 
-public record ChangePasswordRequest(@NotBlank String currentPassword, @NotBlank @Size(min = 8, max = 72) String newPassword) {
+/** The length policy is checked by the task (PASSWORD_POLICY_VIOLATION), like the main backend. */
+public record ChangePasswordRequest(@NotBlank String currentPassword, @NotBlank String newPassword) {
 }

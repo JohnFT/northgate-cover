@@ -1,18 +1,5 @@
 package com.northgate.simple.policy.base.task;
 
-import com.northgate.simple.policy.base.marshaller.PolicyMarshaller;
-import com.northgate.simple.shared.constants.Enums.MovementType;
-
-import com.northgate.simple.ledger.common.entity.Movement;
-import com.northgate.simple.ledger.common.repository.MovementRepository;
-import com.northgate.simple.policy.base.dto.response.CommandResponse;
-import com.northgate.simple.policy.base.interfaces.WithdrawCancellationTaskInterface;
-import com.northgate.simple.policy.common.repository.CancellationRepository;
-import com.northgate.simple.policy.common.repository.PolicyRepository;
-import com.northgate.simple.shared.exception.ApiException;
-import com.northgate.simple.sync.mapper.EventMapper;
-import com.northgate.simple.sync.task.EventRecorder;
-
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -21,36 +8,42 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Withdraws a scheduled cancellation before its effective date and reverses its
- * refund with a compensating CANCELLATION_REVERSAL movement.
- */
+import com.northgate.simple.ledger.common.entity.Movement;
+import com.northgate.simple.ledger.common.repository.MovementRepository;
+import com.northgate.simple.policy.base.dto.response.WithdrawCancellationResponse;
+import com.northgate.simple.policy.base.interfaces.WithdrawCancellationTaskInterface;
+import com.northgate.simple.policy.common.repository.CancellationRepository;
+import com.northgate.simple.policy.common.repository.PolicyRepository;
+import com.northgate.simple.policy.common.service.PolicyStatusService;
+import com.northgate.simple.shared.constants.Enums.MovementType;
+import com.northgate.simple.shared.exception.ApiException;
+import com.northgate.simple.sync.mapper.EventMapper;
+import com.northgate.simple.sync.task.EventRecorder;
+
+/** Withdraws a cancellation not yet effective and reverses its refund. */
 @Component
 public class WithdrawCancellationTask implements WithdrawCancellationTaskInterface {
 
     private final PolicyContext context;
+    private final PolicyRepository policies;
     private final CancellationRepository cancellations;
     private final MovementRepository movements;
-    private final GetPolicyTask getPolicy;
-    private final PolicyRepository policies;
     private final EventRecorder events;
     private final Clock clock;
 
-    public WithdrawCancellationTask(PolicyContext context, CancellationRepository cancellations,
-            MovementRepository movements, GetPolicyTask getPolicy, PolicyRepository policies, EventRecorder events,
-            Clock clock) {
-        this.policies = policies;
-        this.events = events;
+    public WithdrawCancellationTask(PolicyContext context, PolicyRepository policies,
+            CancellationRepository cancellations, MovementRepository movements, EventRecorder events, Clock clock) {
         this.context = context;
+        this.policies = policies;
         this.cancellations = cancellations;
         this.movements = movements;
-        this.getPolicy = getPolicy;
+        this.events = events;
         this.clock = clock;
     }
 
     @Override
     @Transactional
-    public CommandResponse execute(UUID policyId, String reason, UUID actor) {
+    public WithdrawCancellationResponse execute(UUID policyId, String reason, UUID actor) {
         var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var loaded = context.load(policyId, LocalDate.now(clock));
         var cancellation = loaded.openCancellation();
@@ -61,17 +54,21 @@ public class WithdrawCancellationTask implements WithdrawCancellationTaskInterfa
             throw ApiException.conflict("CANCELLATION_ALREADY_EFFECTIVE", "The cancellation is already effective");
         }
         var original = movements.findFirstByCancellationIdAndType(cancellation.id(), "CANCELLATION")
-                .orElseThrow(() -> ApiException.conflict("CANCELLATION_MOVEMENT_MISSING",
-                        "The cancellation has no refund movement"));
+                .orElseThrow(() -> new IllegalStateException("Cancellation " + cancellation.id() + " has no refund"));
+        var policy = loaded.policy();
+        long aggregateVersion = policy.nextVersion();
         cancellation.withdraw(now, actor, reason.strip());
         cancellations.save(cancellation);
-        var reversal = new Movement(UUID.randomUUID(), policyId, MovementType.CANCELLATION_REVERSAL.name(),
-                original.amount().negate(), original.currency(), cancellation.effectiveDate(), null,
-                cancellation.id(), original.id(), reason.strip(), now, actor);
-        movements.save(reversal);
-        events.policy("CancellationWithdrawn", "policy.cancellation.withdrawn", policyId,
-                loaded.policy().nextVersion(), EventMapper.cancellationWithdrawn(cancellation), reversal);
-        policies.save(loaded.policy());
-        return new CommandResponse(getPolicy.summary(policyId), PolicyMarshaller.toMovement(reversal));
+        var reversal = movements.save(new Movement(UUID.randomUUID(), policyId,
+                MovementType.CANCELLATION_REVERSAL.name(), original.amount().negate(), original.currency(),
+                cancellation.effectiveDate(), null, cancellation.id(), original.id(), reason.strip(), now, actor)
+                .atAggregateVersion(aggregateVersion));
+        events.policy("CancellationWithdrawn", "policy.cancellation.withdrawn", policyId, aggregateVersion,
+                EventMapper.cancellationWithdrawn(cancellation), reversal);
+        policies.save(policy);
+        var status = PolicyStatusService.status(policy, null, loaded.today());
+        return new WithdrawCancellationResponse(policyId, cancellation.id(), aggregateVersion,
+                cancellation.effectiveDate(), status.name(), reversal.amount(), reversal.amount(),
+                reversal.currency());
     }
 }

@@ -23,7 +23,7 @@ public class ErrorResponseWriter {
 
     public void write(ErrorResponse error, HttpServletResponse response) throws IOException {
         response.setStatus(error.status());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
         response.getWriter().write(json.writeValueAsString(error));
     }

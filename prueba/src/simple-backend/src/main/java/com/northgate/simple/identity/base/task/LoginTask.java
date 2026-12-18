@@ -1,25 +1,20 @@
 package com.northgate.simple.identity.base.task;
 
-import com.northgate.simple.identity.base.dto.request.LoginRequest;
-import com.northgate.simple.identity.base.dto.response.LoginResponse;
-import com.northgate.simple.identity.base.interfaces.LoginTaskInterface;
-import com.northgate.simple.identity.base.marshaller.UserMarshaller;
-import com.northgate.simple.identity.common.repository.UserRepository;
-import com.northgate.simple.identity.common.service.TokenService;
-import com.northgate.simple.identity.common.service.UserAccount;
-import com.northgate.simple.shared.exception.ApiException;
-
 import java.time.Clock;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Username or email + password → token, against the shared user tables. A valid
- * temporary password is activated and must then be changed. Same message for
- * every failure.
- */
+import com.northgate.simple.identity.base.dto.request.LoginRequest;
+import com.northgate.simple.identity.base.interfaces.LoginTaskInterface;
+import com.northgate.simple.identity.common.repository.UserRepository;
+import com.northgate.simple.identity.common.service.TokenService;
+import com.northgate.simple.identity.common.service.TokenService.SessionTokens;
+import com.northgate.simple.identity.common.service.UserAccount;
+import com.northgate.simple.shared.exception.ApiException;
+
+/** Same answer for every failure, so a login cannot be probed. */
 @Component
 public class LoginTask implements LoginTaskInterface {
 
@@ -40,26 +35,24 @@ public class LoginTask implements LoginTaskInterface {
 
     @Override
     @Transactional
-    public LoginResponse execute(LoginRequest request) {
+    public SessionTokens execute(LoginRequest request) {
         var now = clock.instant();
         var account = users.findByLogin(request.username().strip()).map(u -> accounts.load(u.id()))
                 .filter(a -> a.credentials() != null && a.user().active() && !a.credentials().locked(now))
-                .orElseThrow(LoginTask::invalid);
+                .orElseThrow(LoginTask::failed);
         var credentials = account.credentials();
         if (!passwords.matches(request.password(), credentials.passwordHash())) {
             boolean temporary = credentials.hasValidTemporaryPassword(now)
                     && passwords.matches(request.password(), credentials.temporaryPasswordHash());
             if (!temporary) {
-                throw invalid();
+                throw failed();
             }
             credentials.activateTemporaryPassword();
         }
-        var token = tokens.issue(account.user(), credentials);
-        return new LoginResponse(token.value(), token.expiresAt(),
-                UserMarshaller.toResponse(account.user(), credentials));
+        return tokens.open(account.user(), credentials);
     }
 
-    private static ApiException invalid() {
-        return ApiException.unauthorized("Invalid username or password");
+    private static ApiException failed() {
+        return ApiException.unauthorized("AUTHENTICATION_FAILED", "Invalid username or password");
     }
 }

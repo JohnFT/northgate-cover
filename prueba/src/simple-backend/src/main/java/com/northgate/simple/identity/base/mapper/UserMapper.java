@@ -16,6 +16,6 @@ public final class UserMapper {
         String email = request.email() == null || request.email().isBlank() ? null
                 : request.email().strip().toLowerCase();
         return new User(UUID.randomUUID(), request.username().strip(), email, request.firstName().strip(),
-                request.lastName().strip(), request.idType(), request.idNumber().strip(), now);
+                request.lastName().strip(), request.idType().name(), request.idNumber().strip(), now);
     }
 }

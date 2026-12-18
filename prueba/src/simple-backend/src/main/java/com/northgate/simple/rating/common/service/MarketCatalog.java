@@ -24,12 +24,17 @@ public class MarketCatalog {
         return markets;
     }
 
+    /** The latest version of each currency, the ones new quotes use. */
+    public List<Market> active() {
+        return markets.stream().map(Market::currency).distinct().map(this::forCurrency).toList();
+    }
+
     public Market forCurrency(String currency) {
         String code = currency == null ? defaultCurrency : currency;
         return markets.stream()
                 .filter(m -> m.currency().equals(code))
                 .max((a, b) -> Integer.compare(a.version(), b.version()))
-                .orElseThrow(() -> ApiException.invalid("MARKET_NOT_FOUND", "No market for currency " + code));
+                .orElseThrow(() -> ApiException.invalid("UNSUPPORTED_CURRENCY", "Unsupported currency"));
     }
 
     /** The exact version a quote or policy was rated with. */

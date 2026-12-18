@@ -16,10 +16,13 @@ public final class Enums {
 
     public enum PolicyStatus { PENDING, ACTIVE, CANCELLATION_SCHEDULED, CANCELLED, EXPIRED }
 
-    public enum MovementType { ISSUE, ENDORSEMENT, CANCELLATION, CANCELLATION_REVERSAL }
+    public enum MovementType { ISSUE, ENDORSEMENT, CANCELLATION, CANCELLATION_REVERSAL, ADJUSTMENT }
 
     /** Roles of the shared user tables (write_model.user_roles). */
     public enum Role { ADMIN, AGENT, RISK_ANALYST }
+
+    /** Kind of a user's identification number. */
+    public enum IdType { CC, CE, TI, PASSPORT }
 
     /** Where a row was first created: here or in the current backend (two-way sync). */
     public enum Origin { SIMPLE, CURRENT }

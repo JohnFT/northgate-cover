@@ -1,14 +1,12 @@
 package com.northgate.simple.policy.base.interfaces;
 
-import com.northgate.simple.policy.base.dto.response.PolicyDetailResponse;
-import com.northgate.simple.policy.base.dto.response.PolicyResponse;
-
+import java.time.LocalDate;
 import java.util.UUID;
 
-/** Contract of GetPolicyTask. */
+import com.northgate.simple.policy.base.dto.response.PolicyDetailsResponse;
+
+/** The policy evaluated on asOf (null = today). */
 public interface GetPolicyTaskInterface {
 
-    PolicyDetailResponse execute(UUID policyId);
-
-    PolicyResponse summary(UUID policyId);
+    PolicyDetailsResponse execute(UUID policyId, LocalDate asOf);
 }

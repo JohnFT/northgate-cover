@@ -17,6 +17,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 abstract class PostgresTestBase {
 
     static final String ADMIN_PASSWORD = "admin-test-password";
+    static final String SERVICE_KEY = "test-service-key-" + java.util.UUID.randomUUID();
 
     @org.springframework.beans.factory.annotation.Autowired
     com.northgate.simple.identity.common.repository.UserRepository userRepository;
@@ -56,5 +57,7 @@ abstract class PostgresTestBase {
         registry.add("spring.flyway.locations", () -> "classpath:db/migration,classpath:db/testschema");
         // The container has no main backend schema (only its user tables, created for the tests).
         registry.add("simple.policy-number-sequence", () -> "simple.policy_number_seq");
+        registry.add("simple.service-key", () -> SERVICE_KEY);
+        registry.add("simple.cookie.secure", () -> "false");
     }
 }

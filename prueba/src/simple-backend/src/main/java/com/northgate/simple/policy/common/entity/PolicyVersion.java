@@ -29,6 +29,7 @@ public class PolicyVersion {
     private String reason;
     private Instant createdAt;
     private UUID createdBy;
+    private long aggregateVersion = 1;
 
     protected PolicyVersion() {
     }
@@ -45,6 +46,12 @@ public class PolicyVersion {
         this.createdBy = createdBy;
     }
 
+    /** Set before saving: the policy's aggregate version that created this version. */
+    public PolicyVersion atAggregateVersion(long aggregateVersion) {
+        this.aggregateVersion = aggregateVersion;
+        return this;
+    }
+
     public UUID policyId() { return policyId; }
     public int versionNumber() { return versionNumber; }
     public BigDecimal insuredValue() { return insuredValue; }
@@ -53,4 +60,5 @@ public class PolicyVersion {
     public String reason() { return reason; }
     public Instant createdAt() { return createdAt; }
     public UUID createdBy() { return createdBy; }
+    public long aggregateVersion() { return aggregateVersion; }
 }

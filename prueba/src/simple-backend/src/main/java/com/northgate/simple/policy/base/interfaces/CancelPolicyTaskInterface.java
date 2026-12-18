@@ -1,12 +1,11 @@
 package com.northgate.simple.policy.base.interfaces;
 
-import com.northgate.simple.policy.base.dto.request.CancelRequest;
-import com.northgate.simple.policy.base.dto.response.CommandResponse;
-
 import java.util.UUID;
 
-/** Schedules a cancellation and records the (negative) CANCELLATION refund movement. */
+import com.northgate.simple.policy.base.dto.request.CancelPolicyRequest;
+import com.northgate.simple.policy.base.dto.response.CancelPolicyResponse;
+
 public interface CancelPolicyTaskInterface {
 
-    CommandResponse execute(UUID policyId, CancelRequest request, UUID actor);
+    CancelPolicyResponse execute(UUID policyId, CancelPolicyRequest request, UUID actor);
 }

@@ -29,4 +29,12 @@ public final class PolicyStatusService {
         }
         return PolicyStatus.ACTIVE;
     }
+
+    /** SCHEDULED, EFFECTIVE or WITHDRAWN on the given date. */
+    public static String cancellationStatus(Cancellation cancellation, LocalDate date) {
+        if (cancellation.withdrawn()) {
+            return "WITHDRAWN";
+        }
+        return date.isBefore(cancellation.effectiveDate()) ? "SCHEDULED" : "EFFECTIVE";
+    }
 }

@@ -1,11 +1,10 @@
 package com.northgate.simple.quotation.base.interfaces;
 
-import com.northgate.simple.quotation.base.dto.response.QuoteResponse;
-
 import java.util.UUID;
 
-/** Contract of GetQuoteTask. */
+import com.northgate.simple.quotation.base.dto.response.QuoteViewResponse;
+
 public interface GetQuoteTaskInterface {
 
-    QuoteResponse execute(UUID quoteId);
+    QuoteViewResponse execute(UUID quoteId);
 }

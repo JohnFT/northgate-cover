@@ -11,8 +11,8 @@ public final class MovementMarshaller {
     }
 
     public static MovementResponse toResponse(Movement m) {
-        return new MovementResponse(m.id(), m.type(), new MoneyResponse(m.amount(), m.currency()),
-                m.effectiveDate(), m.policyVersionNumber(), m.cancellationId(), m.relatedMovementId(), m.reason(),
-                m.createdAt());
+        return new MovementResponse(m.id(), m.type(), new MoneyResponse(m.amount(), m.currency()), m.effectiveDate(),
+                m.policyVersionNumber(), m.cancellationId(), m.relatedMovementId(), m.reason(), m.createdAt(),
+                m.createdBy(), m.aggregateVersion());
     }
 }

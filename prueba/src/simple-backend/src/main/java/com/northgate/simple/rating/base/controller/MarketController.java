@@ -1,16 +1,14 @@
 package com.northgate.simple.rating.base.controller;
 
-import com.northgate.simple.rating.base.interfaces.ListMarketsTaskInterface;
-import com.northgate.simple.rating.common.model.Market;
-
-import java.util.List;
-
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.northgate.simple.rating.base.dto.response.MarketsResponse;
+import com.northgate.simple.rating.base.interfaces.ListMarketsTaskInterface;
+
+/** Same path as the main backend: the markets a new quote can use. */
 @RestController
-@RequestMapping("/api/markets")
 public class MarketController {
 
     private final ListMarketsTaskInterface list;
@@ -19,8 +17,9 @@ public class MarketController {
         this.list = list;
     }
 
-    @GetMapping
-    public List<Market> list() {
+    @GetMapping("/api/quotes/markets")
+    @PreAuthorize("hasAuthority('QUOTE_CREATE')")
+    public MarketsResponse markets() {
         return list.execute();
     }
 }

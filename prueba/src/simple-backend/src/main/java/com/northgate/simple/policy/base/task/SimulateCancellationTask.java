@@ -1,17 +1,17 @@
 package com.northgate.simple.policy.base.task;
 
-import com.northgate.simple.policy.base.dto.response.CancellationSimulationResponse;
-import com.northgate.simple.policy.base.interfaces.SimulateCancellationTaskInterface;
-import com.northgate.simple.policy.common.entity.Cancellation;
-import com.northgate.simple.policy.common.service.ProrationService;
-
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
-/** Refund of a cancellation: annual premium in force × R / D. Nothing is stored. */
+import com.northgate.simple.policy.base.dto.response.CancellationSimulationResponse;
+import com.northgate.simple.policy.base.interfaces.SimulateCancellationTaskInterface;
+import com.northgate.simple.policy.common.service.ProrationService;
+
+/** Refund = annual premium in force × remaining days / term days. */
 @Component
 public class SimulateCancellationTask implements SimulateCancellationTaskInterface {
 
@@ -24,6 +24,7 @@ public class SimulateCancellationTask implements SimulateCancellationTaskInterfa
     }
 
     @Override
+    @Transactional(readOnly = true)
     public CancellationSimulationResponse execute(UUID policyId, LocalDate effectiveDate) {
         var loaded = context.load(policyId, LocalDate.now(clock));
         loaded.requireChangeable(effectiveDate, "Cancellation");
@@ -31,8 +32,8 @@ public class SimulateCancellationTask implements SimulateCancellationTaskInterfa
         var annualPremium = loaded.versionAt(effectiveDate).annualPremium();
         long termDays = loaded.termDays();
         long remainingDays = loaded.remainingDays(effectiveDate);
-        return new CancellationSimulationResponse(policyId, policy.currency(), effectiveDate, policy.startDate(),
-                policy.endDate(), termDays, remainingDays, annualPremium,
-                ProrationService.prorate(annualPremium, remainingDays, termDays));
+        return new CancellationSimulationResponse(policyId, annualPremium, effectiveDate, policy.startDate(),
+                policy.endDate(), termDays, remainingDays,
+                ProrationService.prorate(annualPremium, remainingDays, termDays), policy.currency());
     }
 }

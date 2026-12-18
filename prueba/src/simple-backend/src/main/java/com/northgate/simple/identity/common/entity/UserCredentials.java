@@ -74,6 +74,13 @@ public class UserCredentials {
         touch();
     }
 
+    /** A reset password: replaces any previous temporary one, the current password still works. */
+    public void issueTemporaryPassword(String hash, Instant expiresAt) {
+        temporaryPasswordHash = hash;
+        temporaryPasswordExpiresAt = expiresAt;
+        touch();
+    }
+
     public void changePassword(String hash, Instant now) {
         passwordHash = hash;
         passwordChangedAt = now;
@@ -91,6 +98,7 @@ public class UserCredentials {
     public UUID userId() { return userId; }
     public String passwordHash() { return passwordHash; }
     public String temporaryPasswordHash() { return temporaryPasswordHash; }
+    public Instant temporaryPasswordExpiresAt() { return temporaryPasswordExpiresAt; }
     public boolean passwordChangeRequired() { return passwordChangeRequired; }
     public Set<String> roles() { return Set.copyOf(roles); }
 }

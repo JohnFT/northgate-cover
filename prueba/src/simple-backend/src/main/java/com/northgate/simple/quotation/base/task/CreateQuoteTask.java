@@ -1,9 +1,8 @@
 package com.northgate.simple.quotation.base.task;
 
 import com.northgate.simple.config.SimpleProperties;
-import com.northgate.simple.identity.common.repository.UserRepository;
 import com.northgate.simple.quotation.base.dto.request.CreateQuoteRequest;
-import com.northgate.simple.quotation.base.dto.response.QuoteResponse;
+import com.northgate.simple.quotation.base.dto.response.QuoteCommandResponse;
 import com.northgate.simple.quotation.base.interfaces.CreateQuoteTaskInterface;
 import com.northgate.simple.quotation.base.mapper.QuoteMapper;
 import com.northgate.simple.quotation.base.marshaller.QuoteMarshaller;
@@ -28,17 +27,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class CreateQuoteTask implements CreateQuoteTaskInterface {
 
     private final QuoteRepository quotes;
-    private final UserRepository users;
     private final MarketCatalog markets;
     private final SimpleProperties properties;
     private final EventRecorder events;
     private final Clock clock;
 
-    public CreateQuoteTask(QuoteRepository quotes, UserRepository users, MarketCatalog markets,
+    public CreateQuoteTask(QuoteRepository quotes, MarketCatalog markets,
             SimpleProperties properties, EventRecorder events, Clock clock) {
         this.events = events;
         this.quotes = quotes;
-        this.users = users;
         this.markets = markets;
         this.properties = properties;
         this.clock = clock;
@@ -46,7 +43,7 @@ public class CreateQuoteTask implements CreateQuoteTaskInterface {
 
     @Override
     @Transactional
-    public QuoteResponse execute(CreateQuoteRequest request, UUID actor) {
+    public QuoteCommandResponse execute(CreateQuoteRequest request, UUID actor) {
         var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var today = LocalDate.now(clock);
         int window = properties.quote().startWindowDays();
@@ -60,6 +57,6 @@ public class CreateQuoteTask implements CreateQuoteTaskInterface {
         var quote = QuoteMapper.toEntity(request, market, premium, validity, actor, now);
         quotes.save(quote);
         events.quote("QuoteCreated", "quote.quote.created", quote.id(), 1, EventMapper.quoteCreated(quote));
-        return QuoteMarshaller.toResponse(quote, users.fullNames(List.of(actor)), now);
+        return QuoteMarshaller.toCommand(quote);
     }
 }
