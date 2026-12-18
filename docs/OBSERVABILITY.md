@@ -142,9 +142,11 @@ first:
 
 1. `docker compose logs backend | grep <correlationId>` on the machine
    (EC2 guide, step 12).
-2. **Grafana Cloud free tier** (50 GB logs, 10k metric series): run only
-   Alloy on the machine (~100 MB) and point `loki.write` and a
-   `prometheus.remote_write` at the cloud endpoints.
+2. **Grafana Cloud free tier** (50 GB logs, 10k metric series): ready to
+   switch on. [deploy/ec2/alloy.alloy](../deploy/ec2/alloy.alloy) runs as the
+   optional `alloy` service (profile `grafana-cloud`, 128 MB) and ships the
+   logs (label `env="production"`) and both backends' metrics. Setup and the
+   dashboard import: [EC2 guide, step 16](../deploy/ec2/README.md#step-16-logs-and-metrics-in-grafana-cloud-optional).
 3. A `t4g.medium` (4 GB) and the same profile as the preview.
 4. On ECS ([deploy/aws](../deploy/aws/README.md)): CloudWatch Logs with the
    `awslogs` driver; the JSON fields become queryable in Logs Insights.
