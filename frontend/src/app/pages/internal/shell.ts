@@ -8,6 +8,7 @@ import { AuthService } from '../../core/auth/auth.service';
   imports: [Brand, RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
+  host: { '(document:keydown.escape)': 'open.set(false)' },
 })
 export class Shell {
   private readonly document = inject(DOCUMENT);

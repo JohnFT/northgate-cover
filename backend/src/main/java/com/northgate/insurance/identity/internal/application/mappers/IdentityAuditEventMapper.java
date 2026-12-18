@@ -14,6 +14,8 @@ import com.northgate.insurance.identity.internal.domain.events.RoleAssigned;
 import com.northgate.insurance.identity.internal.domain.events.RoleRevoked;
 import com.northgate.insurance.identity.internal.domain.events.SessionCreated;
 import com.northgate.insurance.identity.internal.domain.events.SessionRevoked;
+import com.northgate.insurance.identity.internal.domain.events.TemporaryPasswordActivated;
+import com.northgate.insurance.identity.internal.domain.events.TemporaryPasswordIssued;
 import com.northgate.insurance.identity.internal.domain.events.UserCredentialsCreated;
 import com.northgate.insurance.shared.audit.AuditEvent;
 import com.northgate.insurance.shared.audit.AuditEventMapperInterface;
@@ -66,6 +68,21 @@ public class IdentityAuditEventMapper
                                         e,
                                         e.performedBy(),
                                         e.reason(),
+                                        Map.of());
+
+                        // Requested anonymously (forgotten password): no performer.
+                        case TemporaryPasswordIssued e -> createAuditEvent(
+                                        e,
+                                        null,
+                                        "Temporary password issued for a forgotten password",
+                                        Map.of(
+                                                        "expiresAt",
+                                                        e.expiresAt().toString()));
+
+                        case TemporaryPasswordActivated e -> createAuditEvent(
+                                        e,
+                                        new UserId(e.aggregateId()),
+                                        "Signed in with a temporary password",
                                         Map.of());
 
                         case AuthenticationFailed e -> createAuditEvent(

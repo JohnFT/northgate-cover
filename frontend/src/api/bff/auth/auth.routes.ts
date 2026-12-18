@@ -3,11 +3,12 @@ import { Router } from 'express';
 import { rateLimitPerClient, validateBody } from '../core/middlewares';
 import type { AuthController } from './controllers/auth.controller';
 import type { AuthGuards } from './middlewares/auth.middlewares';
-import { changePasswordBody, loginBody } from './validators/auth.validation';
+import { changePasswordBody, forgotPasswordBody, loginBody } from './validators/auth.validation';
 
 /**
  * Mounted at /api/auth, behind CSRF (all of /api). Public except /session and
- * /change-password. Password attempts are limited per client like logins.
+ * /change-password. Password attempts and forgotten-password requests are
+ * limited per client like logins (each with its own counter).
  */
 export function authRoutes(
   controller: AuthController,
@@ -25,5 +26,11 @@ export function authRoutes(
       rateLimitPerClient(loginRateLimit),
       validateBody(changePasswordBody),
       controller.changePassword,
+    )
+    .post(
+      '/forgot-password',
+      rateLimitPerClient(loginRateLimit),
+      validateBody(forgotPasswordBody),
+      controller.forgotPassword,
     );
 }

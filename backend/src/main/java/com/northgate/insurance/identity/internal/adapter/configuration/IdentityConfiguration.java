@@ -48,6 +48,8 @@ import com.northgate.insurance.identity.internal.application.commands.authentica
 import com.northgate.insurance.identity.internal.application.commands.authenticate.SessionCreationService;
 import com.northgate.insurance.identity.internal.application.commands.bootstrapadministrator.BootstrapAdministratorCommandHandler;
 import com.northgate.insurance.identity.internal.application.commands.changepassword.ChangePasswordCommandHandler;
+import com.northgate.insurance.identity.internal.application.commands.issuetemporarypassword.IssueTemporaryPasswordCommandHandler;
+import com.northgate.insurance.identity.internal.adapter.in.web.security.ServiceKeyVerifier;
 import com.northgate.insurance.identity.internal.application.commands.createcredentials.CreateCredentialsCommandHandler;
 import com.northgate.insurance.identity.internal.application.commands.deactivateuser.DeactivateUserCommandHandler;
 import com.northgate.insurance.identity.internal.application.commands.logout.LogoutCommandHandler;
@@ -87,7 +89,8 @@ import jakarta.persistence.EntityManager;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({
                 IdentityProperties.class,
-                AdministratorBootstrapProperties.class
+                AdministratorBootstrapProperties.class,
+                PasswordResetProperties.class
 })
 public class IdentityConfiguration {
 
@@ -238,6 +241,39 @@ public class IdentityConfiguration {
                                 integrationMapper,
                                 sessionRepository,
                                 clock);
+        }
+
+        @Bean
+        IssueTemporaryPasswordCommandHandler issueTemporaryPasswordCommandHandler(
+                        UserServiceInterface userService,
+                        UserCredentialsRepositoryInterface repository,
+                        PasswordEncoderInterface passwordEncoder,
+                        PasswordPolicyProviderInterface passwordPolicyProvider,
+                        UserSecurityLockInterface userSecurityLock,
+                        EventProcessorInterface eventProcessor,
+                        IdentityAuditEventMapper auditMapper,
+                        IdentityIntegrationEventMapper integrationMapper,
+                        PasswordResetProperties properties,
+                        Clock clock) {
+
+                return new IssueTemporaryPasswordCommandHandler(
+                                userService,
+                                repository,
+                                passwordEncoder,
+                                passwordPolicyProvider,
+                                userSecurityLock,
+                                eventProcessor,
+                                auditMapper,
+                                integrationMapper,
+                                properties.temporaryPasswordTtl(),
+                                properties.reissueInterval(),
+                                clock);
+        }
+
+        @Bean
+        ServiceKeyVerifier serviceKeyVerifier(PasswordResetProperties properties) {
+
+                return new ServiceKeyVerifier(properties.serviceKey());
         }
 
         @Bean

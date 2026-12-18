@@ -4,6 +4,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { BffConfig, createBff } from '..';
+import type { Mailer } from '../core/mailer';
 
 export interface RunningBff {
   readonly baseUrl: string;
@@ -11,8 +12,11 @@ export interface RunningBff {
 }
 
 /** Starts a BFF on a random port, plus /page as a stand-in for an SSR page load. */
-export async function startBffServer(config: BffConfig): Promise<RunningBff> {
-  const bff = createBff(config);
+export async function startBffServer(
+  config: BffConfig,
+  overrides: { mailer?: Mailer } = {},
+): Promise<RunningBff> {
+  const bff = createBff(config, overrides);
   const app = express();
   app.use('/api', bff.router);
   app.get(['/', '/quotes', '/risk-review'], cookieParser(), async (req, res) => {

@@ -7,11 +7,19 @@
 export interface CurrentUser {
   readonly userId: string;
   readonly username: string;
+  /** Lower-cased; null for users created before emails existed. */
+  readonly email: string | null;
   readonly firstName: string;
   readonly lastName: string;
   readonly fullName: string;
   readonly roles: readonly string[];
   readonly permissions: readonly string[];
+  /**
+   * Signed in with a temporary password: the app must send the user to
+   * change it. Until then the backend refuses everything else (403
+   * PASSWORD_CHANGE_REQUIRED).
+   */
+  readonly passwordChangeRequired: boolean;
 }
 
 /** Response of POST /api/auth/login and GET /api/auth/session. */
@@ -31,6 +39,19 @@ export interface ChangePasswordRequest {
 
 /** Body of POST /api/auth/login. */
 export interface LoginRequest {
+  /** Username or email address. */
   readonly username: string;
   readonly password: string;
+}
+
+/**
+ * Body of POST /api/auth/forgot-password. The answer is always the same
+ * (202), whether or not the account exists. If it does and has an email, a
+ * temporary password is sent there: it works for 30 minutes and must be
+ * changed right after signing in with it. The current password keeps working
+ * until then.
+ */
+export interface ForgotPasswordRequest {
+  /** Username or email address. */
+  readonly login: string;
 }

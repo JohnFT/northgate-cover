@@ -2,10 +2,11 @@ package com.northgate.insurance.identity.internal.application.commands.bootstrap
 
 /**
  * Provisions the initial administrator. Issued only by the system at startup;
- * it carries no actor because none exists yet.
+ * it carries no actor because none exists yet. The email is optional.
  */
 public record BootstrapAdministratorCommand(
         String username,
+        String email,
         String rawPassword,
         String firstName,
         String lastName,

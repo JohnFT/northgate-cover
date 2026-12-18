@@ -3,6 +3,11 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { randomUUID } from 'node:crypto';
 
+import { TEST_SERVICE_KEY } from './test-config';
+
+/** The fake backend's only user. */
+export const ADMIN_EMAIL = 'ada@northgate.test';
+
 /**
  * Stand-in for the Spring backend with the rules the BFF depends on.
  * /api/auth: CSRF cookie + header on login, refresh and logout; refresh-token
@@ -32,8 +37,23 @@ export class FakeBackend {
   /** Slows /api/operations/projections/rebuild down. */
   rebuildDelayMs = 0;
 
+  /** Every POST /api/auth/temporary-password the BFF made, in order. */
+  readonly temporaryPasswordRequests: {
+    serviceKey?: string;
+    login: string;
+    temporaryPassword: string;
+  }[] = [];
+  /** Answer of /api/auth/temporary-password: issue (200), nothing to send (204) or fail (503). */
+  temporaryPasswordMode: 'issue' | 'none' | 'fail' = 'issue';
+  /** Slows /api/auth/temporary-password down for known accounts (hashing, storing). */
+  temporaryPasswordDelayMs = 0;
+
   private server?: Server;
   private readonly users = new Map([['admin', 'correct-password']]);
+  private temporaryPassword: string | null = null;
+  private passwordChangeRequired = false;
+  /** Sessions opened with the temporary password. */
+  private readonly restrictedSessions = new Set<string>();
   /** refresh token → session id */
   private readonly liveRefreshTokens = new Map<string, string>();
   private readonly consumedRefreshTokens = new Map<string, string>();
@@ -85,14 +105,25 @@ export class FakeBackend {
         return;
       }
       const { username, password } = req.body as { username: string; password: string };
-      if (this.users.get(username) !== password) {
+      const login = username.trim().toLowerCase() === ADMIN_EMAIL ? 'admin' : username;
+      const session = randomUUID();
+      if (login === 'admin' && password === this.temporaryPassword) {
+        // The temporary password becomes the password and must be changed
+        this.users.set('admin', password);
+        this.temporaryPassword = null;
+        this.passwordChangeRequired = true;
+        this.revokeAllSessions();
+      } else if (this.users.get(login) !== password) {
         res
           .status(401)
           .type('application/problem+json')
           .json({ status: 401, code: 'AUTHENTICATION_FAILED' });
         return;
       }
-      this.issueTokens(res, randomUUID());
+      if (this.passwordChangeRequired) {
+        this.restrictedSessions.add(session);
+      }
+      this.issueTokens(res, session);
     });
 
     app.post('/api/auth/refresh', async (req, res) => {
@@ -146,11 +177,44 @@ export class FakeBackend {
       res.json({
         userId: '11111111-1111-4111-8111-111111111111',
         username: 'admin',
+        email: ADMIN_EMAIL,
         firstName: 'Ada',
         lastName: 'Admin',
         fullName: 'Ada Admin',
         roles: ['ADMIN'],
         permissions: this.permissions,
+        passwordChangeRequired: this.restrictedSessions.has(session),
+      });
+    });
+
+    // BFF only (service key). The temporary password works next to the current one.
+    app.post('/api/auth/temporary-password', async (req, res) => {
+      const { login, temporaryPassword } = req.body as Record<string, string>;
+      this.temporaryPasswordRequests.push({
+        serviceKey: req.get('X-Service-Key'),
+        login,
+        temporaryPassword,
+      });
+      if (req.get('X-Service-Key') !== TEST_SERVICE_KEY) {
+        problem(res, 403, 'ACCESS_DENIED');
+        return;
+      }
+      if (this.temporaryPasswordMode === 'fail') {
+        problem(res, 500, 'INTERNAL_ERROR');
+        return;
+      }
+      const known = login === 'admin' || login.trim().toLowerCase() === ADMIN_EMAIL;
+      if (!known || this.temporaryPasswordMode === 'none') {
+        res.status(204).end();
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, this.temporaryPasswordDelayMs));
+      this.temporaryPassword = temporaryPassword;
+      res.json({
+        email: ADMIN_EMAIL,
+        firstName: 'Ada',
+        lastName: 'Admin',
+        expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
       });
     });
 
@@ -173,6 +237,8 @@ export class FakeBackend {
         return;
       }
       this.users.set('admin', newPassword);
+      this.temporaryPassword = null;
+      this.passwordChangeRequired = false;
       this.revokeAllSessions();
       res.append('Set-Cookie', 'northgate_refresh=; Path=/api/auth; Max-Age=0');
       res.status(204).end();
@@ -239,6 +305,10 @@ export class FakeBackend {
       );
       if (!session || this.revokedSessions.has(session)) {
         res.status(401).json({ status: 401, code: 'AUTHENTICATION_FAILED' });
+        return;
+      }
+      if (this.restrictedSessions.has(session)) {
+        problem(res, 403, 'PASSWORD_CHANGE_REQUIRED');
         return;
       }
       next();

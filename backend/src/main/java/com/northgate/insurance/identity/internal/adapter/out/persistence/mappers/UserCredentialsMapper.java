@@ -15,6 +15,11 @@ public class UserCredentialsMapper {
                 entity.getFailedAttempts(),
                 entity.getLockedUntil(),
                 entity.getPasswordChangedAt(),
+                entity.getTemporaryPasswordHash() == null
+                        ? null
+                        : PasswordHash.of(entity.getTemporaryPasswordHash()),
+                entity.getTemporaryPasswordExpiresAt(),
+                entity.isPasswordChangeRequired(),
                 entity.getCreatedAt(),
                 entity.getVersion());
     }
@@ -28,6 +33,9 @@ public class UserCredentialsMapper {
                 credentials.getFailedAttempts(),
                 credentials.getLockedUntil(),
                 credentials.getPasswordChangedAt(),
+                temporaryPasswordHash(credentials),
+                credentials.getTemporaryPasswordExpiresAt(),
+                credentials.isPasswordChangeRequired(),
                 credentials.getCreatedAt(),
                 credentials.getVersion());
     }
@@ -47,7 +55,16 @@ public class UserCredentialsMapper {
                 credentials.getFailedAttempts(),
                 credentials.getLockedUntil(),
                 credentials.getPasswordChangedAt(),
+                temporaryPasswordHash(credentials),
+                credentials.getTemporaryPasswordExpiresAt(),
+                credentials.isPasswordChangeRequired(),
                 credentials.getVersion());
+    }
+
+    private static String temporaryPasswordHash(UserCredentials credentials) {
+        var hash = credentials.getTemporaryPasswordHash();
+
+        return hash == null ? null : hash.value();
     }
 
 }

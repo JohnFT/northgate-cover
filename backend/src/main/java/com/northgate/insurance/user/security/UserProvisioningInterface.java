@@ -24,13 +24,16 @@ public interface UserProvisioningInterface {
     /**
      * Creates an active user attributed to {@code SYSTEM}.
      *
+     * @param email optional; the user can also sign in with it
+     *
      * @throws com.northgate.insurance.shared.exceptions.BusinessException with
-     *         {@code USER_ALREADY_EXISTS} if the username or identification
-     *         number is taken; the message does not say which. Existing users
+     *         {@code USER_ALREADY_EXISTS} if the username, the email or the
+     *         identification number is taken; the message does not say which. Existing users
      *         are never modified.
      */
     UserId provisionBySystem(
             String username,
+            String email,
             String firstName,
             String lastName,
             String idNumber,

@@ -13,6 +13,8 @@ public record CurrentUserInformation(
 
         String username,
 
+        String email,
+
         String firstName,
 
         String lastName,
@@ -21,7 +23,9 @@ public record CurrentUserInformation(
 
         Set<Role> roles,
 
-        Set<Permission> permissions
+        Set<Permission> permissions,
+
+        boolean passwordChangeRequired
 
 ) {
 

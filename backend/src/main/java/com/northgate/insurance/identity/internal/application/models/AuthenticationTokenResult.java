@@ -29,7 +29,13 @@ public record AuthenticationTokenResult(
 
         Instant refreshTokenExpiresAt,
 
-        Instant sessionExpiresAt
+        Instant sessionExpiresAt,
+
+        /**
+         * The user signed in with a temporary password and must change it;
+         * until then every other endpoint answers PASSWORD_CHANGE_REQUIRED.
+         */
+        boolean passwordChangeRequired
 
 ) {
 
@@ -77,6 +83,7 @@ public record AuthenticationTokenResult(
                 + ", accessTokenExpiresAt=" + accessTokenExpiresAt
                 + ", refreshTokenExpiresAt=" + refreshTokenExpiresAt
                 + ", sessionExpiresAt=" + sessionExpiresAt
+                + ", passwordChangeRequired=" + passwordChangeRequired
                 + "]";
     }
 }

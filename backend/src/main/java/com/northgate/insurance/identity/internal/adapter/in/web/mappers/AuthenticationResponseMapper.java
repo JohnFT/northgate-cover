@@ -32,7 +32,8 @@ public class AuthenticationResponseMapper {
                 TOKEN_TYPE,
                 calculateExpiresIn(result),
                 result.accessTokenExpiresAt(),
-                result.sessionExpiresAt());
+                result.sessionExpiresAt(),
+                result.passwordChangeRequired());
     }
 
     public RefreshTokenResponse toRefreshTokenResponse(
@@ -45,7 +46,8 @@ public class AuthenticationResponseMapper {
                 TOKEN_TYPE,
                 calculateExpiresIn(result),
                 result.accessTokenExpiresAt(),
-                result.sessionExpiresAt());
+                result.sessionExpiresAt(),
+                result.passwordChangeRequired());
     }
 
     private long calculateExpiresIn(
@@ -77,10 +79,12 @@ public class AuthenticationResponseMapper {
         return new CurrentUserResponse(
                 information.userId().value(),
                 information.username(),
+                information.email(),
                 information.firstName(),
                 information.lastName(),
                 information.fullName(),
                 roles,
-                permissions);
+                permissions,
+                information.passwordChangeRequired());
     }
 }

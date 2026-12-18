@@ -51,6 +51,7 @@ public class AdministratorBootstrapRunner implements ApplicationRunner {
         var result = handler.handle(
                 new BootstrapAdministratorCommand(
                         properties.username(),
+                        properties.email(),
                         properties.password(),
                         properties.firstName(),
                         properties.lastName(),

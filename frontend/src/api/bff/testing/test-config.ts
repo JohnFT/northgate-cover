@@ -1,6 +1,9 @@
 import type { BffConfig } from '..';
 import { ORIGIN } from './browser';
 
+/** The BFF's X-Service-Key in tests; the fake backend expects it. */
+export const TEST_SERVICE_KEY = 'test-service-key-0123456789abcdefghij';
+
 /** BFF configuration for tests: plain HTTP, fixed secret, Swagger on, in-memory sessions. */
 export function testConfig(
   backendUrl: string,
@@ -23,11 +26,13 @@ export function testConfig(
       cookieSecure: false,
       refreshMarginMs: 60_000,
       loginRateLimit: { max: 10, windowMs: 60_000 },
+      serviceKey: TEST_SERVICE_KEY,
       ...overrides.security,
     },
     services: {
       northgate: { baseUrl: backendUrl, timeoutMs: 2_000 },
       redis: { url: overrides.redisUrl },
+      mail: { from: 'Northgate Cover <no-reply@northgate.test>' },
     },
   };
 }

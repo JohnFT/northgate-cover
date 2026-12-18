@@ -4,7 +4,6 @@
     [attr.data-theme]="theme()"
     [class.compact]="collapsed()"
     [class.open]="open()"
-    (keydown.escape)="open.set(false)"
   >
     @if (open()) {
       <button class="shade" aria-label="Close navigation" (click)="open.set(false)"></button>

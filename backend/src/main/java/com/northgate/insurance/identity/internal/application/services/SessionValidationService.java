@@ -118,7 +118,8 @@ public class SessionValidationService {
         return new ValidatedSession(
                 subject,
                 session.getId(),
-                session.getEffectiveExpiresAt());
+                session.getEffectiveExpiresAt(),
+                credentials.isPasswordChangeRequired());
     }
 
     private static BusinessException notActive() {

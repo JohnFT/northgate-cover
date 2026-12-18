@@ -4,6 +4,7 @@ import type { Request, Response } from 'express';
 
 import type {
   ChangePasswordRequest,
+  ForgotPasswordRequest,
   LoginRequest,
   SessionView,
 } from '@shared/contracts/session.contract';
@@ -12,11 +13,13 @@ import type { AuthCookies } from '../middlewares/auth.cookies';
 import { sessionOf } from '../middlewares/auth.middlewares';
 import type { Session } from '../repositories/session.repository';
 import type { AuthService } from '../services/auth.service';
+import type { PasswordResetService } from '../services/password-reset.service';
 
 /** HTTP in, HTTP out: cookies and status codes here, sessions in AuthService. */
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly passwordReset: PasswordResetService,
     private readonly cookies: AuthCookies,
   ) {}
 
@@ -57,6 +60,16 @@ export class AuthController {
     );
     this.cookies.endSession(res);
     res.status(204).end();
+  };
+
+  /**
+   * Always 202, right away: neither the answer nor its timing tells whether
+   * the account exists (the work continues in the background).
+   */
+  readonly forgotPassword = (req: Request, res: Response) => {
+    const { login } = req.body as ForgotPasswordRequest;
+    this.passwordReset.requestTemporaryPassword(login, res.locals['correlationId'] as string);
+    res.status(202).end();
   };
 
   readonly session = (_req: Request, res: Response) => {

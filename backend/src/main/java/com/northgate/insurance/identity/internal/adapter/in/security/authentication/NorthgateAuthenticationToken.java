@@ -16,15 +16,19 @@ public final class NorthgateAuthenticationToken
 
     private final SessionId sessionId;
 
+    private final boolean passwordChangeRequired;
+
     private NorthgateAuthenticationToken(
             UserId principal,
             SessionId sessionId,
+            boolean passwordChangeRequired,
             Collection<? extends GrantedAuthority> authorities) {
 
         super(Objects.requireNonNull(authorities));
 
         this.principal = Objects.requireNonNull(principal);
         this.sessionId = Objects.requireNonNull(sessionId);
+        this.passwordChangeRequired = passwordChangeRequired;
 
         super.setAuthenticated(true);
     }
@@ -32,12 +36,23 @@ public final class NorthgateAuthenticationToken
     public static NorthgateAuthenticationToken authenticated(
             UserId principal,
             SessionId sessionId,
+            boolean passwordChangeRequired,
             Collection<? extends GrantedAuthority> authorities) {
 
         return new NorthgateAuthenticationToken(
                 principal,
                 sessionId,
+                passwordChangeRequired,
                 authorities);
+    }
+
+    /**
+     * The user signed in with a temporary password: only the endpoints that
+     * let them change it are reachable.
+     */
+    public boolean isPasswordChangeRequired() {
+
+        return passwordChangeRequired;
     }
 
     @Override
