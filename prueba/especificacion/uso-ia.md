@@ -24,6 +24,10 @@ The developer decided:
   (business modules with `common`/`base`/`v1`), its shared users and the
   two-way sync;
 - the screen designs (design images) and the security constraints;
+- observability: Grafana rather than Kibana after the AI compared their memory
+  cost on the `t4g.small`, request and event logs in the backends after seeing
+  in Grafana that a correlation id only showed the BFF line, and Grafana Cloud
+  (free tier) to see production;
 - the test scenarios and when a step was done.
 
 The AI tools implemented and documented under that direction: code, tests,
@@ -68,5 +72,17 @@ Other fixes found during review:
 | `a8e5d1b` | Answer forgotten-password requests in constant time. |
 | `eb82c54` | Mark response fields reached through nullable references as required. |
 | `14a707f` | Generate the `Idempotency-Key` on plain-HTTP deployments too. |
+| `cc033b4` | Table scroll regions focusable by keyboard (axe `scrollable-region-focusable` failed on the phone-size risk review in CI). |
+
+Observability (CI/CD documentation, logs, metrics, Grafana; Claude Code only,
+Codex was at its usage limit), corrected while checking it:
+
+| Commit | What was wrong | How it was found and fixed |
+|---|---|---|
+| `411cbfe` | The BFF access log used flat keys (`"log.level"`) | A test log line showed that Spring Boot's ECS output nests them (`{"log":{"level":…}}`); the BFF and the Alloy parser now use the nested shape |
+| `411cbfe` | Alloy saw new containers only after a minute | Found when a test container's logs never reached Loki; discovery now refreshes every 5 s |
+| `2447281` | The backends wrote nothing for a normal request, so a correlation id found only the BFF line | Found when following a correlation id in Grafana; at the developer's request, one INFO line per API request and per published or consumed event, and the simple backend's events reuse the request's correlation id |
+| `038b786` | No `traceId` in any backend log line | Checked in the running preview: Spring Boot's tracing module does not bring the Micrometer OpenTelemetry bridge; added it |
+| — | First Grafana Cloud token belonged to another region (`prod-us-west-0`) and would have been rejected | Decoded locally (region only) before use; replaced by a token of the stack's own write policy, the old policy deleted |
 
 Commit messages alone do not attribute each fix to a specific tool.
