@@ -13,6 +13,9 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(prefix = "simple.sync", name = "enabled", havingValue = "true")
 public class CurrentEventListener {
 
+    /** Started by {@link SyncStartup} once the initial copy is done. */
+    public static final String LISTENER_ID = "current-events";
+
     private final EventSerializer events;
     private final ImportCurrentEventTaskInterface importEvent;
 
@@ -21,7 +24,7 @@ public class CurrentEventListener {
         this.importEvent = importEvent;
     }
 
-    @RabbitListener(queues = "${simple.sync.queue}")
+    @RabbitListener(id = LISTENER_ID, queues = "${simple.sync.queue}", autoStartup = "false")
     public void onMessage(Message message) {
         importEvent.execute(events.unmarshalMessage(message));
     }

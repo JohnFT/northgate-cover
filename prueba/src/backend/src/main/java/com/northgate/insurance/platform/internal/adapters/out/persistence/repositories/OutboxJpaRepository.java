@@ -25,6 +25,8 @@ public interface OutboxJpaRepository
          * waiting on each other. FAILED and PUBLISHED rows are never claimable:
          * a FAILED message only comes back through an explicit replay.
          */
+        // Events of one change share occurred_at: keep each aggregate's version/sequence
+        // order when publishing (the simple backend's import relies on it).
         @Query(value = """
                         SELECT *
                         FROM write_model.outbox_messages
@@ -40,7 +42,7 @@ public interface OutboxJpaRepository
                                   AND locked_until <= :now
                               )
                           )
-                        ORDER BY occurred_at, event_id
+                        ORDER BY occurred_at, aggregate_id, aggregate_version, event_sequence, event_id
                         LIMIT :batchSize
                         FOR UPDATE SKIP LOCKED
                         """, nativeQuery = true)
