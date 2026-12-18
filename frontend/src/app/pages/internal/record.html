@@ -371,32 +371,37 @@
             />
           </section>
 
-          <section class="card grid gap-4 p-6">
-            <div>
-              <h2 class="text-xl font-semibold tracking-tight">{{ x.versions }}</h2>
-              <p class="text-muted">{{ x.versionsHint }}</p>
-            </div>
-            <ol class="grid gap-3">
-              @for (v of d.versions; track v.versionNumber) {
-                <li
-                  class="rounded-lg border border-line p-4"
-                  [class.bg-soft]="v.versionNumber === s.currentVersionNumber"
-                >
-                  <div class="flex items-center justify-between gap-3">
-                    <strong>{{ x.version | fill: { n: v.versionNumber } }}</strong>
-                    <span class="text-xs text-muted">{{
-                      x.effective | fill: { date: (v.effectiveDate | day: f) }
-                    }}</span>
-                  </div>
-                  <p class="mt-1">
-                    {{ v.insuredValue | money: f }} · {{ v.annualPremium | money: f }}
-                  </p>
-                  <p class="text-xs text-muted">{{ v.reason }}</p>
-                </li>
-              }
-            </ol>
-          </section>
+          <div class="grid gap-6">
+            <app-policy-operations [details]="d" [content]="c" (updated)="details.set($event)" />
+            <section class="card grid gap-4 p-6">
+              <div>
+                <h2 class="text-xl font-semibold tracking-tight">{{ x.versions }}</h2>
+                <p class="text-muted">{{ x.versionsHint }}</p>
+              </div>
+              <ol class="grid gap-3">
+                @for (v of d.versions; track v.versionNumber) {
+                  <li
+                    class="rounded-lg border border-line p-4"
+                    [class.bg-soft]="v.versionNumber === s.currentVersionNumber"
+                  >
+                    <div class="flex items-center justify-between gap-3">
+                      <strong>{{ x.version | fill: { n: v.versionNumber } }}</strong>
+                      <span class="text-xs text-muted">{{
+                        x.effective | fill: { date: (v.effectiveDate | day: f) }
+                      }}</span>
+                    </div>
+                    <p class="mt-1">
+                      {{ v.insuredValue | money: f }} · {{ v.annualPremium | money: f }}
+                    </p>
+                    <p class="text-xs text-muted">{{ v.reason }}</p>
+                  </li>
+                }
+              </ol>
+            </section>
+          </div>
         </div>
+
+        <app-policy-movements [policy]="s" [content]="c" />
 
         <div class="mt-6 flex flex-wrap gap-3 border-t border-line pt-4">
           <a class="btn" routerLink="/policies"

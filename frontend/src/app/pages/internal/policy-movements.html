@@ -1,0 +1,70 @@
+@let c = content();
+@let m = c.texts.operations.movements;
+@let f = c.format;
+<section class="card mt-6" data-testid="policy-movements">
+  <header class="border-b border-line px-6 py-4">
+    <h2 class="text-xl font-semibold tracking-tight">{{ m.heading }}</h2>
+    <p class="text-muted">{{ m.hint }}</p>
+  </header>
+  @if (page(); as p) {
+    <div class="overflow-auto">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ m.date }}</th>
+            <th>{{ m.type }}</th>
+            <th class="text-right">{{ m.amount }}</th>
+            <th>{{ m.version }}</th>
+            <th>{{ m.reason }}</th>
+            <th>{{ m.recorded }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (x of p.content; track x.movementId) {
+            <tr>
+              <td>{{ x.effectiveDate | day: f }}</td>
+              <td>
+                <span class="chip">{{ m.types[x.type] }}</span>
+              </td>
+              <td
+                class="text-right font-semibold tabular-nums"
+                [class.text-destructive]="x.amount.amount < 0"
+              >
+                {{ x.amount | money: f }}
+              </td>
+              <td>{{ x.policyVersionNumber ?? c.common.none }}</td>
+              <td>{{ x.reason }}</td>
+              <td>{{ x.createdAt | day: f : 'time' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="text-muted">{{ m.empty }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (p.totalPages > 1) {
+      <footer class="flex flex-wrap items-center justify-end gap-3 border-t border-line px-6 py-4">
+        <button class="btn" [disabled]="!p.page" (click)="load(undefined, p.page - 1)">
+          {{ c.common.actions.previous }}
+        </button>
+        {{ c.common.pageOf | fill: { page: p.page + 1, pages: p.totalPages } }}
+        <button
+          class="btn"
+          [disabled]="p.page + 1 >= p.totalPages"
+          (click)="load(undefined, p.page + 1)"
+        >
+          {{ c.common.actions.next }}
+        </button>
+      </footer>
+    }
+  } @else if (page() === null) {
+    <p role="alert" class="alert m-6 flex items-center gap-3">
+      {{ m.failed }}
+      <button class="btn px-2.5 py-1" (click)="load()">{{ c.common.actions.retry }}</button>
+    </p>
+  } @else {
+    <div class="skeleton m-6"></div>
+  }
+</section>
