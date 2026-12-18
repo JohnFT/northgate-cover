@@ -56,6 +56,7 @@ try {
     "/policies?status=CANCELLATION_SCHEDULED",
     "/risk-review",
     "/admin/users/new",
+    "/admin/markets",
   ]) {
     const html = await request(path);
     assert.match(html, /<h1/);
