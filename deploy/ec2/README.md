@@ -657,14 +657,74 @@ to go back, run step 12's `update.sh` with an older tag.
   Rerun 15.4 with the variable set.
 - The SSM step prints the `update.sh` output, the same as step 10.
 
+## Step 16. Logs and metrics in Grafana Cloud (optional)
+
+**What it does:** a small Grafana Alloy container (128 MB) on the machine
+sends every container's logs and both backends' metrics to a free Grafana
+Cloud stack, so you can search production logs and see the *Northgate
+overview* dashboard from any browser. Nothing else changes: without step 16.3
+Alloy does not start. More in [docs/OBSERVABILITY.md](../../docs/OBSERVABILITY.md).
+
+**16.1 Create the Grafana Cloud stack** (free plan: 50 GB of logs and 10k
+metric series a month, 14 days of retention).
+
+1. Sign up at <https://grafana.com> and create a stack (any name; pick the
+   region closest to `AWS_REGION`).
+2. *My Account → your stack → **Loki** → Details*: note the **URL** (add
+   `/loki/api/v1/push` if it is not there) and the **User** (a number).
+3. *Your stack → **Prometheus** → Details*: note the **Remote Write
+   Endpoint** (ends in `/api/prom/push`) and its **User** (another number).
+4. *My Account → **Access Policies** → Create access policy* named
+   `northgate-ec2`, realm your stack, scopes **logs:write** and
+   **metrics:write**. Then *Add token* and copy it (`glc_…`): it is shown once.
+
+**16.2 Copy the files from step 9 again** (the Alloy config is new):
+
+```sh
+scp -i ~/.ssh/northgate.pem deploy/ec2/compose.yaml deploy/ec2/alloy.alloy \
+  ec2-user@$IP:northgate/
+```
+
+**16.3 Add the credentials to the server's `.env`** and start Alloy. Replace
+the five values with yours (keep the quotes):
+
+```sh
+ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cd northgate && cat >> .env <<"ENV"
+# --- Grafana Cloud (step 16): Alloy ships logs and metrics
+COMPOSE_PROFILES=grafana-cloud
+GRAFANA_CLOUD_LOGS_URL=https://logs-prod-000.grafana.net/loki/api/v1/push
+GRAFANA_CLOUD_LOGS_USER=123456
+GRAFANA_CLOUD_METRICS_URL=https://prometheus-prod-00-prod-us-east-0.grafana.net/api/prom/push
+GRAFANA_CLOUD_METRICS_USER=1234567
+GRAFANA_CLOUD_TOKEN=glc_replace_me
+ENV
+sh update.sh'
+```
+
+`.env` is readable only by `ec2-user` and never leaves the machine; the
+token can only write logs and metrics, not read them.
+
+**16.4 Check it.** `ssh … 'cd northgate && docker compose logs --tail 20 alloy'`
+must show no `level=error` lines. In Grafana Cloud:
+
+- *Explore → Logs data source*: `{env="production", service="backend"}`.
+- *Dashboards → New → Import*, upload
+  [preview/observability/grafana/dashboards/northgate-overview.json](../../preview/observability/grafana/dashboards/northgate-overview.json)
+  and pick your `grafanacloud-…-prom` and `grafanacloud-…-logs` data sources
+  in the *Metrics* and *Logs* selectors at the top.
+
+**To stop it:** remove the `COMPOSE_PROFILES` line from `.env` and run
+`docker compose --profile grafana-cloud stop alloy`.
+
 ## Files in this folder
 
 | File | Runs on | What it does |
 | --- | --- | --- |
-| `compose.yaml` | Server | Defines the 7 containers: automatic restart, memory limits and capped logs |
+| `compose.yaml` | Server | Defines the 7 containers (plus the optional `alloy`, step 16): automatic restart, memory limits and capped logs |
 | `user-data.sh` | Server, first boot only | Installs Docker and Compose |
 | `make-env.sh` | Server, once | Creates `.env` with the version, the URL and new secrets. Never overwrites an existing one |
 | `update.sh` | Server | Logs in to ECR, pulls the images and starts or updates |
+| `alloy.alloy` | Server, step 16 | Grafana Alloy: sends logs and metrics to Grafana Cloud |
 | `ec2-trust-policy.json` | Your Mac, step 4 | Lets the EC2 machine use the role |
 | `../aws/push-images.sh` | Your Mac | Builds the images and pushes them to ECR |
 | `github/ssm-update-document.json` | AWS, step 15 | The only command GitHub may run on the machine |
