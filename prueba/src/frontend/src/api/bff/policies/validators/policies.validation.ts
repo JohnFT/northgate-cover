@@ -1,4 +1,5 @@
 import { z } from 'zod';
+export const versionParam = z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.int());
 
 import { BUSINESS_TYPES } from '@shared/contracts/common.contract';
 import {

@@ -12,7 +12,7 @@ import { parse } from '../../core/middlewares';
 import { idempotencyKeyHeader } from '../../core/schemas';
 import {
   policyDetailsQuery,
-  policyIdParam,
+  policyIdParam, versionParam,
   policySearchQuery,
   premiumMovementsQuery,
 } from '../validators/policies.validation';
@@ -61,6 +61,17 @@ export class PoliciesController {
         idOf(req),
         keyOf(req),
         req.body as CancelPolicyRequest,
+      ),
+    );
+  };
+
+  readonly withdrawEndorsement = async (req: Request, res: Response) => {
+    res.json(
+      await this.policies.withdrawEndorsement(
+        callerOf(res),
+        idOf(req), parse(versionParam, req.params['version']),
+        keyOf(req),
+        req.body as WithdrawCancellationRequest,
       ),
     );
   };

@@ -40,10 +40,6 @@ public class SimulateEndorsementTask implements SimulateEndorsementTaskInterface
     public EndorsementSimulationResponse execute(UUID policyId, BigDecimal insuredValue, LocalDate effectiveDate) {
         var loaded = context.load(policyId, LocalDate.now(clock));
         loaded.requireChangeable(effectiveDate, "Endorsement");
-        if (effectiveDate.isBefore(loaded.latestVersion().effectiveDate())) {
-            throw ApiException.invalid("INVALID_EFFECTIVE_DATE",
-                    "Endorsement cannot take effect before the latest version");
-        }
         var policy = loaded.policy();
         var market = markets.byId(policy.marketId(), policy.marketVersion());
         var type = BusinessType.valueOf(policy.businessType());

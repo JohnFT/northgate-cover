@@ -19,7 +19,7 @@ public record PolicyVersionResponse(
         UUID createdBy,
         String reason,
         @Schema(description = "Policy aggregate version that created this version", example = "2")
-        long aggregateVersion) {
+        long aggregateVersion, Instant withdrawnAt, UUID withdrawnBy, String withdrawalReason) {
 
     public static PolicyVersionResponse of(PolicyVersionRecord record) {
         return new PolicyVersionResponse(
@@ -31,6 +31,6 @@ public record PolicyVersionResponse(
                 record.createdAt(),
                 record.createdBy(),
                 record.reason(),
-                record.aggregateVersion());
+                record.aggregateVersion(), record.withdrawnAt(), record.withdrawnBy(), record.withdrawalReason());
     }
 }

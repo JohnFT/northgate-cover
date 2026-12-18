@@ -46,8 +46,9 @@ public class EndorsePolicyTask implements EndorsePolicyTaskInterface {
         var result = simulate.execute(policyId, request.insuredValue(), request.effectiveDate());
         var policy = policies.findById(policyId).orElseThrow();
         long aggregateVersion = policy.nextVersion();
-        var previous = versions.findByPolicyIdOrderByVersionNumber(policyId).getLast();
-        int next = previous.versionNumber() + 1;
+        var history = versions.findByPolicyIdOrderByVersionNumber(policyId);
+        var previous = history.reversed().stream().filter(v -> v.withdrawnAt() == null).findFirst().orElseThrow();
+        int next = history.getLast().versionNumber() + 1;
         String reason = request.reason().strip();
         var version = versions.save(new PolicyVersion(policyId, next, result.newInsuredValue(),
                 result.newAnnualPremium(), request.effectiveDate(), reason, now, actor)

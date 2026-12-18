@@ -19,6 +19,7 @@ import com.northgate.insurance.policy.internal.adapter.out.persistence.repositor
 import com.northgate.insurance.policy.internal.application.commands.cancel.CancelPolicyCommandHandler;
 import com.northgate.insurance.policy.internal.application.commands.endorse.EndorsePolicyCommandHandler;
 import com.northgate.insurance.policy.internal.application.commands.issue.IssuePolicyCommandHandler;
+import com.northgate.insurance.policy.internal.application.commands.withdraw.WithdrawEndorsementCommandHandler;
 import com.northgate.insurance.policy.internal.application.commands.withdraw.WithdrawCancellationCommandHandler;
 import com.northgate.insurance.policy.internal.application.events.PolicyAuditEventMapper;
 import com.northgate.insurance.policy.internal.application.events.PolicyIntegrationEventMapper;
@@ -186,6 +187,30 @@ class PolicyConfiguration {
             Clock clock) {
 
         return new CancelPolicyCommandHandler(
+                authorizationService,
+                policyRepository,
+                premiumMovementService,
+                premiumReconciliationService,
+                ledgerService,
+                eventProcessor,
+                auditEventMapper,
+                integrationEventMapper,
+                clock);
+    }
+
+    @Bean
+    WithdrawEndorsementCommandHandler withdrawEndorsementCommandHandler(
+            AuthorizationServiceInterface authorizationService,
+            PolicyRepositoryInterface policyRepository,
+            PremiumMovementService premiumMovementService,
+            PremiumReconciliationService premiumReconciliationService,
+            LedgerServiceInterface ledgerService,
+            EventProcessorInterface eventProcessor,
+            PolicyAuditEventMapper auditEventMapper,
+            PolicyIntegrationEventMapper integrationEventMapper,
+            Clock clock) {
+
+        return new WithdrawEndorsementCommandHandler(
                 authorizationService,
                 policyRepository,
                 premiumMovementService,

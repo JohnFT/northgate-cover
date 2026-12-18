@@ -5,6 +5,7 @@ public enum PremiumMovementType {
     ISSUE,
     ENDORSEMENT,
     CANCELLATION,
+    ENDORSEMENT_REVERSAL,
     CANCELLATION_REVERSAL,
     ADJUSTMENT
 }

@@ -31,7 +31,7 @@ public class ListMovementsTask implements ListMovementsTaskInterface {
         if (policies.findById(policyId).isEmpty()) {
             throw ApiException.notFound("POLICY_NOT_FOUND", "Policy " + policyId + " not found");
         }
-        var found = movements.findByPolicyIdOrderByCreatedAtAscIdAsc(policyId, PageRequest.of(page, size));
+        var found = movements.findByPolicyIdOrderByEffectiveDateAscCreatedAtAscAggregateVersionAscIdAsc(policyId, PageRequest.of(page, size));
         return PageResult.of(found.getContent(), page, size, found.getTotalElements()).map(MovementMarshaller::toResponse);
     }
 }

@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import com.northgate.insurance.ledger.api.models.MovementInformation;
 import com.northgate.insurance.policy.internal.domain.events.CancellationScheduled;
+import com.northgate.insurance.policy.internal.domain.events.EndorsementWithdrawn;
 import com.northgate.insurance.policy.internal.domain.events.CancellationWithdrawn;
 import com.northgate.insurance.policy.internal.domain.events.PolicyEndorsed;
 import com.northgate.insurance.policy.internal.domain.events.PolicyIssued;
@@ -56,7 +57,11 @@ public class PolicyIntegrationEventMapper
                                 scheduled,
                                 context);
 
-                    case CancellationWithdrawn withdrawn ->
+                    case EndorsementWithdrawn withdrawn ->
+                        mapEndorsementWithdrawn(
+                                withdrawn,
+                                context);
+            case CancellationWithdrawn withdrawn ->
                         mapCancellationWithdrawn(
                                 withdrawn,
                                 context);
@@ -232,6 +237,35 @@ public class PolicyIntegrationEventMapper
                         event.performedBy().toString(),
 
                         "reason",
+                        event.reason()));
+    }
+
+    private IntegrationEvent mapEndorsementWithdrawn(
+            EndorsementWithdrawn event,
+            EventContext context) {
+
+        return createIntegrationEvent(
+                event,
+                context,
+                "policy.endorsement.withdrawn",
+                Map.of(
+
+                        "policyId",
+                        event.aggregateId(),
+
+                        "versionNumber",
+                        Long.toString(event.versionNumber()),
+
+                        "effectiveDate",
+                        event.effectiveDate().toString(),
+
+                        "withdrawnAt",
+                        event.occurredAt().toString(),
+
+                        "withdrawnBy",
+                        event.performedBy().toString(),
+
+                        "withdrawalReason",
                         event.reason()));
     }
 

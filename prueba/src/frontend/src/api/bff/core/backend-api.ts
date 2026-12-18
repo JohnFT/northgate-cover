@@ -1286,7 +1286,10 @@ export interface components {
        * Format: int64
        * @example 1
        */
-      previousVersionNumber: number | null;
+      withdrawnAt?: string | null;
+  withdrawnBy?: string | null;
+  withdrawalReason?: string | null;
+  previousVersionNumber: number | null;
       reason: string;
       /**
        * Format: int64
@@ -1322,7 +1325,7 @@ export interface components {
        */
       relatedMovementId: string | null;
       /** @enum {string} */
-      type: 'ISSUE' | 'ENDORSEMENT' | 'CANCELLATION' | 'CANCELLATION_REVERSAL' | 'ADJUSTMENT';
+      type: 'ISSUE' | 'ENDORSEMENT' | 'CANCELLATION' | 'ENDORSEMENT_REVERSAL' | 'CANCELLATION_REVERSAL' | 'ADJUSTMENT';
     };
     /** @description RFC 9457 Problem Details */
     ProblemDetail: {

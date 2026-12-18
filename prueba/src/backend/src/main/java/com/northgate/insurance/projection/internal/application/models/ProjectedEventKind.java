@@ -44,6 +44,8 @@ public enum ProjectedEventKind {
     CANCELLATION_SCHEDULED(ProjectionConsumer.POLICY_READ_MODEL, "policy.cancellation.scheduled",
             "CancellationScheduled", Set.of(), Role.LIFECYCLE),
 
+    ENDORSEMENT_WITHDRAWN(ProjectionConsumer.POLICY_READ_MODEL, "policy.endorsement.withdrawn",
+            "EndorsementWithdrawn", Set.of(), Role.LIFECYCLE),
     CANCELLATION_WITHDRAWN(ProjectionConsumer.POLICY_READ_MODEL, "policy.cancellation.withdrawn",
             "CancellationWithdrawn", Set.of(), Role.LIFECYCLE),
 

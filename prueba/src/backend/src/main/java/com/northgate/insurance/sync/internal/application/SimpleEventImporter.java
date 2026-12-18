@@ -103,6 +103,15 @@ public class SimpleEventImporter {
                         uuid(p, "requestedBy"), text(p, "reason"));
                 bumpPolicy(id, version);
             }
+            case "policy.endorsement.withdrawn" -> {
+                jdbc.update("""
+                        UPDATE write_model.policy_versions
+                        SET withdrawn_at = ?, withdrawn_by = ?, withdrawal_reason = ?
+                        WHERE policy_id = ? AND version_number = ? AND withdrawn_at IS NULL
+                        """, ts(text(p, "withdrawnAt")), uuid(p, "withdrawnBy"), text(p, "withdrawalReason"),
+                        id, p.get("versionNumber").asLong());
+                bumpPolicy(id, version);
+            }
             case "policy.cancellation.withdrawn" -> {
                 jdbc.update("""
                         UPDATE write_model.cancellation_requests

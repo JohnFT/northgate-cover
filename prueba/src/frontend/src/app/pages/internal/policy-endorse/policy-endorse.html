@@ -24,6 +24,8 @@
       }
       @if (cmd.done()) {
         <app-endorse-result [content]="c" [details]="d" [cmd]="cmd" (retry)="cmd.refresh($event)" />
+      } @else if (store.pending(); as pending) {
+        <info-note><a class="link" [routerLink]="['/policies',s.policyId,'endorsements',pending.versionNumber]">{{u.pendingEndorsement | fill: {date:(pending.effectiveDate | day:f),n:pending.versionNumber} }}</a></info-note>
       } @else if (!cmd.allowed()) {
         <p class="alert">{{ o.closed }}</p>
       } @else {

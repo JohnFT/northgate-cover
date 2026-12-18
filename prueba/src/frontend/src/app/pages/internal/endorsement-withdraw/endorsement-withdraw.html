@@ -1,0 +1,28 @@
+@if(content();as c){
+ @let t=c.texts;
+ @let u=t.screen;
+ <div class="mx-auto max-w-[1320px]">
+ <a class="link" [routerLink]="['/policies', store.id]">← {{t.headings.policy}}</a>
+ <app-policy-load-status [content]="c"/>
+ @if(store.details();as d){
+ <page-header [title]="u.withdrawEndorsement" [lead]="d.summary.businessName"/>
+ @if(result();as r){
+ <result-banner [heading]="u.voided" [message]="t.operations.movements.types.ENDORSEMENT_REVERSAL">
+ <strong>{{ {amount:r.reversalAmount,currency:r.currency} | money:c.format }}</strong>
+ </result-banner>
+ } @else if(store.pending()?.versionNumber===version){
+ <form (ngSubmit)="submit()">
+ <div class="grid gap-5 lg:grid-cols-2">
+ <fieldset class="card p-6" [disabled]="busy()">
+ <reason-select [label]="t.form.reason" [other]="u.other" [choices]="[u.client,u.enteredMistake]" (changed)="reason=$event"/>
+ </fieldset>
+ <summary-card [heading]="t.detail.version | fill:{n:version}" [rows]="[[u.policy,d.summary.policyNumber],[u.date,store.pending()?.effectiveDate | day:c.format]]"/>
+ </div>
+ <confirm-checkbox [label]="u.confirmEndorsementWithdrawal" [disabled]="busy()" (changed)="confirmed=$event"/>
+ @if(error()){<p class="alert" role="alert">{{error()}}</p>}
+ <button class="btn btn-primary px-6 py-3" type="submit" [disabled]="busy() || !confirmed || !reason.trim()">{{u.withdrawEndorsement}}</button>
+ </form>
+ } @else {<p role="alert" class="alert">{{t.operations.codes.ENDORSEMENT_NOT_PENDING}}</p>}
+ }
+ </div>
+}

@@ -73,7 +73,7 @@ public final class PolicyEntityMapper {
             rs.getString("reason"),
             rs.getLong("aggregate_version"),
             uuid(rs, "event_id"),
-            instant(rs, "projected_at"));
+            instant(rs, "projected_at"), instant(rs, "withdrawn_at"), uuid(rs, "withdrawn_by"), rs.getString("withdrawal_reason"));
 
     public static final RowMapper<PremiumMovementEntity> MOVEMENT_ROW_MAPPER = (rs, rowNum) -> new PremiumMovementEntity(
             uuid(rs, "movement_id"),
@@ -212,7 +212,7 @@ public final class PolicyEntityMapper {
                 entity.reason(),
                 entity.aggregateVersion(),
                 entity.eventId(),
-                entity.projectedAt());
+                entity.projectedAt(), entity.withdrawnAt(), entity.withdrawnBy(), entity.withdrawalReason());
     }
 
     public static PremiumMovementEntity toEntity(PremiumMovementRecord movement) {

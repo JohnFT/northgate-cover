@@ -28,15 +28,19 @@ import com.northgate.insurance.platform.api.models.idempotency.IdempotencyReques
 import com.northgate.insurance.platform.api.models.idempotency.IdempotencyResponse;
 import com.northgate.insurance.policy.internal.adapter.in.web.requests.CancelPolicyRequest;
 import com.northgate.insurance.policy.internal.adapter.in.web.requests.EndorsePolicyRequest;
+import com.northgate.insurance.policy.internal.adapter.in.web.requests.WithdrawEndorsementRequest;
 import com.northgate.insurance.policy.internal.adapter.in.web.requests.WithdrawCancellationRequest;
 import com.northgate.insurance.policy.internal.adapter.in.web.responses.CancelPolicyResponse;
 import com.northgate.insurance.policy.internal.adapter.in.web.responses.EndorsePolicyResponse;
+import com.northgate.insurance.policy.internal.adapter.in.web.responses.WithdrawEndorsementResponse;
 import com.northgate.insurance.policy.internal.adapter.in.web.responses.WithdrawCancellationResponse;
 import com.northgate.insurance.policy.internal.application.commands.cancel.CancelPolicyCommand;
 import com.northgate.insurance.policy.internal.application.commands.cancel.CancelPolicyCommandHandler;
 import com.northgate.insurance.policy.internal.application.commands.endorse.EndorsePolicyCommand;
 import com.northgate.insurance.policy.internal.application.commands.endorse.EndorsePolicyCommandHandler;
+import com.northgate.insurance.policy.internal.application.commands.withdraw.WithdrawEndorsementCommand;
 import com.northgate.insurance.policy.internal.application.commands.withdraw.WithdrawCancellationCommand;
+import com.northgate.insurance.policy.internal.application.commands.withdraw.WithdrawEndorsementCommandHandler;
 import com.northgate.insurance.policy.internal.application.commands.withdraw.WithdrawCancellationCommandHandler;
 import com.northgate.insurance.user.api.models.UserId;
 
@@ -73,6 +77,7 @@ public class PolicyCommandController {
 
     private final CancelPolicyCommandHandler cancelPolicyCommandHandler;
 
+    private final WithdrawEndorsementCommandHandler withdrawEndorsementCommandHandler;
     private final WithdrawCancellationCommandHandler withdrawCancellationCommandHandler;
 
     private final CurrentActorProviderInterface currentActorProvider;
@@ -86,6 +91,7 @@ public class PolicyCommandController {
     public PolicyCommandController(
             EndorsePolicyCommandHandler endorsePolicyCommandHandler,
             CancelPolicyCommandHandler cancelPolicyCommandHandler,
+            WithdrawEndorsementCommandHandler withdrawEndorsementCommandHandler,
             WithdrawCancellationCommandHandler withdrawCancellationCommandHandler,
             CurrentActorProviderInterface currentActorProvider,
             EventProcessingContextResolverInterface eventContextResolver,
@@ -94,6 +100,7 @@ public class PolicyCommandController {
 
         this.endorsePolicyCommandHandler = endorsePolicyCommandHandler;
         this.cancelPolicyCommandHandler = cancelPolicyCommandHandler;
+        this.withdrawEndorsementCommandHandler = withdrawEndorsementCommandHandler;
         this.withdrawCancellationCommandHandler = withdrawCancellationCommandHandler;
         this.currentActorProvider = currentActorProvider;
         this.eventContextResolver = eventContextResolver;
@@ -204,6 +211,58 @@ public class PolicyCommandController {
                     result.financialImpact(),
                     result.currency(),
                     result.effectiveDate());
+
+            return IdempotencyResponse.ok(response);
+
+        }).toResponseEntity();
+    }
+
+    @Operation(summary = "Withdraw a scheduled endorsement", description = "Withdraws a endorsement that is not yet effective; the premium change is reversed by a compensating ENDORSEMENT_REVERSAL movement. Requires POLICY_ENDORSE.")
+    @ApiResponse(responseCode = "200", description = "Endorsement withdrawn", content = @Content(mediaType = "application/json", schema = @Schema(implementation = WithdrawEndorsementResponse.class)), headers = { @Header(name = "Idempotency-Replayed", ref = "#/components/headers/Idempotency-Replayed") })
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
+    @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
+    @ApiResponse(responseCode = "409", ref = "#/components/responses/Conflict")
+    @PostMapping("/{id}/endorsements/{versionNumber}/withdraw")
+    public ResponseEntity<byte[]> withdrawEndorsement(
+            @PathVariable("id") UUID id, @PathVariable("versionNumber") long versionNumber,
+            @Parameter(name = "Idempotency-Key", in = ParameterIn.HEADER, required = true, description = "UUID v4 identifying this command; reuse it unchanged on retries", schema = @Schema(type = "string", format = "uuid")) @RequestHeader(name = IdempotencyKey.HEADER_NAME, required = false) String idempotencyKey,
+            @Valid @RequestBody WithdrawEndorsementRequest request) {
+
+        var key = IdempotencyKey.parse(idempotencyKey);
+        var performedBy = currentActorProvider.requireCurrentActor();
+
+        var idempotencyRequest = idempotencyRequest(
+                key,
+                IdempotencyOperation.WITHDRAW_ENDORSEMENT,
+                performedBy,
+                id,
+                java.util.List.of(versionNumber, request),
+                Permission.POLICY_ENDORSE);
+
+        return idempotencyExecutor.execute(idempotencyRequest, () -> {
+
+            var eventContext = eventContextResolver.resolve();
+
+            var command = new WithdrawEndorsementCommand(
+                    id, versionNumber,
+                    performedBy,
+                    request.reason());
+
+            var result = withdrawEndorsementCommandHandler.handle(
+                    command,
+                    eventContext);
+
+            var response = new WithdrawEndorsementResponse(
+                    result.policyId(),
+                    result.versionNumber(),
+                    result.aggregateVersion(),
+                    result.endorsementEffectiveDate(),
+                    result.status(),
+                    result.reversalAmount(),
+                    result.financialImpact(),
+                    result.currency());
 
             return IdempotencyResponse.ok(response);
 

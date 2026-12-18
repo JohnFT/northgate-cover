@@ -44,6 +44,7 @@ export function policiesRoutes(controller: PoliciesController): Router {
     .get('/:id/movements', can(P.read), controller.findMovements)
     .post('/:id/endorsements', can(P.endorse), body(endorsePolicyBody), controller.endorse)
     .post('/:id/cancel', can(P.cancel), body(cancelPolicyBody), controller.cancel)
+    .post('/:id/endorsements/:version/withdraw', can(P.endorse), body(withdrawCancellationBody), controller.withdrawEndorsement)
     .post(
       '/:id/cancellation/withdraw',
       can(P.withdrawCancellation),

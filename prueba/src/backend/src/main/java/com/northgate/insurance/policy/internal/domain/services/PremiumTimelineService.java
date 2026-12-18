@@ -32,7 +32,7 @@ public class PremiumTimelineService {
 
         return policy.getVersions()
                 .stream()
-                .sorted(TIMELINE_ORDER)
+                .filter(v -> v.withdrawnAt() == null).sorted(TIMELINE_ORDER)
                 .toList();
     }
 

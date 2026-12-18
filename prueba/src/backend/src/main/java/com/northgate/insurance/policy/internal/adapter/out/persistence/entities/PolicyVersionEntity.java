@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import org.hibernate.annotations.Immutable;
+
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -15,9 +15,13 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
 @Entity
-@Immutable
+
 @Table(name = "policy_versions", schema = "write_model")
 public class PolicyVersionEntity {
+
+    public Instant withdrawnAt;
+    public UUID withdrawnBy;
+    public String withdrawalReason;
 
     @EmbeddedId
     private PolicyVersionEntityId id;

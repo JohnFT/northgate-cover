@@ -15,6 +15,7 @@ import java.util.UUID;
 import com.northgate.insurance.policy.internal.domain.entities.CancellationRequest;
 import com.northgate.insurance.policy.internal.domain.entities.PolicyVersion;
 import com.northgate.insurance.policy.internal.domain.events.CancellationScheduled;
+import com.northgate.insurance.policy.internal.domain.events.EndorsementWithdrawn;
 import com.northgate.insurance.policy.internal.domain.events.CancellationWithdrawn;
 import com.northgate.insurance.policy.internal.domain.events.PolicyEndorsed;
 import com.northgate.insurance.policy.internal.domain.events.PolicyIssued;
@@ -96,7 +97,7 @@ public class Policy {
 
         validateCancellations();
 
-        long withdrawals = cancellations.stream()
+        long withdrawals = versions.stream().filter(v -> v.withdrawnAt() != null).count() + cancellations.stream()
                 .filter(CancellationRequest::isWithdrawn)
                 .count();
 
@@ -418,6 +419,11 @@ public class Policy {
         Objects.requireNonNull(effectiveDate);
         Objects.requireNonNull(today);
 
+        versions.stream().filter(v -> !v.isInitialVersion() && v.withdrawnAt() == null && v.effectiveDate().isAfter(today))
+                .max(Comparator.comparingLong(PolicyVersion::versionNumber)).ifPresent(v -> {
+                    throw new BusinessException(ErrorCode.ENDORSEMENT_ALREADY_SCHEDULED, "An endorsement is pending",
+                            Map.of("effectiveDate", v.effectiveDate().toString(), "versionNumber", v.versionNumber()));
+                });
         rejectOutstandingCancellation(today);
 
         if (!getStatus(today).allowsEndorsement()) {
@@ -552,6 +558,20 @@ public class Policy {
                 effectiveDate,
                 today,
                 "Cancellation");
+    }
+
+    public PolicyVersion withdrawEndorsement(long number, UserId actor, String reason, LocalDate today, Instant now) {
+        var v = getLatestVersion();
+        if (number != v.versionNumber() || v.isInitialVersion() || v.withdrawnAt() != null || !v.effectiveDate().isAfter(today)) {
+            throw new BusinessException(ErrorCode.ENDORSEMENT_NOT_PENDING, "Only the latest pending endorsement can be withdrawn");
+        }
+        if (reason.isBlank()) throw new IllegalArgumentException("Withdrawal reason required");
+        var withdrawn = new PolicyVersion(number, v.insuredValue(), v.annualPremium(), v.effectiveDate(),
+                v.createdAt(), v.createdBy(), v.reason(), Objects.requireNonNull(now), Objects.requireNonNull(actor), reason.strip());
+        versions.set(versions.indexOf(v), withdrawn);
+        version = Math.incrementExact(version);
+        registerEvent(new EndorsementWithdrawn(UUID.randomUUID(), id.value(), version, now, number, v.effectiveDate(), actor, reason.strip()));
+        return withdrawn;
     }
 
     public CancellationRequest withdrawCancellation(

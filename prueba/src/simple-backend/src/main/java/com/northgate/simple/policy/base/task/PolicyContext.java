@@ -52,7 +52,7 @@ public class PolicyContext {
         /** The version in force on the date: the highest version already effective. */
         public PolicyVersion versionAt(LocalDate date) {
             return versions.stream()
-                    .filter(v -> !v.effectiveDate().isAfter(date))
+                    .filter(v -> v.withdrawnAt() == null && !v.effectiveDate().isAfter(date))
                     .max(Comparator.comparingInt(PolicyVersion::versionNumber))
                     .orElse(versions.getFirst());
         }
@@ -71,6 +71,13 @@ public class PolicyContext {
 
         /** Endorsements and cancellations need an active policy and a date from today to the term end. */
         public void requireChangeable(LocalDate effectiveDate, String operation) {
+            if ("Endorsement".equals(operation)) {
+                versions.stream().filter(v -> v.versionNumber() > 1 && v.withdrawnAt() == null && v.effectiveDate().isAfter(today))
+                        .max(Comparator.comparingInt(PolicyVersion::versionNumber)).ifPresent(v -> {
+                            throw new ApiException(409, "ENDORSEMENT_ALREADY_SCHEDULED", "An endorsement is pending",
+                                    java.util.Map.of("versionNumber", v.versionNumber(), "effectiveDate", v.effectiveDate()));
+                        });
+            }
             if (openCancellation != null) {
                 throw ApiException.conflict("CANCELLATION_ALREADY_SCHEDULED",
                         "Policy already has a scheduled cancellation");

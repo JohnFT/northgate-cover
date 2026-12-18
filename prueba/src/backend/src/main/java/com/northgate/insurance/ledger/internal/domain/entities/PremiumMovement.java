@@ -107,7 +107,7 @@ public record PremiumMovement(
                 }
             }
 
-            case ENDORSEMENT -> {
+            case ENDORSEMENT, ENDORSEMENT_REVERSAL -> {
 
                 if (policyVersionNumber == null
                         || policyVersionNumber < 2

@@ -16,7 +16,7 @@ public final class Enums {
 
     public enum PolicyStatus { PENDING, ACTIVE, CANCELLATION_SCHEDULED, CANCELLED, EXPIRED }
 
-    public enum MovementType { ISSUE, ENDORSEMENT, CANCELLATION, CANCELLATION_REVERSAL, ADJUSTMENT }
+    public enum MovementType { ISSUE, ENDORSEMENT, CANCELLATION, CANCELLATION_REVERSAL, ENDORSEMENT_REVERSAL, ADJUSTMENT }
 
     /** Roles of the shared user tables (write_model.user_roles). */
     public enum Role { ADMIN, AGENT, RISK_ANALYST }

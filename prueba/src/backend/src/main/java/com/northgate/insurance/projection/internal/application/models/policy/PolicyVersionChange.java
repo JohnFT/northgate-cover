@@ -25,7 +25,8 @@ public record PolicyVersionChange(
         PolicyVersionRecord newVersion,
         CancellationChange cancellationChange,
         List<PremiumMovementRecord> movements,
-        Money netPremiumDelta) {
+        Money netPremiumDelta,
+        com.northgate.insurance.projection.internal.application.models.payloads.EndorsementWithdrawnPayload withdrawal) {
 
     public PolicyVersionChange {
         Objects.requireNonNull(policyId, "Policy ID is required");
@@ -38,7 +39,7 @@ public record PolicyVersionChange(
             throw new IllegalArgumentException("Version changes start at aggregate version 2");
         }
 
-        if (newVersion == null && cancellationChange == null) {
+        if (newVersion == null && cancellationChange == null && withdrawal == null) {
             throw new IllegalArgumentException("A version must change the policy");
         }
 

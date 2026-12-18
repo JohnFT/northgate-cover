@@ -12,7 +12,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 /** Premium ledger: insert and read only (the entity is @Immutable). */
 public interface MovementRepository extends JpaRepository<Movement, UUID> {
 
-    Page<Movement> findByPolicyIdOrderByCreatedAtAscIdAsc(UUID policyId, Pageable pageable);
+    Page<Movement> findByPolicyIdOrderByEffectiveDateAscCreatedAtAscAggregateVersionAscIdAsc(UUID policyId, Pageable pageable);
+
+    Optional<Movement> findFirstByPolicyIdAndPolicyVersionNumberAndType(UUID policyId, Integer number, String type);
 
     Optional<Movement> findFirstByCancellationIdAndType(UUID cancellationId, String type);
 }

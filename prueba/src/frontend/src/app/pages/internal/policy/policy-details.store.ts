@@ -96,6 +96,10 @@ export class PolicyDetailsStore {
     if (!this.browser || !n) return null;
     return readPeriod(this.id, n);
   }
+  pending() {
+    const d = this.details();
+    return d?.versions.find(v => v.versionNumber > 1 && !v.withdrawnAt && v.effectiveDate > d.summary.asOf && v.versionNumber === d.summary.latestVersionNumber);
+  }
   versionStatus(s: PolicySummary, v: PolicyVersion) {
     if (s.currentVersionNumber === v.versionNumber) return 'currentVersion';
     const covered = !s.scheduledCancellationDate || v.effectiveDate < s.scheduledCancellationDate;

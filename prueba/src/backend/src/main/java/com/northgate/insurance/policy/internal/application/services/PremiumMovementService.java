@@ -187,4 +187,32 @@ public class PremiumMovementService {
 
         return ledgerService.register(request);
     }
+    public MovementInformation registerEndorsementReversal(
+            Policy policy,
+            com.northgate.insurance.policy.internal.domain.entities.PolicyVersion endorsement,
+            UserId performedBy,
+            String reason,
+            Instant now) {
+
+        MovementInformation originalMovement = ledgerService.findByPolicyId(policy.getId().value()).stream()
+                .filter(m -> m.type() == MovementType.ENDORSEMENT && m.policyVersionNumber() == endorsement.versionNumber())
+                .findFirst().orElseThrow();
+
+        Money reversalAmount = originalMovement.amount().negate();
+
+        RegisterMovementRequest request = new RegisterMovementRequest(
+                policy.getId().value(),
+                MovementType.ENDORSEMENT_REVERSAL,
+                reversalAmount,
+                originalMovement.effectiveDate(),
+                now,
+                performedBy,
+                reason,
+                endorsement.versionNumber(),
+                null,
+                originalMovement.movementId(),
+                policy.getVersion());
+
+        return ledgerService.register(request);
+    }
 }

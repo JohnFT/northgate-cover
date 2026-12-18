@@ -19,5 +19,22 @@ public record PolicyVersionEntity(
         String reason,
         long aggregateVersion,
         UUID eventId,
+        Instant projectedAt, Instant withdrawnAt, UUID withdrawnBy, String withdrawalReason) {
+    public PolicyVersionEntity(
+        UUID policyId,
+        long versionNumber,
+        Long previousVersionNumber,
+        BigDecimal insuredValue,
+        BigDecimal annualPremium,
+        String currency,
+        LocalDate effectiveDate,
+        Instant createdAt,
+        UUID createdBy,
+        String reason,
+        long aggregateVersion,
+        UUID eventId,
         Instant projectedAt) {
+        this(policyId, versionNumber, previousVersionNumber, insuredValue, annualPremium, currency, effectiveDate, createdAt, createdBy, reason, aggregateVersion, eventId, projectedAt, null, null, null);
+    }
+
 }

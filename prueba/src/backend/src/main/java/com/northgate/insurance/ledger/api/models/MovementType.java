@@ -11,6 +11,7 @@ public enum MovementType {
     ISSUE,
     ENDORSEMENT,
     CANCELLATION,
+    ENDORSEMENT_REVERSAL,
     CANCELLATION_REVERSAL,
     ADJUSTMENT;
 
@@ -21,7 +22,7 @@ public enum MovementType {
         return switch (this) {
             case ISSUE -> amount.isPositive();
 
-            case ENDORSEMENT -> true;
+            case ENDORSEMENT, ENDORSEMENT_REVERSAL -> true;
 
             case CANCELLATION ->
                 amount.isNegative() || amount.isZero();
@@ -47,7 +48,7 @@ public enum MovementType {
     }
 
     public boolean isReversal() {
-        return this == CANCELLATION_REVERSAL;
+        return this == ENDORSEMENT_REVERSAL || this == CANCELLATION_REVERSAL;
     }
 
     public boolean requiresRelatedMovement() {

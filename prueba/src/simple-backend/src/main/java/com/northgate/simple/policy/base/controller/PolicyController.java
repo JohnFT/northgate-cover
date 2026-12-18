@@ -27,6 +27,7 @@ import com.northgate.simple.policy.base.dto.response.EndorsePolicyResponse;
 import com.northgate.simple.policy.base.dto.response.EndorsementSimulationResponse;
 import com.northgate.simple.policy.base.dto.response.PolicyDetailsResponse;
 import com.northgate.simple.policy.base.dto.response.PolicySummaryResponse;
+import com.northgate.simple.policy.base.dto.response.WithdrawEndorsementResponse;
 import com.northgate.simple.policy.base.dto.response.WithdrawCancellationResponse;
 import com.northgate.simple.policy.base.interfaces.CancelPolicyTaskInterface;
 import com.northgate.simple.policy.base.interfaces.EndorsePolicyTaskInterface;
@@ -34,6 +35,7 @@ import com.northgate.simple.policy.base.interfaces.GetPolicyTaskInterface;
 import com.northgate.simple.policy.base.interfaces.SearchPoliciesTaskInterface;
 import com.northgate.simple.policy.base.interfaces.SimulateCancellationTaskInterface;
 import com.northgate.simple.policy.base.interfaces.SimulateEndorsementTaskInterface;
+import com.northgate.simple.policy.base.interfaces.WithdrawEndorsementTaskInterface;
 import com.northgate.simple.policy.base.interfaces.WithdrawCancellationTaskInterface;
 import com.northgate.simple.policy.common.model.PolicyFilter;
 import com.northgate.simple.shared.constants.Enums.BusinessType;
@@ -56,18 +58,20 @@ public class PolicyController {
     private final EndorsePolicyTaskInterface endorse;
     private final SimulateCancellationTaskInterface simulateCancellation;
     private final CancelPolicyTaskInterface cancel;
+    private final WithdrawEndorsementTaskInterface withdrawal;
     private final WithdrawCancellationTaskInterface withdraw;
 
     public PolicyController(SearchPoliciesTaskInterface search, GetPolicyTaskInterface get,
             SimulateEndorsementTaskInterface simulateEndorsement, EndorsePolicyTaskInterface endorse,
             SimulateCancellationTaskInterface simulateCancellation, CancelPolicyTaskInterface cancel,
-            WithdrawCancellationTaskInterface withdraw) {
+            WithdrawEndorsementTaskInterface withdrawal, WithdrawCancellationTaskInterface withdraw) {
         this.search = search;
         this.get = get;
         this.simulateEndorsement = simulateEndorsement;
         this.endorse = endorse;
         this.simulateCancellation = simulateCancellation;
         this.cancel = cancel;
+        this.withdrawal = withdrawal;
         this.withdraw = withdraw;
     }
 
@@ -122,6 +126,13 @@ public class PolicyController {
     public CancelPolicyResponse cancel(@PathVariable UUID id, @Valid @RequestBody CancelPolicyRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         return cancel.execute(id, request, Actor.of(jwt));
+    }
+
+    @PostMapping("/{id}/endorsements/{versionNumber}/withdraw")
+    @PreAuthorize("hasAuthority('POLICY_ENDORSE')")
+    public WithdrawEndorsementResponse withdrawEndorsement(@PathVariable long versionNumber, @org.springframework.web.bind.annotation.RequestHeader("Idempotency-Key") UUID key, @PathVariable UUID id, @Valid @RequestBody ReasonRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return withdrawal.execute(id, versionNumber, key, request.reason(), Actor.of(jwt));
     }
 
     @PostMapping("/{id}/cancellation/withdraw")

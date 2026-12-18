@@ -45,14 +45,14 @@ public final class PolicyMarshaller {
                         latest.withdrawnAt(), latest.withdrawnBy(), latest.withdrawalReason());
         return new PolicyDetailsResponse(toSummary(row, asOf, projectedAt), p.marketId(), p.marketVersion(),
                 p.issuedBy(), p.issueReason(), cancellation,
-                versions.stream().map(v -> toVersion(v, p.currency())).toList());
+                versions.stream().map(v -> toVersion(v, p.currency(), versions)).toList());
     }
 
-    public static PolicyVersionResponse toVersion(PolicyVersion v, String currency) {
+    public static PolicyVersionResponse toVersion(PolicyVersion v, String currency, List<PolicyVersion> versions) {
         return new PolicyVersionResponse(v.versionNumber(),
-                v.versionNumber() > 1 ? Long.valueOf(v.versionNumber() - 1) : null, v.aggregateVersion(),
+                versions.stream().filter(old -> old.withdrawnAt() == null && old.versionNumber() < v.versionNumber()).mapToLong(PolicyVersion::versionNumber).max().stream().boxed().findFirst().orElse(null), v.aggregateVersion(),
                 money(v.insuredValue(), currency), money(v.annualPremium(), currency), v.effectiveDate(), v.reason(),
-                v.createdAt(), v.createdBy());
+                v.createdAt(), v.createdBy(), v.withdrawnAt(), v.withdrawnBy(), v.withdrawalReason());
     }
 
     public static EndorsementSimulationResponse.Breakdown toBreakdown(PremiumBreakdown p) {

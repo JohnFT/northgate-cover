@@ -288,6 +288,11 @@ public class PolicyRepositoryAdapter
                 continue;
             }
 
+            if (existing.withdrawnAt == null && version.withdrawnAt() != null) {
+                existing.withdrawnAt = version.withdrawnAt();
+                existing.withdrawnBy = version.withdrawnBy().value();
+                existing.withdrawalReason = version.withdrawalReason();
+            }
             if (!version.equals(versionMapper.toDomain(existing))) {
 
                 throw new IllegalStateException(

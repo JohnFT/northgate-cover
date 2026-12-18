@@ -101,6 +101,17 @@ public final class EventMapper {
         return p;
     }
 
+    public static Map<String, Object> endorsementWithdrawn(PolicyVersion c) {
+        var p = new LinkedHashMap<String, Object>();
+        p.put("policyId", str(c.policyId()));
+        p.put("versionNumber", c.versionNumber());
+        p.put("effectiveDate", c.effectiveDate().toString());
+        p.put("withdrawnAt", c.withdrawnAt().toString());
+        p.put("withdrawnBy", str(c.withdrawnBy()));
+        p.put("withdrawalReason", c.withdrawalReason());
+        return p;
+    }
+
     public static Map<String, Object> cancellationWithdrawn(Cancellation c) {
         var p = new LinkedHashMap<String, Object>();
         p.put("policyId", str(c.policyId()));
