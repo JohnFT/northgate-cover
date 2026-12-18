@@ -388,6 +388,7 @@ export const en: Catalog = {
         approved: 'Decision recorded. Updating the quotation…',
         fromThis: 'New quotation from this one',
         created: 'Created',
+        createdBy: 'Created by',
         reviewed: 'Reviewed',
         reviewedBy: 'Reviewed by',
         reviewReason: 'Review message',

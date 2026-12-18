@@ -21,6 +21,9 @@ public record QuoteViewResponse(
         @Schema(description = "Original quoted annual premium (preserved at issuance)") MoneyResponse annualPremium,
         @Schema(description = "Requested coverage start date", example = "2027-02-01") LocalDate startDate,
         Instant createdAt,
+        @Schema(description = "User who created the quote; null for quotes projected before it was recorded",
+                nullable = true) UUID createdBy,
+        @Schema(description = "Creator full name; null when unknown", nullable = true) String createdByName,
         @Schema(description = "Quote validity end (exclusive instant)") Instant expiresAt,
         @Schema(description = "OPEN or ISSUED as stored; EXPIRED derived from expiresAt at query time",
                 allowableValues = { "OPEN", "ISSUED", "EXPIRED" }) String status,
@@ -42,10 +45,10 @@ public record QuoteViewResponse(
         @Schema(description = "Instant at which date-derived status was evaluated") Instant evaluatedAt) {
 
     public static QuoteViewResponse of(QuoteSummaryView view) {
-        return of(view, null);
+        return of(view, null, null);
     }
 
-    public static QuoteViewResponse of(QuoteSummaryView view, String reviewedByName) {
+    public static QuoteViewResponse of(QuoteSummaryView view, String createdByName, String reviewedByName) {
         return new QuoteViewResponse(
                 view.quoteId(),
                 view.businessName(),
@@ -55,6 +58,8 @@ public record QuoteViewResponse(
                 MoneyResponse.of(view.annualPremium()),
                 view.startDate(),
                 view.createdAt(),
+                view.createdBy(),
+                createdByName,
                 view.expiresAt(),
                 view.status().name(),
                 view.reviewStatus().name(),

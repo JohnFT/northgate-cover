@@ -20,6 +20,7 @@ public record QuoteSummaryEntity(
         String currency,
         LocalDate startDate,
         Instant createdAt,
+        UUID createdBy,
         Instant expiresAt,
         String lifecycleStatus,
         String reviewStatus,

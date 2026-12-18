@@ -88,7 +88,8 @@ public class QuoteIntegrationEventMapper implements IntegrationEventMapperInterf
                         Map.entry("status", "OPEN"),
                         Map.entry("reviewStatus", event.reviewStatus().name()),
                         Map.entry("marketId", event.marketId()),
-                        Map.entry("marketVersion", event.marketVersion())));
+                        Map.entry("marketVersion", event.marketVersion()),
+                        Map.entry("createdBy", event.createdBy().toString())));
         var identification = event.businessInformation().identification();
         if (identification != null) {
             payload.put("businessIdType", identification.type().name());

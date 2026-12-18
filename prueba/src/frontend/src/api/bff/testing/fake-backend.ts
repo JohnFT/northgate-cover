@@ -280,6 +280,8 @@ export class FakeBackend {
       createdAt: new Date().toISOString(),
       expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
       reviewedAt: null,
+      createdBy: null,
+      createdByName: null,
       reviewedBy: null,
       reviewedByName: null,
       reviewReason: null,

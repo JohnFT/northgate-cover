@@ -5,6 +5,7 @@ import static com.northgate.insurance.projection.internal.application.models.pay
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.UUID;
 import java.util.Currency;
 
 import com.northgate.insurance.projection.internal.application.models.quote.QuoteReviewStatus;
@@ -23,7 +24,9 @@ public record QuoteCreatedPayload(
         String status,
         QuoteReviewStatus reviewStatus,
         String marketId,
-        Integer marketVersion) {
+        Integer marketVersion,
+        /** Nullable: events published before it was added do not carry it. */
+        UUID createdBy) {
 
     public QuoteCreatedPayload {
         requiredText(businessName, "businessName");

@@ -36,6 +36,8 @@ export interface QuoteView {
   readonly createdAt: string;
   readonly expiresAt: string;
   readonly reviewedAt: string | null;
+  /** Full name of the user who created the quote. */
+  readonly createdByName: string | null;
   /** Full name of the user who approved or rejected the quote. */
   readonly reviewedByName: string | null;
   /** Reason given with the review decision. */

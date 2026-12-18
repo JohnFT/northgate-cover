@@ -24,6 +24,7 @@ public record QuoteSummary(
         Money annualPremium,
         LocalDate startDate,
         Instant createdAt,
+        UUID createdBy,
         Instant expiresAt,
         QuoteStatus lifecycleStatus,
         QuoteReviewStatus reviewStatus,

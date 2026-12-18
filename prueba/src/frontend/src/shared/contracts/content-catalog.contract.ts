@@ -360,6 +360,7 @@ export interface Catalog {
         readonly approved: string;
         readonly fromThis: string;
         readonly created: string;
+        readonly createdBy: string;
         readonly reviewed: string;
         readonly reviewedBy: string;
         readonly reviewReason: string;

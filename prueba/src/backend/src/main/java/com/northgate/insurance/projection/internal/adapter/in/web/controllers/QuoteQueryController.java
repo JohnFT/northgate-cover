@@ -139,11 +139,14 @@ public class QuoteQueryController {
                         Map.of("quoteId", id.toString())));
     }
 
-    /** The reviewer's full name is looked up here: only the web adapter may use the user module. */
+    /** Names are looked up here: only the web adapter may use the user module. */
     private QuoteViewResponse response(QuoteSummaryView view) {
-        String reviewer = view.reviewedBy() == null ? null
-                : users.findById(new UserId(view.reviewedBy())).map(UserInformation::fullName).orElse(null);
-        return QuoteViewResponse.of(view, reviewer);
+        return QuoteViewResponse.of(view, fullName(view.createdBy()), fullName(view.reviewedBy()));
+    }
+
+    private String fullName(UUID userId) {
+        return userId == null ? null
+                : users.findById(new UserId(userId)).map(UserInformation::fullName).orElse(null);
     }
 
     private void requirePermission() {

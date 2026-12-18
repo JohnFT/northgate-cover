@@ -392,6 +392,7 @@ export const es: Catalog = {
         approved: 'Decisión registrada. Actualizando la cotización…',
         fromThis: 'Nueva cotización a partir de esta',
         created: 'Creada',
+        createdBy: 'Creada por',
         reviewed: 'Revisada',
         reviewedBy: 'Revisada por',
         reviewReason: 'Mensaje de la revisión',
