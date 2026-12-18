@@ -10,7 +10,7 @@
 #   DB_PASSWORD *
 #   SIMPLE_JWT_SECRET *  HS256 key for this backend's tokens, >= 32 bytes (openssl rand -base64 48)
 #   BFF_SERVICE_KEY *    shared with the BFF
-#   RABBITMQ_HOST, RABBITMQ_PORT, RABBITMQ_USER, RABBITMQ_VHOST
+#   RABBITMQ_HOST, RABBITMQ_PORT, RABBITMQ_USER, RABBITMQ_VHOST, RABBITMQ_SSL_ENABLED
 #   RABBITMQ_PASSWORD *
 #   AUTH_COOKIE_SECURE   default true; false only for plain-HTTP local use
 #   SIMPLE_SYNC_ENABLED  default false: two-way sync with the main backend

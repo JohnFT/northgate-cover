@@ -94,8 +94,7 @@
         "options": {
           "awslogs-group": "/ecs/northgate-frontend",
           "awslogs-region": "REGION",
-          "awslogs-stream-prefix": "ecs",
-          "awslogs-create-group": "true"
+          "awslogs-stream-prefix": "ecs"
         }
       }
     }

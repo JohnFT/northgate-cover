@@ -42,6 +42,12 @@ Construye para `linux/amd64`, crea los repositorios ECR si faltan y sube las tre
 aws ecs register-task-definition --cli-input-json file://deploy/aws/backend.task.json
 ```
 
+Antes del primer despliegue, crea los grupos de logs. El rol de ejecución estándar puede escribir en CloudWatch, pero no crear grupos:
+
+```sh
+for f in backend simple-backend frontend; do aws logs create-log-group --log-group-name /ecs/northgate-$f; done
+```
+
 Luego crea un servicio ECS por tarea. Arranca primero el backend, porque migra el esquema compartido, y después el simple y el frontend. El ALB apunta al puerto 4000 del frontend con health check en `/api/auth/csrf`.
 
 Ya vienen configurados:
