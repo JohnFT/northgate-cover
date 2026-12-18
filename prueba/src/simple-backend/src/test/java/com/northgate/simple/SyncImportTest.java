@@ -12,11 +12,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import com.northgate.simple.bean.event.EventEnvelope;
-import com.northgate.simple.bean.entity.OutboxEvent;
-import com.northgate.simple.marshaller.EventMarshaller;
-import com.northgate.simple.marshaller.JsonMarshaller;
-import com.northgate.simple.task.sync.ImportCurrentEventTask;
+import com.northgate.simple.defaults.beans.event.EventEnvelope;
+import com.northgate.simple.defaults.models.entity.OutboxEvent;
+import com.northgate.simple.defaults.messaging.EventSerializer;
+import com.northgate.simple.defaults.messaging.JsonSerializer;
+import com.northgate.simple.defaults.tasks.sync.ImportCurrentEventTask;
 
 /** Events of the main backend, in its exact payload format, applied to the simple schema. */
 class SyncImportTest extends PostgresTestBase {
@@ -25,10 +25,10 @@ class SyncImportTest extends PostgresTestBase {
     ImportCurrentEventTask importEvent;
 
     @Autowired
-    EventMarshaller events;
+    EventSerializer events;
 
     @Autowired
-    JsonMarshaller json;
+    JsonSerializer json;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -104,7 +104,7 @@ class SyncImportTest extends PostgresTestBase {
                 Map.of("reviewStatus", "APPROVED", "reviewedBy", agent.toString(), "reviewReason", "ok"));
         var message = events.marshalMessage(new OutboxEvent(envelope.eventId(), "simple.quote.quote.approved",
                 events.marshal(envelope), envelope.occurredAt()));
-        assertThat(message.getMessageProperties().getAppId()).isEqualTo(EventMarshaller.APP_ID);
+        assertThat(message.getMessageProperties().getAppId()).isEqualTo(EventSerializer.APP_ID);
         assertThat(message.getMessageProperties().getMessageId()).isEqualTo(envelope.eventId().toString());
         var back = events.unmarshalMessage(message);
         assertThat(back.eventId()).isEqualTo(envelope.eventId());
