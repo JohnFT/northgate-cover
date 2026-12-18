@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -11,14 +12,16 @@ import {
 import { BUSINESS_TYPES, type Page } from '@shared/contracts/common.contract';
 import { FORMAT_PIPES } from '../../core/content/format.pipes';
 import { injectPageContent } from '../../core/content/page-content';
+import { ICONS } from './icons';
 import { initialData } from './render-data';
 
 @Component({
   selector: 'app-quotes',
-  imports: [FormsModule, RouterLink, ...FORMAT_PIPES],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, ...FORMAT_PIPES],
   templateUrl: './quotes.html',
 })
 export class Quotes {
+  protected readonly icons = ICONS;
   private readonly http = inject(HttpClient);
   private readonly destroy = inject(DestroyRef);
   protected readonly review = !!inject(ActivatedRoute).snapshot.data['review'];

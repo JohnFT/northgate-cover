@@ -251,6 +251,7 @@ export const es: Catalog = {
       title: 'Cotizaciones | Northgate Cover',
       reviewTitle: 'Revisión de riesgos | Northgate Cover',
       heading: 'Cotizaciones',
+      newQuote: 'Nueva cotización',
       reviewHeading: 'Revisión de riesgos',
       intro: 'Consulta riesgos comerciales, primas anuales y fechas de cobertura.',
       reviewIntro: 'Cotizaciones abiertas a la espera de una decisión de suscripción.',

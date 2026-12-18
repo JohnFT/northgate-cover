@@ -22,4 +22,7 @@ export const ICONS = {
   file: 'M14 2H6v20h12V6zM14 2v4h4M8 13h8M8 17h5',
   id: 'M3 5h18v14H3zM7 9h4M7 13h6M15 9h2v6h-2z',
   alert: 'M12 3 2 21h20zM12 10v5m0 3v.3',
+  search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16M21 21l-4.3-4.3',
+  chevron: 'M6 9l6 6 6-6',
+  filter: 'M3 5h18l-7 8v6l-4 2v-8z',
 } as const;

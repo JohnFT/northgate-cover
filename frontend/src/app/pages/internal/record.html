@@ -46,8 +46,9 @@
               [ngTemplateOutletContext]="{ $implicit: tile[0] }"
           /></span>
           <div>
-            <span class="text-muted">{{ tile[1] }}</span
-            ><strong class="block text-2xl">{{ tile[2] }}</strong>
+            <span class="text-muted">{{ tile[1] }}</span><strong class="block text-2xl">{{
+              tile[2]
+            }}</strong>
           </div>
         </div>
       }
@@ -121,7 +122,11 @@
               [ngTemplateOutletContext]="{
                 $implicit: [
                   [icons[q.businessType], x.business, q.businessName],
-                  [icons[q.businessType], t.quote.businessType, c.common.businessType[q.businessType]],
+                  [
+                    icons[q.businessType],
+                    t.quote.businessType,
+                    c.common.businessType[q.businessType],
+                  ],
                   [icons.id, x.companyId, companyId],
                   [icons.coins, w.currency, q.insuredValue.currency],
                   [icons.calendar, w.start, q.startDate | day: f],
@@ -302,6 +307,8 @@
 
       @if (details(); as d) {
         @let s = d.summary;
+        <!-- Before the start date no version is in force yet: show the latest one -->
+        @let latest = d.versions[d.versions.length - 1];
         <header class="mt-2 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 class="text-3xl font-bold tracking-tight">{{ s.businessName }}</h1>
@@ -326,12 +333,16 @@
                   [
                     icons.shield,
                     t.quote.insuredValue,
-                    s.currentInsuredValue ? (s.currentInsuredValue | money: f) : x.noCoverage,
+                    (s.currentInsuredValue ?? latest?.insuredValue)
+                      ? (s.currentInsuredValue ?? latest!.insuredValue | money: f)
+                      : x.noCoverage,
                   ],
                   [
                     icons.coins,
                     t.policy.annualPremium,
-                    s.currentAnnualPremium ? (s.currentAnnualPremium | money: f) : x.noCoverage,
+                    (s.currentAnnualPremium ?? latest?.annualPremium)
+                      ? (s.currentAnnualPremium ?? latest!.annualPremium | money: f)
+                      : x.noCoverage,
                   ],
                 ],
               }"
@@ -343,7 +354,11 @@
               [ngTemplateOutletContext]="{
                 $implicit: [
                   [icons.hash, t.policy.number, s.policyNumber],
-                  [icons[s.businessType], t.quote.businessType, c.common.businessType[s.businessType]],
+                  [
+                    icons[s.businessType],
+                    t.quote.businessType,
+                    c.common.businessType[s.businessType],
+                  ],
                   [icons.coins, w.currency, s.currency],
                   [icons.calendar, w.start, s.coverageStartDate | day: f],
                   [icons.calendar, w.end, s.coverageEndDate | day: f],

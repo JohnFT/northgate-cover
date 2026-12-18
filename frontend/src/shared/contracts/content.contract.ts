@@ -34,7 +34,7 @@ export const PAGE_PERMISSIONS = {
     createQuote: ['QUOTE_CREATE'],
     issuePolicy: ['POLICY_ISSUE'],
   },
-  quotes: {},
+  quotes: { createQuote: ['QUOTE_CREATE'] },
   policies: {},
   record: {
     readQuotes: ['QUOTE_READ'],
