@@ -34,7 +34,7 @@ for (const canAssign of [true, false]) {
     await settle(harness);
     expect(TestBed.inject(Router).url).toBe(canAssign ? path : '/');
     expect(harness.routeNativeElement?.textContent).toContain(
-      canAssign ? 'Their identification number' : 'Welcome, Test',
+      canAssign ? 'Their document number' : 'Welcome, Test',
     );
   });
 }

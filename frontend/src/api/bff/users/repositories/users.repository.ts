@@ -30,7 +30,8 @@ export class UsersRepository {
     idempotencyKey: string,
     request: CreateUserRequest,
   ): Promise<CreatedUserView> {
-    const body: CreateUserDto = { ...request, roles: [...request.roles] };
+    const { role, ...user } = request;
+    const body: CreateUserDto = { ...user, roles: [role] };
     const created = await this.backend.post<CreatedUserDto>(caller, '/api/users', body, {
       idempotencyKey,
     });
@@ -38,7 +39,7 @@ export class UsersRepository {
       userId: created.userId,
       username: created.username,
       email: created.email,
-      roles: created.roles,
+      role: created.roles[0] ?? role,
       initialPasswordExpiresAt: created.initialPasswordExpiresAt,
     };
   }

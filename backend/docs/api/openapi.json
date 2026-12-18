@@ -1909,14 +1909,14 @@
             "minLength" : 4,
             "pattern" : "^[A-Za-z0-9-]+$"
           },
+          "idType" : {
+            "type" : "string",
+            "description" : "Kind of identification document.",
+            "enum" : [ "CC", "CE", "TI", "PASSPORT" ]
+          },
           "lastName" : {
             "type" : "string",
             "maxLength" : 100,
-            "minLength" : 0
-          },
-          "reason" : {
-            "type" : "string",
-            "maxLength" : 500,
             "minLength" : 0
           },
           "roles" : {
@@ -1936,7 +1936,7 @@
             "pattern" : "^[A-Za-z0-9._-]+$"
           }
         },
-        "required" : [ "email", "firstName", "idNumber", "lastName", "reason", "roles", "username" ]
+        "required" : [ "email", "firstName", "idNumber", "idType", "lastName", "roles", "username" ]
       },
       "CreateUserResponse" : {
         "type" : "object",

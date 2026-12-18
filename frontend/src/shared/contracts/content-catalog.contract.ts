@@ -2,7 +2,7 @@ import type { BusinessType } from './common.contract';
 import type { Locale } from './content.contract';
 import type { PolicyStatus } from './policy.contract';
 import type { QuoteReviewStatus, QuoteStatus } from './quote.contract';
-import type { Role } from './user.contract';
+import type { DocumentType, Role } from './user.contract';
 
 /** The side panel of the sign-in pages. */
 export interface AuthPanel {
@@ -350,10 +350,10 @@ export interface Catalog {
         readonly email: string;
         readonly emailPlaceholder: string;
         readonly emailHint: string;
+        readonly idType: string;
+        readonly idTypes: Record<DocumentType, string>;
         readonly idNumber: string;
         readonly idNumberHint: string;
-        readonly reason: string;
-        readonly reasonPlaceholder: string;
       };
       readonly roles: {
         readonly heading: string;
@@ -402,8 +402,8 @@ export interface Catalog {
         readonly intro: string;
         readonly user: string;
         readonly newUser: string;
-        readonly roles: string;
-        readonly noRoles: string;
+        readonly role: string;
+        readonly noRole: string;
         readonly permissions: string;
         readonly password: string;
         readonly initialPassword: string;

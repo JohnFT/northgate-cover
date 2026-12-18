@@ -3,6 +3,7 @@ package com.northgate.insurance.user.security;
 import java.time.Instant;
 
 import com.northgate.insurance.shared.events.EventProcessingContext;
+import com.northgate.insurance.user.api.models.DocumentType;
 import com.northgate.insurance.user.api.models.UserId;
 
 /**
@@ -57,6 +58,7 @@ public interface UserProvisioningInterface {
             String email,
             String firstName,
             String lastName,
+            DocumentType idType,
             String idNumber,
             UserId performedBy,
             String reason,

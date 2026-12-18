@@ -10,6 +10,7 @@ import java.util.UUID;
 import com.northgate.insurance.shared.exceptions.BusinessException;
 import com.northgate.insurance.shared.exceptions.ErrorCode;
 import com.northgate.insurance.shared.interfaces.DomainEventInterface;
+import com.northgate.insurance.user.api.models.DocumentType;
 import com.northgate.insurance.user.api.models.UserId;
 import com.northgate.insurance.user.internal.domain.enums.UserStatus;
 import com.northgate.insurance.user.internal.domain.events.UserActivated;
@@ -26,6 +27,8 @@ public class User {
     private final String email;
     private String firstName;
     private String lastName;
+    /** Null for users created before document types existed, and for the bootstrap administrator. */
+    private final DocumentType idType;
     private final String idNumber;
     private final Instant createdAt;
 
@@ -40,11 +43,13 @@ public class User {
             String email,
             String firstName,
             String lastName,
+            DocumentType idType,
             String idNumber,
             Instant createdAt,
             UserStatus status,
             long version) {
         this.id = Objects.requireNonNull(id);
+        this.idType = idType;
         this.username = validateRequired(username, "Username");
         this.email = normalizeEmail(email);
         this.firstName = validateRequired(firstName, "First name");
@@ -150,6 +155,7 @@ public class User {
                 firstName,
                 lastName,
                 null,
+                null,
                 documentNumber,
                 reason,
                 now);
@@ -161,6 +167,7 @@ public class User {
             String firstName,
             String lastName,
             UserId performedBy,
+            DocumentType idType,
             String documentNumber,
             String reason,
             Instant now) {
@@ -170,6 +177,7 @@ public class User {
                 email,
                 firstName,
                 lastName,
+                idType,
                 documentNumber,
                 now,
                 UserStatus.ACTIVE,
@@ -211,6 +219,10 @@ public class User {
 
     public String getLastName() {
         return lastName;
+    }
+
+    public DocumentType getIdType() {
+        return idType;
     }
 
     public String getIdNumber() {
@@ -346,6 +358,7 @@ public class User {
             String email,
             String firstName,
             String lastName,
+            DocumentType idType,
             String documentNumber,
             Instant createdAt,
             UserStatus status,
@@ -356,6 +369,7 @@ public class User {
                 email,
                 firstName,
                 lastName,
+                idType,
                 documentNumber,
                 createdAt,
                 status,

@@ -34,7 +34,7 @@ async function render() {
     input.dispatchEvent(new Event('input'));
   };
   const role = (value: string) =>
-    root.querySelector<HTMLInputElement>(`input[name=roles][value=${value}]`)!.click();
+    root.querySelector<HTMLInputElement>(`input[name=role][value=${value}]`)!.click();
   const submit = async () => {
     root.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
     await settle(fixture);
@@ -45,13 +45,15 @@ async function render() {
     type('username', 'claire.v');
     type('email', 'claire@example.test');
     type('idNumber', '1020304050');
-    type('reason', 'New underwriter');
+    const kind = root.querySelector<HTMLSelectElement>('select[name=idType]')!;
+    kind.value = 'PASSPORT';
+    kind.dispatchEvent(new Event('change'));
   };
   const wait = () => settle(fixture);
   return { fixture, http, root, type, role, submit, fill, wait };
 }
 
-it('shows the permissions the chosen roles grant together', async () => {
+it('allows one role and shows the permissions it grants', async () => {
   const { fixture, root, role } = await render();
   const granted = () => root.querySelectorAll('[data-granted=true]').length;
   expect(granted()).toBe(0);
@@ -60,9 +62,10 @@ it('shows the permissions the chosen roles grant together', async () => {
   expect(granted()).toBe(3);
   role('RISK_ANALYST');
   fixture.detectChanges();
-  expect(granted()).toBe(4);
-  expect(root.textContent).toContain('Insurance agent');
-  expect(root.textContent).toContain('4 of 24 permissions');
+  expect(granted()).toBe(2);
+  expect(root.querySelectorAll('input[name=role]:checked')).toHaveLength(1);
+  expect(root.textContent).toContain('Risk analyst');
+  expect(root.textContent).toContain('2 of 24 permissions');
 });
 
 it('creates the user once per body, with the same key on retry', async () => {
@@ -81,8 +84,8 @@ it('creates the user once per body, with the same key on retry', async () => {
     firstName: 'Claire',
     lastName: 'Vermeulen',
     idNumber: '1020304050',
-    roles: ['AGENT'],
-    reason: 'New underwriter',
+    idType: 'PASSPORT',
+    role: 'AGENT',
   });
   const key = first.request.headers.get('Idempotency-Key');
   first.flush(null, { status: 503, statusText: 'Unavailable' });
@@ -96,7 +99,7 @@ it('creates the user once per body, with the same key on retry', async () => {
     userId: 'a7c1f0a6-0b5e-4a57-9a39-0a3b3b3c9d11',
     username: 'claire.v',
     email: 'claire@example.test',
-    roles: ['AGENT'],
+    role: 'AGENT',
     initialPasswordExpiresAt: '2027-01-04T10:00:00Z',
   });
   await wait();

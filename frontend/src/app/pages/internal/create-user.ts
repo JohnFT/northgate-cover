@@ -6,10 +6,12 @@ import { firstValueFrom } from 'rxjs';
 
 import type { PageTexts } from '@shared/contracts/content.contract';
 import {
+  DOCUMENT_TYPES,
   ID_NUMBER_PATTERN,
   USERNAME_PATTERN,
   type CreatedUserView,
   type CreateUserRequest,
+  type DocumentType,
   type Role,
 } from '@shared/contracts/user.contract';
 import { DayPipe, FillPipe } from '../../core/content/format.pipes';
@@ -60,6 +62,7 @@ export class CreateUser {
   protected readonly catalog = injectRoleCatalog();
   protected readonly groups = GROUPS;
   protected readonly total = TOTAL;
+  protected readonly documentTypes = DOCUMENT_TYPES;
 
   protected readonly form = {
     firstName: signal(''),
@@ -67,26 +70,21 @@ export class CreateUser {
     username: signal(''),
     email: signal(''),
     idNumber: signal(''),
-    reason: signal(''),
   };
-  protected readonly roles = signal<ReadonlySet<Role>>(new Set());
+  protected readonly idType = signal<DocumentType>('CC');
+  protected readonly role = signal<Role | null>(null);
   protected readonly failure = signal<Failure | null>(null);
   protected readonly created = signal<CreatedUserView | null>(null);
 
   protected readonly name = computed(() =>
     `${this.form.firstName().trim()} ${this.form.lastName().trim()}`.trim(),
   );
-  /** The chosen roles, in catalog order. */
-  protected readonly chosen = computed(() =>
-    (this.catalog.data() ?? []).map((r) => r.role).filter((role) => this.roles().has(role)),
+  protected readonly effective = computed(
+    () =>
+      new Set<string>(
+        this.catalog.data()?.find((item) => item.role === this.role())?.permissions ?? [],
+      ),
   );
-  protected readonly effective = computed(() => {
-    const granted = new Set<string>();
-    for (const role of this.catalog.data() ?? []) {
-      if (this.roles().has(role.role)) role.permissions.forEach((p) => granted.add(p));
-    }
-    return granted;
-  });
 
   // Same body → same key: a retry after a lost response is replayed, not run twice
   private signature = '';
@@ -107,11 +105,8 @@ export class CreateUser {
     this.form[field].set((event.target as HTMLInputElement).value);
   }
 
-  protected toggle(role: Role) {
-    const next = new Set(this.roles());
-    if (next.has(role)) next.delete(role);
-    else next.add(role);
-    this.roles.set(next);
+  protected chooseType(event: Event) {
+    this.idType.set((event.target as HTMLSelectElement).value as DocumentType);
   }
 
   protected submit(event: Event) {
@@ -136,7 +131,8 @@ export class CreateUser {
 
   protected another() {
     Object.values(this.form).forEach((field) => field.set(''));
-    this.roles.set(new Set());
+    this.idType.set('CC');
+    this.role.set(null);
     this.created.set(null);
     this.failure.set(null);
     this.creation.reset();
@@ -144,17 +140,16 @@ export class CreateUser {
 
   private request(): CreateUserRequest | null {
     const f = this.form;
-    const request = {
+    const role = this.role();
+    const details = {
       username: f.username().trim(),
       email: f.email().trim(),
       firstName: f.firstName().trim(),
       lastName: f.lastName().trim(),
       idNumber: f.idNumber().trim(),
-      roles: this.chosen(),
-      reason: f.reason().trim(),
     };
-    const complete = Object.values(request).every((value) => value.length > 0);
-    return complete ? request : null;
+    const complete = role && Object.values(details).every((value) => value.length > 0);
+    return complete ? { ...details, idType: this.idType(), role } : null;
   }
 
   private keyFor(request: CreateUserRequest): string {

@@ -14,9 +14,9 @@ const newUser = {
   email: 'Claire.V@Example.test',
   firstName: ' Claire ',
   lastName: 'Vermeulen',
+  idType: 'CC',
   idNumber: '1020304050',
-  roles: ['AGENT', 'RISK_ANALYST', 'AGENT'],
-  reason: 'Joins the underwriting team',
+  role: 'RISK_ANALYST',
 };
 
 describe('BFF users (/api/users)', () => {
@@ -54,7 +54,7 @@ describe('BFF users (/api/users)', () => {
     expect(roles[0].permissions).toContain('QUOTE_CREATE');
   });
 
-  it('creates a user with trimmed fields and unique roles, forwarding the Idempotency-Key', async () => {
+  it('creates a user with trimmed fields and one role, forwarding the Idempotency-Key', async () => {
     const browser = await signedIn();
     const key = randomUUID();
     const response = await create(browser, newUser, key);
@@ -64,12 +64,14 @@ describe('BFF users (/api/users)', () => {
     expect(created).toMatchObject({
       username: 'claire.v',
       email: 'claire.v@example.test',
-      roles: ['AGENT', 'RISK_ANALYST'],
+      role: 'RISK_ANALYST',
     });
     expect(created.initialPasswordExpiresAt).toBeTruthy();
     const sent = backend.createdUsers.get('claire.v')!;
     expect(sent['firstName']).toBe('Claire');
-    expect(sent['roles']).toEqual(['AGENT', 'RISK_ANALYST']);
+    expect(sent['roles']).toEqual(['RISK_ANALYST']);
+    expect(sent['idType']).toBe('CC');
+    expect(sent).not.toHaveProperty('role');
     expect(backend.requests.at(-1)?.headers.idempotencyKey).toBe(key);
   });
 
@@ -84,12 +86,14 @@ describe('BFF users (/api/users)', () => {
   it('validates the body and the Idempotency-Key before calling the backend', async () => {
     const browser = await signedIn();
     for (const body of [
-      { ...newUser, roles: [] },
-      { ...newUser, roles: ['ROOT'] },
+      { ...newUser, role: undefined },
+      { ...newUser, role: 'ROOT' },
+      { ...newUser, role: ['AGENT', 'ADMIN'] },
+      { ...newUser, idType: 'DNI' },
+      { ...newUser, idType: undefined },
       { ...newUser, email: 'not-an-email' },
       { ...newUser, username: 'a b' },
       { ...newUser, idNumber: '12' },
-      { ...newUser, reason: ' ' },
     ]) {
       const response = await create(browser, body);
       expect(response.status, JSON.stringify(body)).toBe(400);

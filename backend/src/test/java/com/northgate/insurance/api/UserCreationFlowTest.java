@@ -151,6 +151,16 @@ class UserCreationFlowTest extends ApplicationIntegrationTest {
         assertThat(api.command(admin.accessToken(), "/api/users", noRoles, UUID.randomUUID()).getStatus())
                 .isEqualTo(400);
 
+        var noType = newUser(List.of("AGENT"));
+        noType.remove("idType");
+        assertThat(api.command(admin.accessToken(), "/api/users", noType, UUID.randomUUID()).getStatus())
+                .isEqualTo(400);
+
+        var unknownType = newUser(List.of("AGENT"));
+        unknownType.put("idType", "DNI");
+        assertThat(api.command(admin.accessToken(), "/api/users", unknownType, UUID.randomUUID()).getStatus())
+                .isEqualTo(400);
+
         var badEmail = newUser(List.of("AGENT"));
         badEmail.put("email", "not-an-email");
         assertThat(api.command(admin.accessToken(), "/api/users", badEmail, UUID.randomUUID()).getStatus())
@@ -165,9 +175,9 @@ class UserCreationFlowTest extends ApplicationIntegrationTest {
         user.put("email", "New." + suffix + "@Example.test");
         user.put("firstName", "Nueva");
         user.put("lastName", "Persona");
+        user.put("idType", "CC");
         user.put("idNumber", "ID" + suffix);
         user.put("roles", roles);
-        user.put("reason", "Alta de prueba");
         return user;
     }
 }

@@ -58,6 +58,9 @@ public class UserAdministrationController {
      */
     static final Isolation COMMAND_ISOLATION = Isolation.READ_COMMITTED;
 
+    /** The audit reason of every user created here. */
+    static final String CREATION_REASON = "Created by an administrator";
+
     private final CreateUserCommandHandler createUserCommandHandler;
     private final CurrentActorProviderInterface currentActorProvider;
     private final EventProcessingContextResolverInterface eventContextResolver;
@@ -124,10 +127,11 @@ public class UserAdministrationController {
                     request.email(),
                     request.firstName(),
                     request.lastName(),
+                    request.idType(),
                     request.idNumber(),
                     request.roles(),
                     performedBy,
-                    request.reason());
+                    CREATION_REASON);
 
             var created = createUserCommandHandler.handle(
                     command,

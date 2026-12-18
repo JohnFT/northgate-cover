@@ -602,8 +602,12 @@ export interface components {
             firstName: string;
             /** @description Identification number. It is also the initial password, valid for a limited time; the user must change it at first sign-in. */
             idNumber: string;
+            /**
+             * @description Kind of identification document.
+             * @enum {string}
+             */
+            idType: "CC" | "CE" | "TI" | "PASSPORT";
             lastName: string;
-            reason: string;
             roles: ("ADMIN" | "AGENT" | "RISK_ANALYST")[];
             /** @description Sign-in name: letters, digits, dot, hyphen or underscore. */
             username: string;

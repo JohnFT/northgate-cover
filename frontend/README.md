@@ -199,7 +199,7 @@ The built server loads `swagger-ui-express` and `swagger-ui-dist` from
 | GET | `/api/operations/projections/checkpoints/{aggregateId}` | | `PROJECTION_ADMINISTER`. 200 checkpoints |
 | POST | `/api/operations/projections/rebuild` | ✔ | `PROJECTION_ADMINISTER`, `{ reason }`. **Destructive**, synchronous (the BFF waits up to 15 min). 200 report, 409 if one is running |
 | GET | `/api/users/roles` | | `ROLE_ASSIGN`. 200 every role and its permissions |
-| POST | `/api/users` | ✔ | `USER_CREATE`, `CREDENTIALS_CREATE`, `ROLE_ASSIGN`; `{ username, email, firstName, lastName, idNumber, roles, reason }`. 201; 409 `USER_ALREADY_EXISTS` (username, email or ID number in use, not said which). The ID number is the initial password (72 h), changed at first sign-in |
+| POST | `/api/users` | ✔ | `USER_CREATE`, `CREDENTIALS_CREATE`, `ROLE_ASSIGN`; `{ username, email, firstName, lastName, idType (CC, CE, TI, PASSPORT), idNumber, role }`, one role. 201; 409 `USER_ALREADY_EXISTS` (username, email or document number in use, not said which). The document number is the initial password (72 h), changed at first sign-in |
 
 The server issues the CSRF token (cookie `XSRF-TOKEN`, refreshed on every
 page load when missing or stale); Angular sends it back in `X-XSRF-TOKEN` on
