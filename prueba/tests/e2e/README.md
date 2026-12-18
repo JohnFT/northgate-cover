@@ -18,14 +18,43 @@ and again against the same database.
 
 Dates, ids and day counts change every run; they are masked in screenshots.
 
+## Three projects
+
+Every test runs three times:
+
+| Project | Where | Why |
+| --- | --- | --- |
+| `current` | http://127.0.0.1:4201, the main backend | The reference run |
+| `simple` | http://localhost:4202, the same frontend on the simple backend | Both backends must behave the same; it shares the desktop screenshots with `current`, so they must also look the same |
+| `mobile` | :4201 at Pixel 7 size (412 × 839, touch) | The flows work on a phone; its own screenshots (tab bar, stepper, cards) |
+
+`mobile` keeps `isMobile` off: the layout follows the width, and with it on
+Playwright draws screenshot masks in the wrong place.
+
+## Accessibility
+
+`expectAccessible` runs [axe-core](https://github.com/dequelabs/axe-core) with
+the WCAG 2.0/2.1 A and AA rules on the sign-in page, the quotation wizard, the
+quotation record, the policy, and the endorsement and cancellation forms. A
+serious or critical violation fails the test and names the rule and the
+elements.
+
+## Screenshots for the documentation
+
+`node docs-screenshots.mjs` (with the preview running) creates a sample case
+and rewrites the pictures in [docs/images](../../../docs/images/) that the
+README tour uses.
+
 ## Run
 
-The stack must be running on `http://127.0.0.1:4201` (`./preview.sh` from the
-repository root). The admin password is read from `secrets/preview/.env`, or
-from `E2E_PASSWORD`; `E2E_BASE_URL` points the tests elsewhere.
+The stack must be running (`./preview.sh` from the repository root: :4201 and
+:4202). The admin password is read from `secrets/preview/.env`, or from
+`E2E_PASSWORD`; `E2E_BASE_URL` and `E2E_SIMPLE_BASE_URL` point the tests
+elsewhere.
 
 ```sh
 prueba/tests/e2e/run-in-docker.sh                       # as CI does, with screenshots
+prueba/tests/e2e/run-in-docker.sh --project simple      # one project only
 prueba/tests/e2e/run-in-docker.sh --update-snapshots    # accept intended visual changes
 ```
 

@@ -47,4 +47,5 @@ compose config -q
 compose up -d --build --wait --wait-timeout 600
 
 echo 'http://127.0.0.1:4201/login — admin or admin@northgate.test (PREVIEW_PASSWORD in secrets/preview/.env)'
+echo 'http://localhost:4202/login — the same app on the simple backend'
 echo 'http://127.0.0.1:8026 — Mailpit: the emails the preview sends'

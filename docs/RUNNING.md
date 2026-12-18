@@ -9,6 +9,7 @@ does, see [ARCHITECTURE.md](ARCHITECTURE.md).
 | What | Docker preview (`./preview.sh`) | Local development (apps outside Docker) | EC2 deployment |
 |---|---|---|---|
 | Application (Angular) | http://127.0.0.1:4201 | http://localhost:4200 | `http://<elastic IP>` |
+| Application on the simple backend | http://localhost:4202 | `BFF_BACKEND=simple` on the BFF | — |
 | BFF Swagger | http://127.0.0.1:4201/api/docs | http://localhost:4200/api/docs | off |
 | Main backend Swagger | http://127.0.0.1:8080/swagger-ui.html | http://localhost:8080/swagger-ui.html (after enabling it, see §4) | not reachable from the Internet |
 | Main backend OpenAPI JSON | http://127.0.0.1:8080/v3/api-docs | http://localhost:8080/v3/api-docs | not reachable |
@@ -132,7 +133,8 @@ Each one runs on its own (Docker needed for Testcontainers; with Colima see the
 Browser tests of the main flows, with the preview running (`./preview.sh`):
 
 ```sh
-prueba/tests/e2e/run-in-docker.sh           # same image and fonts as CI
+prueba/tests/e2e/run-in-docker.sh                     # both backends + phone, same image and fonts as CI
+prueba/tests/e2e/run-in-docker.sh --project simple    # only the simple backend
 (cd prueba/tests/e2e && npm ci && npx playwright install chromium && npx playwright test)  # on the Mac, no screenshot checks
 ```
 

@@ -1,8 +1,13 @@
 <dl class="divide-y divide-line">
   @for (row of items(); track $index) {
     <div class="flex items-center gap-4 py-3">
-      <span class="rounded-full bg-soft p-2.5 text-muted"><app-path-icon [path]="row[0]" /></span>
-      <dt class="shrink-0 text-muted" [class]="labelWidth()">{{ row[1] }}</dt>
+      <!-- Only <dt> and <dd> may sit in a <dl> group: the icon goes inside the term. -->
+      <dt class="flex shrink-0 items-center gap-4 text-muted" [class]="labelWidth()">
+        <span class="shrink-0 rounded-full bg-soft p-2.5" aria-hidden="true"
+          ><app-path-icon [path]="row[0]"
+        /></span>
+        <span class="min-w-0">{{ row[1] }}</span>
+      </dt>
       <dd class="min-w-0 font-semibold" [class.font-mono]="row[3]" [class.text-xs]="row[3]">
         {{ row[2] || fallback() }}
       </dd>
