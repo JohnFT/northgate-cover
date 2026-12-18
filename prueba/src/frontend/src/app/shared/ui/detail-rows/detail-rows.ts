@@ -10,5 +10,6 @@ import { PathIcon } from '../path-icon/path-icon';
 export class DetailRows {
   readonly items = input.required<readonly [string, string, string, boolean?][]>();
   readonly fallback = input('—');
-  readonly labelWidth = input('w-32 sm:w-48');
+  /** Width of the term, icon included (icon + gap = 3.5rem = w-14). */
+  readonly labelWidth = input('w-46 sm:w-62');
 }

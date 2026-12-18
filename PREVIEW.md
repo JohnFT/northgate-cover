@@ -48,12 +48,15 @@ events. To skip the copy, start with `SIMPLE_SYNC_BACKFILL=false`.
 reaches the other one and endorses each one from the opposite side. It creates
 test data on every run.
 
-The application uses the main backend. To make the BFF use the simple one,
-start with `BFF_BACKEND=simple ./preview.sh`. Why there are two backends is
+The application on :4201 uses the main backend. The same application on the
+simple backend runs at [localhost:4202](http://localhost:4202/login): open it
+as `localhost` and :4201 as `127.0.0.1`, because a browser shares cookies
+between ports of the same host and each one needs its own session. To make
+:4201 use the simple backend as well, start with `BFF_BACKEND=simple ./preview.sh`. Why there are two backends is
 explained in the [README](README.md#why-two-backends).
 
 The Compose project is called `northgate-preview` and only publishes ports 4201
-(application), 8026 (Mailpit), 8080 (main backend) and 8081 (simple backend) on
+(application), 4202 (application on the simple backend), 8026 (Mailpit), 8080 (main backend) and 8081 (simple backend) on
 the local interface. Until 2026-12-18 it was called `northgate-codex`: its old
 volumes are no longer used and can be removed with
 `docker volume rm northgate-codex_database northgate-codex_broker`. It uses

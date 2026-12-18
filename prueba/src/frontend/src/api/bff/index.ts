@@ -7,7 +7,14 @@ import { loadBffConfig, type BffConfig } from './core/config';
 import { swaggerRoutes } from './core/docs';
 import { HttpClient } from './core/http-client';
 import { consoleMailer, createSmtpMailer, type Mailer } from './core/mailer';
-import { apiVersion, correlationId, errorHandler, noStore, notFound } from './core/middlewares';
+import {
+  accessLog,
+  apiVersion,
+  correlationId,
+  errorHandler,
+  noStore,
+  notFound,
+} from './core/middlewares';
 import { RedisConnection } from './core/redis';
 import { createMarketsModule } from './markets';
 import { createOperationsModule } from './operations';
@@ -62,6 +69,7 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
   const router = Router()
     .use(
       correlationId,
+      accessLog,
       apiVersion,
       noStore,
       cookieParser(),

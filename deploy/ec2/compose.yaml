@@ -92,6 +92,7 @@ services:
       OUTBOX_PUBLISHER_ENABLED: "true"
       PROJECTION_CONSUMERS_ENABLED: "true"
       SIMPLE_SYNC_ENABLED: "true"
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs   # JSON logs (docs/OBSERVABILITY.md)
       # Creates the admin only when the database has no users
       ADMIN_BOOTSTRAP_ENABLED: "true"
       ADMIN_BOOTSTRAP_USERNAME: admin
@@ -119,6 +120,7 @@ services:
       RABBITMQ_HOST: rabbitmq
       AUTH_COOKIE_SECURE: "false"
       SIMPLE_SYNC_ENABLED: "true"
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs   # JSON logs (docs/OBSERVABILITY.md)
     depends_on:
       # The main backend migrates the shared schema first.
       backend: { condition: service_healthy }
@@ -142,6 +144,7 @@ services:
       BFF_MAIL_FROM: Northgate Cover <no-reply@northgate.test>
       BFF_DEFAULT_LOCALE: es
       BFF_CURRENCY: EUR
+      LOG_FORMAT: json   # one JSON line per /api request (docs/OBSERVABILITY.md)
     ports:
       - "80:4000"
     depends_on:

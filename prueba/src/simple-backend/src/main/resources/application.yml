@@ -21,8 +21,12 @@ spring:
     ssl:
       # true for a TLS broker such as Amazon MQ (port 5671), like the main backend
       enabled: ${RABBITMQ_SSL_ENABLED:false}
+    # Observations on publish and consume: metrics, and the trace context travels in the message headers.
+    template:
+      observation-enabled: true
     listener:
       simple:
+        observation-enabled: true
         # A message that still fails after the retries goes to the dead letter queue.
         default-requeue-rejected: false
         concurrency: 1
@@ -42,6 +46,31 @@ spring:
     default-schema: simple
     create-schemas: true
     table: flyway_schema_history
+
+# Observability (docs/OBSERVABILITY.md). Only health is exposed by default; the
+# preview adds prometheus through MANAGEMENT_ENDPOINTS. JSON logs: set
+# LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs (plain text otherwise).
+management:
+  endpoints:
+    web:
+      exposure:
+        include: ${MANAGEMENT_ENDPOINTS:health}
+  endpoint:
+    health:
+      show-details: never
+  tracing:
+    sampling:
+      probability: 1.0
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+logging:
+  pattern:
+    level: "%5p [correlationId=%X{correlationId:-none}]"
 
 simple:
   jwt:

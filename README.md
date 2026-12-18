@@ -15,6 +15,64 @@ ordered by responsibility. [Why two backends](#why-two-backends) explains the
 reason; [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains everything in
 depth.
 
+## Reviewer's tour (10 minutes)
+
+Start the stack with `./preview.sh` (see [Quick start](#quick-start-docker)),
+sign in at http://127.0.0.1:4201/login as `admin` and follow the business from
+quote to ledger. The language switch at the top right changes between Spanish
+and English. (If you received a link to the hosted demo, the same tour works
+there.)
+
+1. **Dashboard.** Counters, what needs attention and the latest quotations and
+   policies.
+
+   ![Dashboard](docs/images/dashboard.png)
+
+2. **Quote (R01).** *New quotation*: business name, identification and
+   activity; then insured value and start date. Step 3 compares three
+   coverage options priced by the backend (premium = insured value × rate per
+   thousand, never below the minimum). Create it with a short note.
+
+   ![Simulation step of the quotation wizard](docs/images/quote-simulation.png)
+
+3. **Risk review (R02).** Repeat with an insured value above €500,000: the
+   quotation waits in *Risk review* until an analyst approves or rejects it,
+   with a reason that stays in the audit trail.
+
+   ![Risk review queue](docs/images/risk-review.png)
+
+4. **Issue (R03).** From a ready quotation, *Issue policy*: a one-year policy
+   with its first premium movement.
+
+5. **Endorse (R04).** *Create endorsement* with a new insured value and a
+   future date. The panel shows how the backend computes the prorated
+   difference. Only one endorsement can be pending; *Withdraw endorsement*
+   cancels it before it takes effect.
+
+   ![Endorsement with its calculation](docs/images/endorsement.png)
+
+6. **Cancel (R05).** *Cancel policy* with a date and reason shows the prorated
+   refund; a scheduled cancellation can be withdrawn.
+
+7. **Ledger (R06).** The *Movements* tab: issue, endorsements, refunds and
+   their reversals. Nothing is edited or deleted; corrections are new
+   compensating movements.
+
+   ![Policy with versions and movements](docs/images/policy.png)
+
+8. **Same app, other backend.** http://localhost:4202 is the same frontend on
+   the simple backend. Data created on one side appears on the other (two-way
+   sync).
+
+9. **On a phone.** The screens adapt to a narrow window; the browser tests
+   run every flow at phone size too.
+
+   <img src="docs/images/mobile-wizard.png" alt="Quotation wizard on a phone" width="260">
+
+Every step above is also an automated browser test
+([prueba/tests/e2e](prueba/tests/e2e/README.md)), run in CI against both
+backends and at phone size.
+
 ## Repository layout
 
 ```text
@@ -23,6 +81,8 @@ depth.
 ├── PREVIEW.md                the whole stack in Docker on your machine
 ├── docs/ARCHITECTURE.md      how the system works, component by component
 ├── docs/RUNNING.md           URLs, Swagger, and how to start each app on its own
+├── docs/CI-CD.md             GitHub: branch model, CI, rules on main, deploy to AWS
+├── docs/OBSERVABILITY.md     JSON logs, correlation id, metrics, local Grafana + Loki
 ├── prueba/
 │   ├── especificacion/       specification written before the code: scope,
 │   │                         acceptance criteria, assumptions, FE↔BE contract, AI usage
@@ -106,6 +166,7 @@ grep '^PREVIEW_PASSWORD=' secrets/preview/.env # password of the admin user
 | What | Where |
 |---|---|
 | Application | http://127.0.0.1:4201/login — user `admin` (or `admin@northgate.test`) and the password above |
+| Same application on the simple backend | http://localhost:4202/login (as `localhost`, so its session cookie stays separate) |
 | Emails (temporary passwords) | Mailpit at http://127.0.0.1:8026 |
 | Main backend | http://127.0.0.1:8080 |
 | Simple backend | http://127.0.0.1:8081 |
@@ -187,9 +248,10 @@ With the preview running:
   reaches the other one and endorses it from the other side.
 - `prueba/tests/e2e/run-in-docker.sh`: Playwright drives a real browser
   through the main flows (quote, risk review, issue, endorse, withdraw the
-  endorsement, cancel, withdraw the cancellation, movements), checks the
-  amounts and compares screenshots of key panels. See
-  [prueba/tests/e2e](prueba/tests/e2e/README.md).
+  endorsement, cancel, withdraw the cancellation, movements) against both
+  backends and at phone size. It checks the amounts and compares screenshots
+  of key panels. `--grep @a11y` runs the axe-core WCAG 2.1 AA scan of every
+  main screen instead. See [prueba/tests/e2e](prueba/tests/e2e/README.md).
 - [Manual test cases](prueba/tests/casos-manuales.md): browser walkthroughs
   with the expected result.
 
@@ -198,15 +260,28 @@ each requirement to the test that proves it.
 
 ### Continuous integration and regression
 
-[.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push to
-`main` or `develop` and on every pull request:
+[.github/workflows/ci.yml](.github/workflows/ci.yml) runs only for what is
+about to reach `main`, to stay within the free Actions minutes: on every pull
+request into `main` and by hand (*Actions → CI → Run
+workflow*). Pushes to `develop` or feature branches do not start it, and the
+deploy after the merge does not run it again: `main` only takes pull requests
+with green CI. The full pipeline, the ruleset on `main` and the deploy are
+described in [docs/CI-CD.md](docs/CI-CD.md).
 
 1. In parallel: main backend tests, simple backend tests, BFF tests, Angular
    tests and the production build of the frontend.
 2. Regression: when those pass, it starts the whole stack with `./preview.sh`
-   and runs `preview/check.mjs`, `preview/sync-check.mjs` and the Playwright
-   browser tests against it, so a change that breaks the frontend, the BFF, a
-   backend, the sync between them or the look of a key screen fails the build.
+   and runs, as separate steps:
+   - `preview/check.mjs` and `preview/sync-check.mjs`;
+   - the Playwright main flows against both backends and at phone size, with
+     screenshot comparison;
+   - **accessibility**: an axe-core WCAG 2.1 A/AA scan of every main screen
+     (sign-in, dashboard, lists, risk review, markets, users, each wizard
+     step, quotation, policy tabs, endorsement and cancellation forms). A
+     serious or critical violation fails the build.
+
+   A change that breaks the frontend, the BFF, a backend, the sync between
+   them, the look of a key screen or its accessibility fails the build.
    Service logs and the Playwright report are kept when it fails.
 
 ## Main user flows and business rules
@@ -267,6 +342,16 @@ Endorsement and cancellation previews come from
 The ADRs in [prueba/src/backend/docs/adr/](prueba/src/backend/docs/adr/) give
 the full reasoning (sessions, idempotency, projections, events, BFF).
 
+## Observability
+
+The BFF and both backends write JSON logs (ECS) that share one correlation id
+per user action, from the browser request through the outbox and RabbitMQ to
+the simple backend; the backends also publish Prometheus metrics.
+`./preview.sh observability` adds Grafana, Loki, Alloy and Prometheus with a
+ready-made dashboard at http://127.0.0.1:3001. Grafana + Loki rather than
+Elasticsearch + Kibana, because it fits in memory next to the app. Details in
+[docs/OBSERVABILITY.md](docs/OBSERVABILITY.md).
+
 ## Deployment
 
 The same Docker images run in the preview and in AWS:
@@ -275,10 +360,11 @@ The same Docker images run in the preview and in AWS:
   Compose, step by step, the cheapest option.
 - [deploy/aws/README.md](deploy/aws/README.md): ECS Fargate for production.
 
-Continuous deployment: every merge into `main` runs the CI, builds the ARM
-images and deploys them to the EC2 machine through AWS Systems Manager
+Continuous deployment: every merge into `main` (already tested on its pull
+request) builds the ARM images and deploys them to the EC2 machine through AWS Systems Manager
 ([.github/workflows/deploy.yml](.github/workflows/deploy.yml); one-time AWS
-setup in [step 15 of the EC2 guide](deploy/ec2/README.md#step-15-continuous-deployment-from-github-optional)).
+setup in [step 15 of the EC2 guide](deploy/ec2/README.md#step-15-continuous-deployment-from-github-optional);
+how it all fits together in [docs/CI-CD.md](docs/CI-CD.md)).
 
 ## Limitations and known gaps
 

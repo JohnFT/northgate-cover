@@ -75,6 +75,9 @@ services:
       ADMIN_BOOTSTRAP_ENABLED: "true"
       OPENAPI_ENABLED: "true"           # Swagger: http://127.0.0.1:8080/swagger-ui.html
       SWAGGER_UI_ENABLED: "true"
+      # Observability (docs/OBSERVABILITY.md): JSON logs, metrics for Prometheus
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      MANAGEMENT_ENDPOINTS: health,info,prometheus
       ADMIN_BOOTSTRAP_USERNAME: admin
       ADMIN_BOOTSTRAP_EMAIL: admin@northgate.test
       ADMIN_BOOTSTRAP_FIRST_NAME: Northgate
@@ -101,6 +104,9 @@ services:
       RABBITMQ_HOST: rabbitmq
       AUTH_COOKIE_SECURE: "false"
       SIMPLE_SYNC_ENABLED: "true"
+      # Observability (docs/OBSERVABILITY.md): JSON logs, metrics for Prometheus
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      MANAGEMENT_ENDPOINTS: health,prometheus
     depends_on:
       # The main backend migrates write_model (users, policy numbers, outbox) first.
       backend:
@@ -110,7 +116,8 @@ services:
 
   frontend:
     build: ../prueba/src/frontend
-    environment:
+    image: northgate-preview-frontend
+    environment: &frontend-env
       # Secrets (from secrets/preview/.env)
       BFF_SESSION_SECRET: ${BFF_SESSION_SECRET:?}
       BFF_SERVICE_KEY: ${BFF_SERVICE_KEY:?}
@@ -126,9 +133,10 @@ services:
       BFF_MAIL_FROM: Northgate Cover <no-reply@northgate.test>
       BFF_DEFAULT_LOCALE: es
       BFF_CURRENCY: EUR
+      LOG_FORMAT: json                  # one JSON line per /api request (docs/OBSERVABILITY.md)
     ports:
       - "127.0.0.1:4201:4000"
-    depends_on:
+    depends_on: &frontend-deps
       redis:
         condition: service_healthy
       mailpit:
@@ -137,6 +145,79 @@ services:
         condition: service_healthy
       simple-backend:
         condition: service_healthy
+
+  # Same BFF and Angular image, calling the simple backend: both backends side
+  # by side in a browser. Open it as localhost (not 127.0.0.1) so its session
+  # cookie stays apart from the one on :4201.
+  frontend-simple:
+    image: northgate-preview-frontend
+    environment:
+      <<: *frontend-env
+      BFF_BACKEND: simple
+      BFF_PUBLIC_ORIGINS: http://localhost:4202,http://127.0.0.1:4202
+      BFF_SWAGGER_ENABLED: "false"
+    ports:
+      - "127.0.0.1:4202:4000"
+    depends_on:
+      <<: *frontend-deps
+      frontend:
+        condition: service_started
+
+  # Observability (docs/OBSERVABILITY.md). Not started by default:
+  #   ./preview.sh observability   →  Grafana at http://127.0.0.1:3001
+  loki:
+    image: grafana/loki:3.5.0
+    profiles: [observability]
+    command: -config.file=/etc/loki/config.yaml
+    volumes:
+      - ./observability/loki.yaml:/etc/loki/config.yaml:ro
+      - loki:/loki
+    mem_limit: 256m
+
+  alloy:
+    image: grafana/alloy:v1.10.0
+    profiles: [observability]
+    command: run --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+    volumes:
+      - ./observability/alloy.alloy:/etc/alloy/config.alloy:ro
+      # Read-only access to the container logs of this compose project.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on: [loki]
+    mem_limit: 128m
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [observability]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.retention.time=3d
+    volumes:
+      - ./observability/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - prometheus:/prometheus
+    mem_limit: 256m
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    profiles: [observability]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/northgate-overview.json
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    depends_on: [loki, prometheus]
+    ports:
+      - "127.0.0.1:3001:3000"
+    mem_limit: 256m
+
 volumes:
   database:
   broker:
+  loki:
+  prometheus:
+  grafana:

@@ -11,11 +11,11 @@ let policyUrl: string;
 const endorsementImpact = prorated(170, 0, 30); // (510 − 340) × remaining / term days
 
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  page = await (await browser.newContext()).newPage(); // a context of its own: axe needs it
 });
 
 test.afterAll(async () => {
-  await page.close({ runBeforeUnload: false });
+  await page.context().close();
 });
 
 test('sign-in page', async () => {
@@ -33,23 +33,33 @@ test('sign-in page', async () => {
 });
 
 test('R01 + R03: quote a restaurant and issue the policy', async () => {
-  await createQuoteInWizard(page, { name: `E2E Café ${runId}`, type: 'Restaurant', insuredValue: 100000 }, async () => {
-    const review = page.getByRole('group').filter({ has: page.getByRole('heading', { name: 'Review your quotation' }) });
-    await expect.soft(review).toHaveScreenshot('quote-review.png', { mask: volatile(page), timeout: 10_000 });
+  await createQuoteInWizard(page, { name: `E2E Café ${runId()}`, type: 'Restaurant', insuredValue: 100000 }, async (step) => {
+    if (step === 'coverage') {
+      // Regression: nothing may cover the empty date's "dd/mm/yyyy" text.
+      const startField = page.locator('label').filter({ has: page.getByRole('textbox', { name: /Coverage start date/ }) });
+      await expect.soft(startField).toHaveScreenshot('start-date-field.png', { timeout: 10_000 });
+    }
+    if (step === 'review') {
+      const review = page.getByRole('group').filter({ has: page.getByRole('heading', { name: 'Review your quotation' }) });
+      await expect.soft(review).toHaveScreenshot('quote-review.png', { mask: volatile(page), timeout: 10_000 });
+    }
   });
   await expect(page.getByText('€340.00').first()).toBeVisible(); // R01.1: 100,000 × 3.40‰
   await page.getByRole('link', { name: 'View quotation' }).click();
   await expect(page).toHaveURL(/\/quotes\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole('heading', { name: `E2E Café ${runId}` })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: `E2E Café ${runId()}` })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Ready to issue').first()).toBeVisible();
   await page.getByRole('textbox', { name: /^Reason/ }).fill('Customer accepted the quote');
   await page.getByRole('button', { name: 'Issue policy' }).click();
 
-  const row = page.getByRole('row', { name: new RegExp(`E2E Café ${runId}.*Active`) });
+  const row = page.getByRole('row', { name: new RegExp(`E2E Café ${runId()}.*Active`) });
   await expect(row).toBeVisible({ timeout: 30_000 }); // read model is eventually consistent
   await row.getByRole('link', { name: /POL-/ }).click();
-  await expect(page.getByRole('heading', { name: `E2E Café ${runId}` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `E2E Café ${runId()}` })).toBeVisible();
   policyUrl = page.url();
+  // Tab labels stay whole on a phone (the bar scrolls instead of breaking words).
+  const tabs = page.locator('div').filter({ has: page.getByRole('button', { name: 'Movements' }) }).filter({ has: page.getByRole('button', { name: 'History' }) }).last();
+  await expect.soft(tabs).toHaveScreenshot('policy-tabs.png', { timeout: 10_000 });
   await expect(page.getByRole('row', { name: /Issue €340\.00 1/ })).toBeVisible();
 });
 
@@ -146,12 +156,12 @@ test('R06: the ledger only grows, with compensating movements', async () => {
   await expect(rows.nth(3)).toContainText(`Endorsement reversal -${e} 2`);
   await expect(rows.nth(4)).toContainText(`Cancellation refund -${r}`);
   await expect(rows.nth(5)).toContainText(`Refund reversal ${r}`);
-  await expect(page.getByRole('heading', { name: `E2E Café ${runId}` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `E2E Café ${runId()}` })).toBeVisible();
   await expect(page.getByText('Active', { exact: true }).first()).toBeVisible();
 });
 
 test('R02: a quote over €500,000 waits for risk review, then can be issued', async () => {
-  const name = `E2E Taller ${runId}`;
+  const name = `E2E Taller ${runId()}`;
   await createQuoteInWizard(page, { name, type: 'Workshop', insuredValue: 600000 });
   await expect(page.getByText('Pending review').first()).toBeVisible();
 
