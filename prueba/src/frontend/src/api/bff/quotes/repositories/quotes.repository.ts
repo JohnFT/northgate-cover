@@ -128,6 +128,8 @@ const QuoteMapper = {
       createdAt: dto.createdAt,
       expiresAt: dto.expiresAt,
       reviewedAt: dto.reviewedAt,
+      reviewedByName: dto.reviewedByName ?? null,
+      reviewReason: dto.reviewReason ?? null,
       issuedAt: dto.issuedAt,
       policyId: dto.policyId,
       marketId: dto.marketId,

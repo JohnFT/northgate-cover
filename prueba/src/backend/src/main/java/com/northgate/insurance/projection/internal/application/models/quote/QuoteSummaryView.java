@@ -27,6 +27,8 @@ public record QuoteSummaryView(
         QuoteReviewStatus reviewStatus,
         boolean manualReviewRequired,
         Instant reviewedAt,
+        UUID reviewedBy,
+        String reviewReason,
         String marketId,
         int marketVersion,
         UUID policyId,

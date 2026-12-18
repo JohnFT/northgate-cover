@@ -261,6 +261,8 @@ export const en: Catalog = {
       historyEmpty: 'No reviewed quotations match your filters.',
       decision: 'Decision',
       reviewedAt: 'Reviewed at',
+      reviewedBy: 'Reviewed by',
+      reviewReason: 'Message',
       reviewIntro: 'Open quotations awaiting an underwriting decision.',
       filters: {
         name: 'Business name',
@@ -387,6 +389,8 @@ export const en: Catalog = {
         fromThis: 'New quotation from this one',
         created: 'Created',
         reviewed: 'Reviewed',
+        reviewedBy: 'Reviewed by',
+        reviewReason: 'Review message',
         business: 'Business name',
         companyId: 'Company identification',
         versions: 'Versions',

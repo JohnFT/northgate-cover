@@ -133,6 +133,8 @@
                 <th>{{ history() ? t.decision : t.columns.review }}</th>
                 <th>{{ history() ? t.reviewedAt : t.columns.start }}</th>
                 @if (history()) {
+                  <th>{{ t.reviewedBy }}</th>
+                  <th>{{ t.reviewReason }}</th>
                   <th>{{ t.details.details }}</th>
                 }
               </tr>
@@ -191,6 +193,10 @@
                   </td>
                   @if (history()) {
                     <td>{{ q.reviewedAt ? (q.reviewedAt | day: f : 'time') : '—' }}</td>
+                    <td>{{ q.reviewedByName ?? '—' }}</td>
+                    <td class="max-w-64 truncate" [attr.title]="q.reviewReason">
+                      {{ q.reviewReason ?? '—' }}
+                    </td>
                     <td>
                       <a class="link" [routerLink]="['/quotes', q.quoteId]">{{ t.details.open }}</a>
                     </td>
@@ -200,7 +206,7 @@
                 </tr>
                 @if (selected() === q) {
                   <tr>
-                    <td colspan="6">
+                    <td [attr.colspan]="history() ? 10 : 6">
                       <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg bg-soft p-4">
                         <dt class="text-muted">{{ t.details.details }}</dt>
                         <dd>
@@ -226,7 +232,7 @@
                 }
               } @empty {
                 <tr>
-                  <td [attr.colspan]="history() ? 8 : 6" class="text-muted">
+                  <td [attr.colspan]="history() ? 10 : 6" class="text-muted">
                     {{ history() ? t.historyEmpty : t.empty }}
                   </td>
                 </tr>

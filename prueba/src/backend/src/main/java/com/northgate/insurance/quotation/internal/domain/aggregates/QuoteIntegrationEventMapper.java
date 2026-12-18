@@ -109,7 +109,9 @@ public class QuoteIntegrationEventMapper implements IntegrationEventMapperInterf
                 context,
                 "quote.quote.approved",
                 Map.of(
-                        "reviewStatus", event.reviewStatus().name()));
+                        "reviewStatus", event.reviewStatus().name(),
+                        "reviewedBy", event.approvedBy().toString(),
+                        "reviewReason", event.reason()));
     }
 
     private IntegrationEvent mapRejected(
@@ -120,7 +122,9 @@ public class QuoteIntegrationEventMapper implements IntegrationEventMapperInterf
                 context,
                 "quote.quote.rejected",
                 Map.of(
-                        "reviewStatus", event.reviewStatus().name()));
+                        "reviewStatus", event.reviewStatus().name(),
+                        "reviewedBy", event.rejectedBy().toString(),
+                        "reviewReason", event.reason()));
     }
 
     private IntegrationEvent mapIssued(

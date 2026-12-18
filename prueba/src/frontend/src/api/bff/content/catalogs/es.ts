@@ -264,6 +264,8 @@ export const es: Catalog = {
       historyEmpty: 'No hay cotizaciones revisadas que coincidan con los filtros.',
       decision: 'Decisión',
       reviewedAt: 'Fecha de revisión',
+      reviewedBy: 'Revisada por',
+      reviewReason: 'Mensaje',
       reviewIntro: 'Cotizaciones abiertas a la espera de una decisión de suscripción.',
       filters: {
         name: 'Negocio',
@@ -391,6 +393,8 @@ export const es: Catalog = {
         fromThis: 'Nueva cotización a partir de esta',
         created: 'Creada',
         reviewed: 'Revisada',
+        reviewedBy: 'Revisada por',
+        reviewReason: 'Mensaje de la revisión',
         business: 'Nombre del negocio',
         companyId: 'Identificación de la empresa',
         versions: 'Versiones',

@@ -36,6 +36,9 @@ public class QuoteReadModelRepositoryAdapter
             issued_at, aggregate_version, last_event_id, projected_at
             """;
 
+    /** Review details are only written by recordReview, never on insert. */
+    private static final String SELECT_COLUMNS = COLUMNS + ", reviewed_by, review_reason\n";
+
     private static final String INSERT = "INSERT INTO read_model.quote_summary (" + COLUMNS + """
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (quote_id) DO NOTHING
@@ -45,6 +48,8 @@ public class QuoteReadModelRepositoryAdapter
             UPDATE read_model.quote_summary
             SET review_status = ?,
                 reviewed_at = ?,
+                reviewed_by = ?,
+                review_reason = ?,
                 aggregate_version = ?,
                 last_event_id = ?,
                 projected_at = ?
@@ -64,7 +69,7 @@ public class QuoteReadModelRepositoryAdapter
               AND aggregate_version = ?
             """;
 
-    private static final String FIND_BY_ID = "SELECT " + COLUMNS + """
+    private static final String FIND_BY_ID = "SELECT " + SELECT_COLUMNS + """
             FROM read_model.quote_summary
             WHERE quote_id = ?
             """;
@@ -114,7 +119,8 @@ public class QuoteReadModelRepositoryAdapter
     }
 
     @Override
-    public void recordReview(UUID quoteId, QuoteReviewStatus reviewStatus, Instant reviewedAt, VersionStamp stamp) {
+    public void recordReview(UUID quoteId, QuoteReviewStatus reviewStatus, Instant reviewedAt, UUID reviewedBy,
+            String reviewReason, VersionStamp stamp) {
 
         requireTransaction();
 
@@ -122,6 +128,8 @@ public class QuoteReadModelRepositoryAdapter
                 RECORD_REVIEW,
                 reviewStatus.name(),
                 timestamp(reviewedAt),
+                reviewedBy,
+                reviewReason,
                 stamp.aggregateVersion(),
                 stamp.lastEventId(),
                 timestamp(stamp.projectedAt()),
@@ -211,7 +219,7 @@ public class QuoteReadModelRepositoryAdapter
                 Long.class);
 
         var content = namedJdbcTemplate.query(
-                "SELECT " + COLUMNS + " FROM read_model.quote_summary" + where
+                "SELECT " + SELECT_COLUMNS + " FROM read_model.quote_summary" + where
                         + (criteria.reviewHistory() ? " ORDER BY reviewed_at DESC" : " ORDER BY created_at DESC")
                         + ", quote_id DESC LIMIT :limit OFFSET :offset",
                 parameters,

@@ -28,6 +28,8 @@ public record QuoteSummary(
         QuoteStatus lifecycleStatus,
         QuoteReviewStatus reviewStatus,
         Instant reviewedAt,
+        UUID reviewedBy,
+        String reviewReason,
         String marketId,
         int marketVersion,
         UUID policyId,

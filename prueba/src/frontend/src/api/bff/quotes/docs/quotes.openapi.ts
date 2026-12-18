@@ -191,6 +191,14 @@ export const quotesOpenApi: OpenApiModuleDocs = {
         createdAt: { type: 'string', format: 'date-time' },
         expiresAt: { type: 'string', format: 'date-time' },
         reviewedAt: { type: ['string', 'null'], format: 'date-time' },
+        reviewedByName: {
+          type: ['string', 'null'],
+          description: 'Full name of the user who approved or rejected the quote',
+        },
+        reviewReason: {
+          type: ['string', 'null'],
+          description: 'Reason given with the review decision',
+        },
         issuedAt: { type: ['string', 'null'], format: 'date-time' },
         policyId: { type: ['string', 'null'], format: 'uuid' },
         marketId: { type: 'string' },

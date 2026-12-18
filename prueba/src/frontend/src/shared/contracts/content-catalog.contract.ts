@@ -233,6 +233,8 @@ export interface Catalog {
       readonly historyEmpty: string;
       readonly decision: string;
       readonly reviewedAt: string;
+      readonly reviewedBy: string;
+      readonly reviewReason: string;
       readonly reviewIntro: string;
       readonly filters: {
         readonly name: string;
@@ -359,6 +361,8 @@ export interface Catalog {
         readonly fromThis: string;
         readonly created: string;
         readonly reviewed: string;
+        readonly reviewedBy: string;
+        readonly reviewReason: string;
         readonly business: string;
         readonly companyId: string;
         readonly versions: string;

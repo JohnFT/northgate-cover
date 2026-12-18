@@ -21,6 +21,8 @@ public interface QuoteProjectionRepositoryInterface {
             UUID quoteId,
             QuoteReviewStatus reviewStatus,
             Instant reviewedAt,
+            UUID reviewedBy,
+            String reviewReason,
             VersionStamp stamp);
 
     void recordIssuance(

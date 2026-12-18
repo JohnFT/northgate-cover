@@ -130,6 +130,8 @@
                   [icons.clock, w.validity, validity],
                   [icons.file, x.created, q.createdAt | day: f : 'time'],
                   [icons.file, x.reviewed, q.reviewedAt ? (q.reviewedAt | day: f : 'time') : ''],
+                  [icons.id, x.reviewedBy, q.reviewedByName ?? ''],
+                  [icons.file, x.reviewReason, q.reviewReason ?? ''],
                   [icons.hash, w.id, q.quoteId, true],
                 ],
               }"
