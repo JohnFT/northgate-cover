@@ -3,6 +3,8 @@ import { withQuery, type HttpClient } from '../../core/http-client';
 import type { Caller } from '../../shared/caller';
 import type { Page } from '@shared/contracts/common.contract';
 import type {
+  QuoteSimulationRequest,
+  QuoteSimulation,
   CreateQuoteRequest,
   PolicyIssuedResult,
   QuoteCommandResult,
@@ -28,6 +30,10 @@ export class QuotesRepository {
 
   async findById(caller: Caller, quoteId: string): Promise<QuoteView> {
     return QuoteMapper.toView(await this.backend.get<QuoteViewDto>(caller, quotePath(quoteId)));
+  }
+
+  simulate(caller: Caller, request: QuoteSimulationRequest): Promise<QuoteSimulation> {
+    return this.backend.post<QuoteSimulation>(caller, '/api/quotes/simulations', request);
   }
 
   async create(

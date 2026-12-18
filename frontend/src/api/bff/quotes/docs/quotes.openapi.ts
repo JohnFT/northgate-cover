@@ -63,6 +63,23 @@ const reviewStatus = { type: 'string', enum: ['NOT_REQUIRED', 'PENDING', 'APPROV
 export const quotesOpenApi: OpenApiModuleDocs = {
   tags: [{ name: 'Quotations', description: 'Search, create, review quotes and issue policies' }],
   paths: {
+    '/api/quotes/simulations': {
+      post: {
+        tags,
+        security,
+        summary: 'Simulate quote premiums',
+        description: 'Requires **QUOTE_CREATE**. No quote is created.',
+        parameters: [csrfHeader, correlationHeader],
+        requestBody: jsonBody('QuoteSimulationRequest'),
+        responses: {
+          '200': jsonResponse('Simulation', 'QuoteSimulation'),
+          '400': commandFailures['400'],
+          '401': commandFailures['401'],
+          '403': commandFailures['403'],
+          '503': commandFailures['503'],
+        },
+      },
+    },
     '/api/quotes': {
       get: {
         tags,
@@ -170,6 +187,71 @@ export const quotesOpenApi: OpenApiModuleDocs = {
         size: { type: 'integer' },
         totalElements: { type: 'integer' },
         totalPages: { type: 'integer' },
+      },
+    },
+    QuoteSimulationRequest: {
+      type: 'object',
+      required: ['businessType', 'insuredValues'],
+      properties: {
+        businessType: businessType,
+        insuredValues: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 20,
+          items: { type: 'number', exclusiveMinimum: 0 },
+        },
+      },
+    },
+    QuoteSimulationOption: {
+      type: 'object',
+      required: [
+        'insuredValue',
+        'basePremium',
+        'riskLoading',
+        'minimumPremiumAdjustment',
+        'annualPremium',
+        'riskLoadingApplied',
+        'manualReviewRequired',
+      ],
+      properties: {
+        insuredValue: { type: 'number' },
+        basePremium: { type: 'number' },
+        riskLoading: { type: 'number' },
+        minimumPremiumAdjustment: { type: 'number' },
+        annualPremium: { type: 'number' },
+        riskLoadingApplied: { type: 'boolean' },
+        manualReviewRequired: { type: 'boolean' },
+      },
+    },
+    QuoteSimulation: {
+      type: 'object',
+      required: [
+        'marketId',
+        'marketVersion',
+        'currency',
+        'minimumInsuredValue',
+        'maximumInsuredValue',
+        'minimumPremium',
+        'riskLoadingThreshold',
+        'riskLoadingFactor',
+        'manualReviewThreshold',
+        'startDateWindowDays',
+        'coverageMonths',
+        'options',
+      ],
+      properties: {
+        marketId: { type: 'string' },
+        marketVersion: { type: 'integer' },
+        currency: { type: 'string' },
+        minimumInsuredValue: { type: 'number' },
+        maximumInsuredValue: { type: 'number' },
+        minimumPremium: { type: 'number' },
+        riskLoadingThreshold: { type: 'number' },
+        riskLoadingFactor: { type: 'number' },
+        manualReviewThreshold: { type: 'number' },
+        startDateWindowDays: { type: 'integer' },
+        coverageMonths: { type: 'integer' },
+        options: { type: 'array', items: { $ref: '#/components/schemas/QuoteSimulationOption' } },
       },
     },
     CreateQuoteRequest: {

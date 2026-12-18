@@ -60,6 +60,25 @@ class QueryAndOperationsApiTest extends ApplicationIntegrationTest {
     }
 
     @Test
+    void simulateQuotes() throws Exception {
+        String path = "/api/quotes/simulations";
+        var body = Map.of("businessType", "RESTAURANT", "insuredValues", java.util.List.of(500000, 600000));
+        var response = api.command(agent, path, body, null);
+        assertThat(response.getStatus()).isEqualTo(200);
+        var result = api.read(response);
+        assertThat(result.get("currency").asString()).isEqualTo("EUR");
+        assertThat(result.at("/options/0/manualReviewRequired").asBoolean()).isFalse();
+        assertThat(result.at("/options/1/manualReviewRequired").asBoolean()).isTrue();
+        assertThat(result.at("/options/1/annualPremium").asInt()).isEqualTo(2244);
+        for (var values : java.util.List.of(java.util.List.of(), java.util.Collections.nCopies(21, 500000),
+                java.util.List.of(500000, 1))) {
+            var invalid = api.command(agent, path, Map.of("businessType", "RESTAURANT", "insuredValues", values), null);
+            assertThat(invalid.getStatus()).isEqualTo(400);
+            if (values.size() == 2) assertThat(api.read(invalid).get("code").asString()).isEqualTo("INVALID_INSURED_VALUE");
+        }
+    }
+
+    @Test
     void searchPaginatesWithExactTotalsAndStableOrderAfterARebuild() throws Exception {
 
         String prefix = "Query " + UUID.randomUUID().toString().substring(0, 8);

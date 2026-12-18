@@ -1258,6 +1258,52 @@
         "tags" : [ "Quotations" ]
       }
     },
+    "/api/quotes/simulations" : {
+      "post" : {
+        "tags" : [
+          "Quotations"
+        ],
+        "summary" : "Simulate quote premiums",
+        "description" : "Requires QUOTE_CREATE. No quote is created.",
+        "operationId" : "simulate",
+        "security" : [
+          {
+            "bearerAuth" : []
+          }
+        ],
+        "requestBody" : {
+          "required" : true,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuoteSimulationRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Options in request order",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuoteSimulation"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
     "/api/quotes/{id}" : {
       "get" : {
         "description" : "Projected quote by id. Requires permission **QUOTE_READ**.\n\nA quote created moments ago may not be projected yet (404 QUOTE_NOT_FOUND): poll with bounded backoff until it appears and `projectedAggregateVersion` >= the version returned by the command.",
@@ -1838,6 +1884,129 @@
           }
         },
         "required" : [ "currentPassword", "newPassword" ]
+      },
+      "QuoteSimulationRequest" : {
+        "type" : "object",
+        "required" : [
+          "businessType",
+          "insuredValues"
+        ],
+        "properties" : {
+          "businessType" : {
+            "type" : "string",
+            "enum" : [
+              "OFFICE",
+              "RETAIL_SHOP",
+              "RESTAURANT",
+              "WORKSHOP"
+            ]
+          },
+          "insuredValues" : {
+            "type" : "array",
+            "minItems" : 1,
+            "maxItems" : 20,
+            "items" : {
+              "type" : "number",
+              "exclusiveMinimum" : 0
+            }
+          }
+        }
+      },
+      "QuoteSimulationOption" : {
+        "type" : "object",
+        "required" : [
+          "insuredValue",
+          "basePremium",
+          "riskLoading",
+          "minimumPremiumAdjustment",
+          "annualPremium",
+          "riskLoadingApplied",
+          "manualReviewRequired"
+        ],
+        "properties" : {
+          "insuredValue" : {
+            "type" : "number"
+          },
+          "basePremium" : {
+            "type" : "number"
+          },
+          "riskLoading" : {
+            "type" : "number"
+          },
+          "minimumPremiumAdjustment" : {
+            "type" : "number"
+          },
+          "annualPremium" : {
+            "type" : "number"
+          },
+          "riskLoadingApplied" : {
+            "type" : "boolean"
+          },
+          "manualReviewRequired" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "QuoteSimulation" : {
+        "type" : "object",
+        "required" : [
+          "marketId",
+          "marketVersion",
+          "currency",
+          "minimumInsuredValue",
+          "maximumInsuredValue",
+          "minimumPremium",
+          "riskLoadingThreshold",
+          "riskLoadingFactor",
+          "manualReviewThreshold",
+          "startDateWindowDays",
+          "coverageMonths",
+          "options"
+        ],
+        "properties" : {
+          "marketId" : {
+            "type" : "string"
+          },
+          "marketVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "minimumInsuredValue" : {
+            "type" : "number"
+          },
+          "maximumInsuredValue" : {
+            "type" : "number"
+          },
+          "minimumPremium" : {
+            "type" : "number"
+          },
+          "riskLoadingThreshold" : {
+            "type" : "number"
+          },
+          "riskLoadingFactor" : {
+            "type" : "number"
+          },
+          "manualReviewThreshold" : {
+            "type" : "number"
+          },
+          "startDateWindowDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "coverageMonths" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "options" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuoteSimulationOption"
+            }
+          }
+        }
       },
       "CreateQuoteRequest" : {
         "type" : "object",

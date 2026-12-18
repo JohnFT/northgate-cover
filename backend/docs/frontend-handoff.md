@@ -952,3 +952,12 @@ Projected quote (CQRS read model). Eventually consistent with the command side: 
 | `policyId` | string (uuid) |  |  |
 | `reversalAmount` | number |  |  |
 | `status` | string |  |  |
+
+### Quote simulation
+
+POST `/api/quotes/simulations` with bearer permission QUOTE_CREATE and no idempotency key.
+Send e.g. `{"businessType":"RESTAURANT","insuredValues":[400000,500000,600000]}`.
+Supply 1–20 positive amounts. An amount outside market limits rejects the entire batch
+with 400 INVALID_INSURED_VALUE. The 200 response contains market limits, thresholds,
+term and start window plus ordered options with premium components and review flags.
+Use these amounts directly. Simulation creates no quotation or events.

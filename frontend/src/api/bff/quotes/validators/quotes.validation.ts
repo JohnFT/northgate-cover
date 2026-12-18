@@ -4,6 +4,7 @@ import { BUSINESS_TYPES } from '@shared/contracts/common.contract';
 import {
   QUOTE_REVIEW_STATUSES,
   QUOTE_STATUSES,
+  type QuoteSimulationRequest,
   type CreateQuoteRequest,
   type QuoteDecisionRequest,
   type QuoteSearchQuery,
@@ -20,6 +21,11 @@ import {
 
 // Limits match the backend's request records; the backend still validates everything.
 // `satisfies` keeps each schema in step with its contract in src/shared.
+
+export const simulationBody = z.object({
+  businessType: z.enum(BUSINESS_TYPES),
+  insuredValues: z.array(z.number().positive().finite()).min(1).max(20),
+}) satisfies z.ZodType<QuoteSimulationRequest>;
 
 /** POST /api/quotes body. validityDays null or absent → not sent. */
 export const createQuoteBody = z

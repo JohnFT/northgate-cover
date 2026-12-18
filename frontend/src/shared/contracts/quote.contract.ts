@@ -88,3 +88,33 @@ export const QUOTE_MARKET = {
   advanceDays: 60,
   months: 12,
 } as const;
+
+export interface QuoteSimulationRequest {
+  readonly businessType: BusinessType;
+  readonly insuredValues: number[];
+}
+
+export interface QuoteSimulationOption {
+  readonly insuredValue: number;
+  readonly basePremium: number;
+  readonly riskLoading: number;
+  readonly minimumPremiumAdjustment: number;
+  readonly annualPremium: number;
+  readonly riskLoadingApplied: boolean;
+  readonly manualReviewRequired: boolean;
+}
+
+export interface QuoteSimulation {
+  readonly marketId: string;
+  readonly marketVersion: number;
+  readonly currency: string;
+  readonly minimumInsuredValue: number;
+  readonly maximumInsuredValue: number;
+  readonly minimumPremium: number;
+  readonly riskLoadingThreshold: number;
+  readonly riskLoadingFactor: number;
+  readonly manualReviewThreshold: number;
+  readonly startDateWindowDays: number;
+  readonly coverageMonths: number;
+  readonly options: QuoteSimulationOption[];
+}

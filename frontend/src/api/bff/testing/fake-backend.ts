@@ -320,6 +320,8 @@ export class FakeBackend {
       },
     );
 
+    app.post('/api/quotes/simulations', (req, res) => res.json({ ...req.body, marketId: 'TEST' }));
+
     app.use(['/api/quotes', '/api/policies', '/api/users'], (req, res, next) => {
       if (req.method !== 'POST') {
         next();

@@ -34,9 +34,26 @@ class RatingServiceTest {
 
     private RatingServiceInterface ratingService;
 
+    private MarketConfiguration configuration;
+
+    @ParameterizedTest
+    @CsvSource({"OFFICE,10000,12,0,138,150", "RETAIL_SHOP,400000,840,0,0,840",
+            "RESTAURANT,500000,1700,0,0,1700", "WORKSHOP,600000,2700,270,0,2970"})
+    void breakdown(BusinessType type, BigDecimal amount, BigDecimal base, BigDecimal loading,
+            BigDecimal adjustment, BigDecimal total) {
+        var value = InsuredValue.of(amount, EUR);
+        var result = ratingService.calculatePremiumBreakdown(type, value, configuration);
+        assertEquals(0, base.compareTo(result.basePremium()));
+        assertEquals(0, loading.compareTo(result.riskLoading()));
+        assertEquals(0, adjustment.compareTo(result.minimumPremiumAdjustment()));
+        assertEquals(loading.signum() > 0, result.riskLoadingApplied());
+        assertEquals(new Money(total, EUR), result.annualPremium());
+        assertEquals(result.annualPremium(), ratingService.calculatePremium(type, value));
+    }
+
     @BeforeEach
     void setUp() {
-        MarketConfiguration configuration = new MarketConfiguration(
+        configuration = new MarketConfiguration(
                 new MarketConfigurationId("EXERCISE_EUR", 1),
                 1,
                 EUR,

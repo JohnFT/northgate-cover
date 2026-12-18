@@ -3,13 +3,14 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import type { Subscription } from 'rxjs';
+import { type Subscription, Subject, EMPTY, of, timer, switchMap, catchError } from 'rxjs';
 import { BUSINESS_TYPES, type BusinessType } from '@shared/contracts/common.contract';
 import {
   QUOTE_MARKET,
   type CreateQuoteRequest,
   type QuoteCommandResult,
   type QuoteView,
+  type QuoteSimulation,
 } from '@shared/contracts/quote.contract';
 import { AuthService } from '../../core/auth/auth.service';
 import { fill, FORMAT_PIPES } from '../../core/content/format.pipes';
@@ -81,7 +82,7 @@ export class NewQuote {
   });
   protected readonly amountValid = computed(() => {
     const n = this.draft().insuredValue;
-    return n !== null && n >= this.market.min && n <= this.market.max;
+    return n !== null && n >= this.limits().min && n <= this.limits().max;
   });
   protected readonly dateValid = computed(() => {
     const date = this.draft().startDate;
@@ -98,7 +99,155 @@ export class NewQuote {
     );
   });
   private readonly source = inject(ActivatedRoute).snapshot.queryParams['from'];
+  protected readonly result = signal<QuoteSimulation | null>(null);
+  protected readonly limits = signal<{ min: number; max: number }>(QUOTE_MARKET);
+  protected readonly values = signal<number[]>([]);
+  protected readonly selected = signal(1);
+  protected readonly letters = ['A', 'B', 'C'];
+  protected readonly budget = signal<number | null>(null);
+  protected readonly minimum = signal<number | null>(null);
+  protected readonly simulationFailed = signal(false);
+  protected readonly invalidValues = computed(() =>
+    this.values().some(
+      (n) => !Number.isFinite(n) || n < this.limits().min || n > this.limits().max,
+    ),
+  );
+  private readonly requests = new Subject<number | null>();
+  protected readonly suggested = computed(() => {
+    const options = this.result()?.options.slice(0, 3) ?? [];
+    return options.reduce(
+      (best, o, i) =>
+        o.insuredValue >= (this.minimum() ?? 0) &&
+        o.annualPremium <= (this.budget() ?? Infinity) &&
+        (best < 0 || o.insuredValue > options[best].insuredValue)
+          ? i
+          : best,
+      -1,
+    );
+  });
+  protected readonly chart = computed(() => {
+    const result = this.result();
+    if (!result) return null;
+    const data = [...result.options].sort((a, b) => a.insuredValue - b.insuredValue);
+    const low = Math.min(data[0].insuredValue, result.riskLoadingThreshold);
+    const high = Math.max(data[data.length - 1].insuredValue, result.riskLoadingThreshold, low + 1);
+    const top = Math.max(1, ...data.map((o) => o.annualPremium)) * 1.15;
+    const x = (n: number) => 60 + (310 * (n - low)) / (high - low);
+    const y = (n: number) => 195 - (145 * n) / top;
+    const ticks = Array.from({ length: 5 }, (_, i) => ({
+      x: low + ((high - low) * i) / 4,
+      y: (top * i) / 4,
+    }));
+    return {
+      data,
+      x,
+      y,
+      ticks,
+      // Stagger nearby labels, including identical options at the market limits.
+      offsets: result.options.slice(0, 3).map((o, i) => {
+        const close = result.options
+          .slice(0, i)
+          .filter((other) => Math.abs(x(other.insuredValue) - x(o.insuredValue)) < 22).length;
+        return (y(o.annualPremium) < 105 ? 1 : -1) * (18 + close * 22);
+      }),
+      line: data.map((o) => x(o.insuredValue) + ',' + y(o.annualPremium)).join(' '),
+    };
+  });
+  private readonly formats = computed(() =>
+    [false, true].map(
+      (compact) =>
+        new Intl.NumberFormat(this.content()?.format.locale, {
+          style: 'currency',
+          currency: this.result()?.currency ?? this.market.currency,
+          notation: compact ? 'compact' : 'standard',
+          minimumFractionDigits: 0,
+          maximumFractionDigits: compact ? 1 : 2,
+        }),
+    ),
+  );
+  protected money(n: number, compact = false) {
+    return this.formats()[compact ? 1 : 0].format(n);
+  }
+  protected rate(factor: number) {
+    return Number(((factor - 1) * 100).toFixed(4));
+  }
+  protected optional(n: number) {
+    return Number.isFinite(n) ? n : null;
+  }
+  protected updateOption(i: number, n: number) {
+    this.values.update((old) => old.map((v, j) => (j === i ? n : v)));
+    this.recalculate(400);
+  }
+  protected recalculate(delay = 0) {
+    this.result.set(null);
+    this.simulationFailed.set(false);
+    this.requests.next(this.invalidValues() ? null : delay);
+  }
+  private simulate() {
+    const { min, max } = this.limits();
+    const values = this.values();
+    const start = Math.max(min, Math.floor(Math.min(...values) / 2));
+    const points = Array.from({ length: 12 }, (_, i) =>
+      Math.round(start + ((max - start) * i) / 11),
+    );
+    return this.http
+      .post<QuoteSimulation>('/api/quotes/simulations', {
+        businessType: this.draft().businessType,
+        insuredValues: [...values, ...points],
+      })
+      .pipe(
+        catchError(() => {
+          this.simulationFailed.set(true);
+          return EMPTY;
+        }),
+      );
+  }
+  private originalValue = 0;
+  protected compare() {
+    const { min, max } = this.limits();
+    const value = this.draft().insuredValue ?? min;
+    this.originalValue = value;
+    this.values.set(
+      [0.8, 1, 1.2].map((m) =>
+        Math.max(min, Math.min(max, Math.round((value * m) / 10000) * 10000)),
+      ),
+    );
+    this.selected.set(1);
+    this.step.set(3);
+    this.recalculate();
+  }
+  protected back() {
+    if (this.step() === 4) {
+      this.step.set(3);
+      if (!this.result()) this.recalculate();
+      return;
+    }
+    this.requests.next(null);
+    this.step.update((s) => s - 1);
+  }
+  protected reviewSelection(skip = false) {
+    const option = this.result()?.options[this.selected()];
+    if (!skip && !option) return;
+    this.requests.next(null);
+    this.change('insuredValue', skip ? this.originalValue : option!.insuredValue);
+    this.step.set(4);
+  }
+
   constructor() {
+    this.requests
+      .pipe(
+        switchMap((delay) =>
+          delay === null
+            ? EMPTY
+            : (delay ? timer(delay) : of(0)).pipe(switchMap(() => this.simulate())),
+        ),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe((result) => {
+        this.result.set(result);
+        this.limits.set({ min: result.minimumInsuredValue, max: result.maximumInsuredValue });
+      });
+
     const now = new Date();
     const day = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
     this.today = iso(day);
@@ -176,8 +325,9 @@ export class NewQuote {
   }
   protected advance() {
     if (this.step() === 1 && this.businessValid()) this.step.set(2);
-    else if (this.step() === 2 && this.amountValid() && this.dateValid()) this.step.set(3);
-    else if (this.step() === 3) this.submit();
+    else if (this.step() === 2 && this.amountValid() && this.dateValid()) this.compare();
+    else if (this.step() === 3) this.reviewSelection();
+    else if (this.step() === 4) this.submit();
   }
 
   private submit() {
@@ -204,7 +354,7 @@ export class NewQuote {
         next: (result) => {
           this.saved.set(result);
           this.busy.set(false);
-          this.step.set(4);
+          this.step.set(5);
           this.refresh();
         },
         error: (e: HttpErrorResponse) => {
@@ -225,8 +375,8 @@ export class NewQuote {
       maximumFractionDigits: 0,
     });
     return fill(c.texts.wizard.range, {
-      min: money.format(this.market.min),
-      max: money.format(this.market.max),
+      min: money.format(this.limits().min),
+      max: money.format(this.limits().max),
     });
   });
   protected remaining(expires: string) {
@@ -272,6 +422,9 @@ export class NewQuote {
     this.failure.set(null);
     this.detail.set('');
     this.keys.clear();
+    this.budget.set(null);
+    this.minimum.set(null);
+    this.result.set(null);
     this.dirty = false;
     this.saved.set(null);
     this.quote.set(null);

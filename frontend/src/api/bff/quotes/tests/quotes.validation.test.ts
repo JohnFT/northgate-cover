@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { parse } from '../../core/middlewares';
 import { idempotencyKeyHeader } from '../../core/schemas';
 import { BffError } from '../../shared/errors';
-import { createQuoteBody, quoteIdParam, quoteSearchQuery } from '../validators/quotes.validation';
+import {
+  simulationBody,
+  createQuoteBody,
+  quoteIdParam,
+  quoteSearchQuery,
+} from '../validators/quotes.validation';
 
 const validQuote = {
   businessName: 'Trattoria Roma',
@@ -93,4 +98,13 @@ describe('quote validators', () => {
     rejected(() => parse(quoteIdParam, 'not-a-uuid'));
     rejected(() => parse(idempotencyKeyHeader, undefined));
   });
+});
+
+it('validates simulation type, bounds and finite positive amounts', () => {
+  const body = { businessType: 'OFFICE', insuredValues: Array(20).fill(10000) };
+  expect(parse(simulationBody, { ...body, premium: 999 })).toEqual(body);
+  expect(simulationBody.safeParse({ ...body, businessType: 'INVALID' }).success).toBe(false);
+  for (const insuredValues of [[], Array(21).fill(1), [Infinity], [NaN], [-1], [0], ['10000']]) {
+    expect(simulationBody.safeParse({ ...body, insuredValues }).success).toBe(false);
+  }
 });

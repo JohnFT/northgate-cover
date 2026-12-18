@@ -26,6 +26,7 @@ import com.northgate.insurance.shared.interfaces.DomainEventInterface;
 import com.northgate.insurance.user.api.models.UserId;
 
 public class Quote {
+    public static final int START_DATE_WINDOW_DAYS = 60;
 
     private final QuoteId id;
     private final BusinessInformation businessInformation;
@@ -196,9 +197,9 @@ public class Quote {
     }
 
     private static void validateStartDate(LocalDate startDate, LocalDate today) {
-        if (startDate.isBefore(today) || startDate.isAfter(today.plusDays(60))) {
+        if (startDate.isBefore(today) || startDate.isAfter(today.plusDays(START_DATE_WINDOW_DAYS))) {
             throw new BusinessException(ErrorCode.INVALID_START_DATE,
-                    "Start date must be between today and next 60 days");
+                    "Start date must be between today and next " + START_DATE_WINDOW_DAYS + " days");
         }
     }
 

@@ -3,7 +3,6 @@ package com.northgate.insurance.quotation.internal.application.commands.createqu
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Map;
 import java.util.Objects;
 
 import com.northgate.insurance.identity.api.interfaces.AuthorizationServiceInterface;
@@ -19,8 +18,6 @@ import com.northgate.insurance.rating.api.interfaces.RatingServiceInterface;
 import com.northgate.insurance.rating.api.models.InsuredValue;
 import com.northgate.insurance.shared.events.EventProcessingContext;
 import com.northgate.insurance.shared.events.EventProcessorInterface;
-import com.northgate.insurance.shared.exceptions.BusinessException;
-import com.northgate.insurance.shared.exceptions.ErrorCode;
 
 import jakarta.transaction.Transactional;
 
@@ -89,19 +86,7 @@ public class CreateQuoteCommandHandler {
 
                 var rawInsuredValue = command.insuredValue();
 
-                if (rawInsuredValue.compareTo(
-                                marketConfiguration.minimumInsuredValue()) < 0
-                                || rawInsuredValue.compareTo(
-                                                marketConfiguration.maximumInsuredValue()) > 0) {
-
-                        throw new BusinessException(
-                                        ErrorCode.INVALID_INSURED_VALUE,
-                                        "Insured value is outside market limits",
-                                        Map.of(
-                                                        "minimum", marketConfiguration.minimumInsuredValue(),
-                                                        "maximum", marketConfiguration.maximumInsuredValue(),
-                                                        "currency", marketConfiguration.currency().getCurrencyCode()));
-                }
+                marketConfiguration.validateInsuredValue(rawInsuredValue);
 
                 var insuredValue = InsuredValue.of(
                                 rawInsuredValue,

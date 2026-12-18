@@ -9,6 +9,7 @@ import com.northgate.insurance.rating.api.interfaces.RatingServiceInterface;
 import com.northgate.insurance.rating.api.models.BusinessType;
 import com.northgate.insurance.rating.api.models.InsuredValue;
 import com.northgate.insurance.rating.api.models.MarketConfiguration;
+import com.northgate.insurance.rating.api.models.PremiumBreakdown;
 import com.northgate.insurance.shared.Money;
 import com.northgate.insurance.shared.exceptions.BusinessException;
 import com.northgate.insurance.shared.exceptions.ErrorCode;
@@ -44,6 +45,12 @@ public class RatingService implements RatingServiceInterface {
             InsuredValue insuredValue,
             MarketConfiguration market) {
 
+        return calculatePremiumBreakdown(businessType, insuredValue, market).annualPremium();
+    }
+
+    @Override
+    public PremiumBreakdown calculatePremiumBreakdown(BusinessType businessType,
+            InsuredValue insuredValue, MarketConfiguration market) {
         Objects.requireNonNull(
                 businessType,
                 "Business type is required");
@@ -60,29 +67,16 @@ public class RatingService implements RatingServiceInterface {
                 insuredValue,
                 market);
 
-        validateInsuredValue(
-                insuredValue,
-                market);
+        market.validateInsuredValue(insuredValue.amount());
 
         var rate = market.rateFor(businessType);
 
-        var premium = insuredValue.amount()
-                .divide(RATING_UNIT)
-                .multiply(rate);
-
-        if (insuredValue.amount().compareTo(
-                market.riskLoadingThreshold()) > 0) {
-
-            premium = premium.multiply(
-                    market.riskLoadingFactor());
-        }
-
-        premium = premium.max(
-                market.minimumPremium());
-
-        return new Money(
-                premium,
-                market.currency());
+        var base = insuredValue.amount().divide(RATING_UNIT).multiply(rate);
+        boolean applied = insuredValue.amount().compareTo(market.riskLoadingThreshold()) > 0;
+        var loaded = applied ? base.multiply(market.riskLoadingFactor()) : base;
+        var premium = loaded.max(market.minimumPremium());
+        return new PremiumBreakdown(base, loaded.subtract(base), premium.subtract(loaded),
+                new Money(premium, market.currency()), applied);
     }
 
     private void validateCurrency(
@@ -100,30 +94,6 @@ public class RatingService implements RatingServiceInterface {
                             market.currency().getCurrencyCode(),
                             "actualCurrency",
                             insuredValue.currency().getCurrencyCode()));
-        }
-    }
-
-    private void validateInsuredValue(
-            InsuredValue insuredValue,
-            MarketConfiguration market) {
-
-        var amount = insuredValue.amount();
-
-        if (amount.compareTo(
-                market.minimumInsuredValue()) < 0
-                || amount.compareTo(
-                        market.maximumInsuredValue()) > 0) {
-
-            throw new BusinessException(
-                    ErrorCode.INVALID_INSURED_VALUE,
-                    "Insured value is outside market limits",
-                    Map.of(
-                            "minimum",
-                            market.minimumInsuredValue(),
-                            "maximum",
-                            market.maximumInsuredValue(),
-                            "currency",
-                            market.currency().getCurrencyCode()));
         }
     }
 }

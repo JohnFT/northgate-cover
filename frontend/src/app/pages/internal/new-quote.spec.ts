@@ -58,6 +58,9 @@ async function render(permissions: string[] = [], from?: string) {
     type('insuredValue', '10000');
     type('startDate', input('startDate').min);
     click('Continue');
+    const simulation = http.expectOne(path + '/simulations');
+    click('Skip simulation');
+    expect(simulation.cancelled).toBe(true);
     expect(next().disabled).toBe(true);
     type('reason', ' Request ');
   };
@@ -107,13 +110,16 @@ it('gates each step, preserves edits, and prompts only after changes', async () 
   }
   type('startDate', input('startDate').max);
   click('Continue');
+  click('Skip simulation');
   type('reason', 'note');
+  click('Back');
   click('Back');
   expect(input('insuredValue').value).toBe('2000000');
   click('Back');
   expect(input('businessName').value).toBe(' Studio ');
   click('Continue');
   click('Continue');
+  click('Skip simulation');
   expect(input('reason').value).toBe('note');
 });
 
@@ -248,4 +254,68 @@ it('renders the initial heading and resets the live summary and draft', async ()
   expect(summary()).toContain('Not completed');
   expect(input('businessName').value).toBe('');
   expect(page.canLeave()).toBe(true);
+});
+
+it('compares server results and applies the selected value independently of the suggestion', async () => {
+  const { coverage, type, input, click, http, detect, root, submit } = await render();
+  coverage();
+  type('insuredValue', '500000');
+  type('startDate', input('startDate').min);
+  click('Continue');
+  const request = http.expectOne(path + '/simulations');
+  expect(request.request.headers.has('Idempotency-Key')).toBe(false);
+  expect(request.request.body.insuredValues.slice(0, 3)).toEqual([400000, 500000, 600000]);
+  expect(request.request.body.insuredValues).toHaveLength(15);
+  request.flush({
+    currency: 'EUR',
+    minimumInsuredValue: 10000,
+    maximumInsuredValue: 2000000,
+    riskLoadingThreshold: 500000,
+    riskLoadingFactor: 1.1,
+    options: [400000, 500000, 600000].map((insuredValue, i) => ({
+      insuredValue,
+      annualPremium: [800, 901, 1200][i],
+      basePremium: 800,
+      riskLoading: 0,
+      minimumPremiumAdjustment: 0,
+      manualReviewRequired: i === 2,
+    })),
+  });
+  detect();
+  type('budget', '1000');
+  type('minimum', '400000');
+  expect(root.textContent).toContain('Suggested option B');
+  expect(root.querySelector('svg[role=img]')).toBeTruthy();
+  expect(root.textContent).toContain('901');
+  type('minimum', '600000');
+  expect(root.textContent).toContain('No option meets');
+  input('option').click();
+  detect();
+  click('Continue to review');
+  expect(root.textContent).toContain('400,000');
+  type('reason', 'Request');
+  expect(submit().request.body.insuredValue).toBe(400000);
+});
+
+it('cancels stale simulations, retries errors and skips without changing coverage', async () => {
+  const { coverage, type, input, click, http, detect, root, submit } = await render();
+  coverage();
+  type('insuredValue', '455555');
+  type('startDate', input('startDate').min);
+  click('Continue');
+  const pending = http.expectOne(path + '/simulations');
+  type('optionA', '250000');
+  expect(pending.cancelled).toBe(true);
+  click('Recalculate');
+  const updated = http.expectOne(path + '/simulations');
+  expect(updated.request.body.insuredValues[0]).toBe(250000);
+  updated.flush({}, { status: 503, statusText: 'Unavailable' });
+  detect();
+  expect(root.querySelector('[role=alert]')).toBeTruthy();
+  click('Retry');
+  const retry = http.expectOne(path + '/simulations');
+  click('Skip simulation');
+  expect(retry.cancelled).toBe(true);
+  type('reason', 'Request');
+  expect(submit().request.body.insuredValue).toBe(455555);
 });
