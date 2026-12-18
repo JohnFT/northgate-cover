@@ -1,13 +1,20 @@
 # Tests
 
-Los tests automáticos viven junto al código de cada módulo, donde Gradle y Angular los buscan por convención. Moverlos aquí obligaría a reconfigurar ambos builds sin ganar nada. Esta carpeta los indexa y reúne las pruebas manuales.
+The automated tests live next to the code of each module, where Gradle and
+Angular look for them by convention. Moving them here would mean reconfiguring
+both builds for no gain. This folder indexes them and holds the manual tests.
 
-| Suite | Ubicación | Qué cubre | Cómo ejecutar (desde la raíz) |
+| Suite | Location | What it covers | How to run (from the root) |
 | --- | --- | --- | --- |
-| Backend (JUnit, Testcontainers) | [`src/backend/src/test/java`](../src/backend/src/test/java/com/northgate/insurance/) | Dominio (tarificación, prorrateo, cotización, póliza), API HTTP, idempotencia, proyecciones, arquitectura y flujos completos (`e2e/`) | `(cd prueba/src/backend && ./gradlew test)` |
-| BFF (Vitest) | `src/frontend/src/api/**/tests` | Validación, formato de errores, sesión, CSRF y proxy de cotizaciones y pólizas | `(cd prueba/src/frontend && npm run test:bff)` |
-| Angular (Vitest) | `src/frontend/src/app/**/*.spec.ts` | Componentes y servicios de la SPA | `(cd prueba/src/frontend && npm test)` |
-| Humo de la vista previa | [`preview/check.mjs`](../../preview/check.mjs) | Acceso, consultas, SSR y cierre de sesión contra la vista previa en marcha | `node preview/check.mjs` |
-| Manuales | [casos-manuales.md](casos-manuales.md) | Recorridos en el navegador con resultado esperado | Con `./preview.sh` |
+| Main backend (JUnit, Testcontainers) | [`src/backend/src/test/java`](../src/backend/src/test/java/com/northgate/insurance/) | Domain (rating, proration, quote, policy), HTTP API, idempotency, projections, messaging, sync, module boundaries and full flows (`e2e/`) | `(cd prueba/src/backend && ./gradlew test)` |
+| Simple backend (JUnit, Testcontainers) | [`src/simple-backend/src/test/java`](../src/simple-backend/src/test/java/) | Business rules, full HTTP flow checked against the main backend's OpenAPI (`ApiFlowTest`), sync, folder rules (`ArchitectureTest`) | `(cd prueba/src/simple-backend && ./gradlew test)` |
+| BFF (Vitest) | `src/frontend/src/api/**/tests` | Validation, error format, session, CSRF, API version and the quote, policy, market and operations proxies | `(cd prueba/src/frontend && npm run test:bff)` |
+| Angular (Vitest) | `src/frontend/src/app/**/*.spec.ts` | SPA components, stores and services | `(cd prueba/src/frontend && npm test)` |
+| Preview smoke test | [`preview/check.mjs`](../../preview/check.mjs) | Sign-in, queries, SSR and sign-out against the running preview | `node preview/check.mjs` |
+| Preview sync test | [`preview/sync-check.mjs`](../../preview/sync-check.mjs) | A policy created in each backend reaches the other and can be endorsed there | `node preview/sync-check.mjs` |
+| Manual | [casos-manuales.md](casos-manuales.md) | Browser walkthroughs with the expected result | With `./preview.sh` |
 
-Los tests del backend y del BFF que usan Testcontainers necesitan Docker; la configuración de Colima está en el [README principal](../../README.md#tests). La correspondencia entre criterios de aceptación y tests está en [criterios-aceptacion.md](../especificacion/criterios-aceptacion.md).
+The backend and BFF tests that use Testcontainers need Docker; the Colima setup
+is in the [main README](../../README.md#testing). The mapping between
+acceptance criteria and tests is in
+[criterios-aceptacion.md](../especificacion/criterios-aceptacion.md).

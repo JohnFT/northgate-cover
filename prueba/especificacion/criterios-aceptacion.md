@@ -1,36 +1,39 @@
-# Criterios de aceptación
+# Acceptance criteria
 
-Se usa la [numeración de alcance](alcance.md). Salvo indicación contraria, el mercado es EUR v1. Cada fila se lee como «Dado / Cuando / Entonces». Los enlaces identifican pruebas existentes, sin presuponer su ejecución.
+IDs follow the [scope](alcance.md). Unless stated otherwise, the market is EUR
+v1. Each row reads as "Given / When / Then". The links point to the tests that
+cover each row (main backend and BFF; the simple backend runs the same flows in
+`ApiFlowTest` against the same OpenAPI contract).
 
-| ID | Dado | Cuando | Entonces | Evidencia |
+| ID | Given | When | Then | Evidence |
 |---|---|---|---|---|
-| R01.1 | Restaurante asegurado por 100.000 EUR | Se cotiza | La prima anual es 340,00 EUR | [Ciclo][c] |
-| R01.2 | Oficina asegurada por 10.000 EUR | Se calcula la prima | Se aplica el mínimo de 150,00 EUR | [Tarifa][t] |
-| R01.3 | Oficina asegurada por 125.012,50 EUR | Se redondea 150,015 con HALF_UP | Se obtienen 150,02 EUR | [Tarifa][t] |
-| R02.1 | Varias cotizaciones proyectadas | Se recorren las páginas tras reconstruir las vistas | Se conservan el orden y el total exacto | [Consultas][q] |
-| R02.2 | Una póliza existente | Se pide el detalle por ID y sus movimientos | El BFF devuelve las versiones y los movimientos correspondientes | [Pólizas BFF][p] |
-| R03.1 | Una cotización vigente habilitada | Se emite y se intenta otra emisión con clave nueva | La primera crea la póliza y la segunda devuelve 409 POLICY_ALREADY_EXISTS | [Ciclo][c] |
-| R03.2 | Una cotización abierta | El reloj alcanza expiredAt | La consulta devuelve EXPIRED | [Proyección][v] |
-| R03.3 | Una cotización vencida | Se intenta emitir | Se rechaza con QUOTE_EXPIRED | [Cotización][qa] |
-| R03.4 | Inicio el 01/03/2023 | Se calcula el término anual | Termina el 29/02/2024 inclusive y suma 366 días | [Prorrateo][pr] |
-| R04.1 | Póliza activa de restaurante por 100.000 EUR | Se endosa a 150.000 EUR | Se devuelve 201, el impacto es positivo y se ven dos versiones | [Ciclo][c], [Pólizas BFF][p] |
-| R04.2 | Prima que sube de 340 a 510 EUR y quedan 183 de 366 días | Se aplica el endoso | El ajuste es +85,00 EUR | [Prorrateo][pr] |
-| R04.3 | Póliza con un endoso programado (aún no vigente) | Se intenta otro endoso o su simulación, con cualquier fecha | Se devuelve 409 ENDORSEMENT_ALREADY_SCHEDULED | [Póliza][d], [Simulación][ps] |
-| R04.4 | Póliza con un endoso programado | Se anula antes de su fecha efectiva | La versión queda anulada y no entra en vigor, un movimiento ENDORSEMENT_REVERSAL compensa el ajuste y se admite un endoso nuevo | [Ciclo][c], [Póliza][d] |
-| R05.1 | Prima anual de 340 EUR y término del 01/03/2023 al 29/02/2024 | Se cancela con efecto el 01/09/2023 | Quedan 182 días y el impacto es −169,07 EUR | [Prorrateo][pr] |
-| R05.2 | Póliza activa | Se programa una cancelación y se retira antes de su efecto | El impacto inicial es negativo y la póliza vuelve a ACTIVE | [Ciclo][c], [Pólizas BFF][p] |
-| R04.S | Póliza activa | POST /api/policies/{id}/endorsements/simulation | Anticipa el impacto sin cambiar la póliza ni el libro | [Simulación][ps] |
-| R05.S | Póliza activa | POST /api/policies/{id}/cancel/simulation | Anticipa el reembolso sin cambiar la póliza ni el libro | [Simulación][ps] |
-| R05.3 | Cancelación programada | Se intenta retirar en la fecha efectiva | El dominio rechaza el retiro | [Póliza][d] |
-| R06.1 | Emisión por 340 EUR seguida de endoso, cancelación y retiro | Se consulta el historial | Hay cuatro movimientos y la prima neta equivale a 340 EUR más el ajuste del endoso | [Ciclo][c] |
-| R07.1 | Umbral de 500.000 EUR | Se cotizan 500.000 y 500.001 EUR | La primera queda NOT_REQUIRED y la segunda PENDING | [Cotización][qa] |
-| R07.2 | Una nueva versión eleva el umbral a 550.000 EUR | Se cotizan 500.001 EUR antes y después del cambio | La anterior conserva PENDING y la nueva queda NOT_REQUIRED | [Cotización][qa] |
-| R07.3 | Oficina por 600.000 EUR | Se intenta emitir antes y después de aprobar | Primero se obtiene 409 QUOTE_REVIEW_REQUIRED y después 201 con prima de 792,00 EUR | [Ciclo][c] |
-| R07.4 | Cotización rechazada | Se intenta emitir | No se crea póliza | [Cotización][qa] |
-| NFR1.1 | Evento con identificador de correlación | El consumidor registra el procesamiento | El registro conserva el mismo correlationId | [Eventos][e] |
-| NFR1.2 | Dos solicitudes concurrentes con la misma clave y contenido | Se crea la cotización | Se registra una sola cotización y se reproduce la respuesta | [Concurrencia][i], [Cotizaciones BFF][b] |
-| NFR2.1 | Página negativa o ID de cotización inexistente | Se consulta la API | Devuelve 400 VALIDATION_ERROR o 404 QUOTE_NOT_FOUND con correlationId | [Consultas][q] |
-| NFR2.2 | Campos inválidos en el cuerpo | El BFF valida la cotización | Problem Details identifica los campos en errors[] | [Cotizaciones BFF][b] |
+| R01.1 | A restaurant insured for 100,000 EUR | It is quoted | The annual premium is 340.00 EUR | [Lifecycle][c] |
+| R01.2 | An office insured for 10,000 EUR | The premium is calculated | The 150.00 EUR minimum applies | [Rating][t] |
+| R01.3 | An office insured for 125,012.50 EUR | 150.015 is rounded with HALF_UP | The result is 150.02 EUR | [Rating][t] |
+| R02.1 | Several projected quotes | Pages are walked after rebuilding the views | Order and exact total are kept | [Queries][q] |
+| R02.2 | An existing policy | Its detail and movements are requested by id | The BFF returns the matching versions and movements | [Policies BFF][p] |
+| R03.1 | A valid, enabled quote | It is issued, then issued again with a new key | The first creates the policy and the second returns 409 POLICY_ALREADY_EXISTS | [Lifecycle][c] |
+| R03.2 | An open quote | The clock reaches expiredAt | The query returns EXPIRED | [Projection][v] |
+| R03.3 | An expired quote | Issuing is attempted | It is rejected with QUOTE_EXPIRED | [Quote][qa] |
+| R03.4 | Start on 2023-03-01 | The annual term is calculated | It ends on 2024-02-29 inclusive and has 366 days | [Proration][pr] |
+| R04.1 | An active restaurant policy for 100,000 EUR | It is endorsed to 150,000 EUR | 201 is returned, the impact is positive and two versions are shown | [Lifecycle][c], [Policies BFF][p] |
+| R04.2 | Premium rising from 340 to 510 EUR with 183 of 366 days left | The endorsement is applied | The adjustment is +85.00 EUR | [Proration][pr] |
+| R04.3 | A policy with a scheduled (not yet effective) endorsement | Another endorsement or its simulation is attempted, with any date | 409 ENDORSEMENT_ALREADY_SCHEDULED is returned | [Policy][d], [Simulation][ps] |
+| R04.4 | A policy with a scheduled endorsement | It is withdrawn before its effective date | The version is marked withdrawn and never takes effect, an ENDORSEMENT_REVERSAL movement offsets the adjustment, and a new endorsement is allowed | [Lifecycle][c], [Policy][d] |
+| R04.S | An active policy | POST /api/policies/{id}/endorsements/simulation | The impact is shown without changing the policy or the ledger | [Simulation][ps] |
+| R05.1 | Annual premium of 340 EUR and term from 2023-03-01 to 2024-02-29 | It is cancelled effective 2023-09-01 | 182 days remain and the impact is −169.07 EUR | [Proration][pr] |
+| R05.2 | An active policy | A cancellation is scheduled and withdrawn before it takes effect | The first impact is negative and the policy is ACTIVE again | [Lifecycle][c], [Policies BFF][p] |
+| R05.3 | A scheduled cancellation | Withdrawal is attempted on the effective date | The domain rejects the withdrawal | [Policy][d] |
+| R05.S | An active policy | POST /api/policies/{id}/cancel/simulation | The refund is shown without changing the policy or the ledger | [Simulation][ps] |
+| R06.1 | Issue for 340 EUR followed by an endorsement, a cancellation and its withdrawal | The history is requested | There are four movements and the net premium equals 340 EUR plus the endorsement adjustment | [Lifecycle][c] |
+| R07.1 | A 500,000 EUR threshold | 500,000 and 500,001 EUR are quoted | The first is NOT_REQUIRED and the second PENDING | [Quote][qa] |
+| R07.2 | A new version raises the threshold to 550,000 EUR | 500,001 EUR is quoted before and after the change | The earlier quote stays PENDING and the new one is NOT_REQUIRED | [Quote][qa] |
+| R07.3 | An office for 600,000 EUR | Issuing is attempted before and after approval | First 409 QUOTE_REVIEW_REQUIRED, then 201 with a 792.00 EUR premium | [Lifecycle][c] |
+| R07.4 | A rejected quote | Issuing is attempted | No policy is created | [Quote][qa] |
+| NFR1.1 | An event with a correlation id | The consumer records the processing | The record keeps the same correlationId | [Events][e] |
+| NFR1.2 | Two concurrent requests with the same key and content | The quote is created | Only one quote is stored and the response is replayed | [Concurrency][i], [Quotes BFF][b] |
+| NFR2.1 | A negative page or an unknown quote id | The API is called | It returns 400 VALIDATION_ERROR or 404 QUOTE_NOT_FOUND with a correlationId | [Queries][q] |
+| NFR2.2 | Invalid fields in the body | The BFF validates the quote | Problem Details lists the fields in errors[] | [Quotes BFF][b] |
 
 [c]: ../src/backend/src/test/java/com/northgate/insurance/e2e/PolicyLifecycleEndToEndTest.java
 [t]: ../src/backend/src/test/java/com/northgate/insurance/rating/internal/domain/service/RatingServiceTest.java
@@ -41,7 +44,6 @@ Se usa la [numeración de alcance](alcance.md). Salvo indicación contraria, el 
 [i]: ../src/backend/src/test/java/com/northgate/insurance/api/IdempotentCommandConcurrencyTest.java
 [p]: ../src/frontend/src/api/bff/policies/tests/policies.test.ts
 [b]: ../src/frontend/src/api/bff/quotes/tests/quotes.test.ts
-
 [qa]: ../src/backend/src/test/java/com/northgate/insurance/quotation/internal/domain/aggregates/QuoteAcceptanceTest.java
 [pr]: ../src/backend/src/test/java/com/northgate/insurance/policy/internal/domain/services/ProrationTest.java
 [ps]: ../src/backend/src/test/java/com/northgate/insurance/e2e/PolicySimulationTest.java

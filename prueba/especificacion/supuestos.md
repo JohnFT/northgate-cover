@@ -1,9 +1,40 @@
-# Supuestos y decisiones
+# Assumptions and decisions
 
-- **Importes.** En EUR se usa `BigDecimal` con dos decimales y `HALF_UP`. La prima base es valor asegurado × tarifa por mil / 1.000. Se aplica el factor de riesgo cuando corresponde y se respeta el mínimo de 150,00 EUR. Se evita redondear los cálculos intermedios. El prorrateo usa los decimales de la moneda.
-- **Reglas.** En [EXERCISE_EUR v1](../src/backend/src/main/resources/application.yml) el rango asegurado es de 10.000 a 2.000.000 EUR. Recargo (factor 1,10) y revisión son reglas separadas con umbrales de 500.000 EUR, ambos estrictos. Cambiar una regla exige registrar otra versión. La cotización conserva su configuración.
-- **Tiempo.** El reloj de plataforma usa UTC. La cotización usa instantes y vale desde la creación hasta antes de `expiredAt`, como máximo 30 días. La póliza usa fechas civiles inclusivas. El fin es `inicio.plusYears(1).minusDays(1)`.
-- **Prorrateo.** Sean D los días reales del término y R los días desde la fecha efectiva hasta el fin, incluidos ambos extremos. El endoso registra (prima anual nueva − anterior) × R / D. La cancelación registra −(prima anual × R / D). El retiro solo procede antes de la fecha efectiva y compensa el movimiento original. Véase [ProrationService](../src/backend/src/main/java/com/northgate/insurance/policy/internal/domain/services/ProrationService.java).
-- **Historial.** La póliza puede cambiar de estado. Un endoso añade una versión y conserva las anteriores. Solo puede haber un endoso pendiente (con fecha efectiva futura) a la vez, de modo que cada endoso se calcula sobre la versión vigente; el pendiente puede anularse antes de su fecha efectiva y queda en el historial como anulado. Los ajustes financieros se registran como movimientos nuevos. Las [proyecciones](../src/backend/docs/adr/0003-cqrs-projection-persistence.md) pueden tardar en reflejar un comando confirmado.
-- **Reintentos.** Los siete comandos de cotizaciones y pólizas requieren `Idempotency-Key` UUID v4. Se reutiliza para reintentar la misma operación y contenido. El servidor distingue actor, operación y clave, compara la huella SHA-256 del JSON canónico y vuelve a comprobar permisos antes de reproducir estado HTTP, cuerpo y Location. Retención predeterminada de 24 horas según el [ADR 0002](../src/backend/docs/adr/0002-http-idempotency.md).
-- **Errores.** El cliente interpreta el estado HTTP y el código estable de [Problem Details](contrato-fe-be.md#errores). El identificador de correlación permite rastrear el fallo.
+- **Amounts.** EUR uses `BigDecimal` with two decimals and `HALF_UP`. The base
+  premium is insured value × rate per thousand / 1,000. The risk factor is
+  applied when it applies and the 150.00 EUR minimum is respected.
+  Intermediate results are not rounded. Proration uses the currency's
+  decimals.
+- **Rules.** In [EXERCISE_EUR v1](../src/backend/src/main/resources/application.yml)
+  the insured range is 10,000 to 2,000,000 EUR. The loading (factor 1.10) and
+  the review are separate rules, both with a strict 500,000 EUR threshold.
+  Changing a rule requires a new market version (Markets page). A quote keeps
+  the configuration it was priced with.
+- **Time.** The platform clock uses UTC. A quote uses instants and is valid from
+  creation until just before `expiredAt`, for 30 days at most. A policy uses
+  inclusive calendar dates. The end is `start.plusYears(1).minusDays(1)`.
+- **Proration.** Let D be the actual days of the term and R the days from the
+  effective date to the end, both ends included. An endorsement records
+  (new annual premium − previous) × R / D. A cancellation records
+  −(annual premium × R / D). A withdrawal is only allowed before the effective
+  date and offsets the original movement. See
+  [ProrationService](../src/backend/src/main/java/com/northgate/insurance/policy/internal/domain/services/ProrationService.java).
+- **History.** A policy can change status. An endorsement adds a version and
+  keeps the previous ones. Only one endorsement can be pending (future
+  effective date) at a time, so each endorsement is calculated on the version
+  in force. The pending one can be withdrawn before its effective date and stays
+  in the history as withdrawn. Financial adjustments are recorded as new
+  movements. In the main backend the
+  [projections](../src/backend/docs/adr/0003-cqrs-projection-persistence.md)
+  may take a moment to show a committed command; the simple backend shows it at
+  once.
+- **Retries.** The quote and policy commands require an `Idempotency-Key`
+  (UUID v4). It is reused to retry the same operation with the same content.
+  The main backend scopes it by actor, operation and key, compares the SHA-256
+  fingerprint of the canonical JSON and checks permissions again before
+  replaying the HTTP status, body and `Location`. Default retention is 24 hours,
+  per [ADR 0002](../src/backend/docs/adr/0002-http-idempotency.md). The simple
+  backend accepts the header but does not store it.
+- **Errors.** The client reads the HTTP status and the stable code in the
+  [Problem Details](contrato-fe-be.md#errors). The correlation id lets you trace
+  the failure.

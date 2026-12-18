@@ -1,9 +1,16 @@
 # Simple backend
 
 The same business as `../backend` (quotes, risk review, issue, endorse, cancel,
-withdraw, movements, users) in a plain n-layer Spring Boot API: about 3.2k lines
-instead of 38.7k. It is an independent API on port 8081 with its own schema
-`simple` in the same PostgreSQL database.
+withdraw, movements, users, markets) in a plain n-layer Spring Boot API: about
+6.7k lines of Java instead of about 40k. It is an independent API on port 8081
+with its own schema `simple` in the same PostgreSQL database.
+
+**Where this fits.** The main backend shows an architecture built to scale
+(modules, CQRS, outbox). This one shows the same business as a plain monolith
+ordered by responsibility, with the same HTTP contract, so the BFF can use
+either one (`BFF_BACKEND=simple`). See
+[docs/ARCHITECTURE.md](../../../docs/ARCHITECTURE.md#2-why-two-backends) for the
+comparison and when to choose each.
 
 ## Structure
 
@@ -81,7 +88,8 @@ one. `ApiFlowTest` checks every answer against the main backend's OpenAPI
 - Endorsements do not reconcile later versions (no `ADJUSTMENT` movements).
 - No operations endpoints (outbox, projections): there is no read model to manage.
 - No own users: it shares the main backend's user tables.
-- Markets (EUR, USD, COP) come from `application.yml`.
+- Markets (EUR, USD, COP) are the main backend's tables
+  (`write_model.market_configurations`, `market_activations`), shared like the users.
 
 ## Run
 
@@ -110,9 +118,10 @@ All of them also under `/api/v1/...`.
 | POST | `/api/quotes/{id}/approve`, `/api/quotes/{id}/reject` | QUOTE_APPROVE, QUOTE_REJECT |
 | POST | `/api/quotes/{id}/issue` | POLICY_ISSUE |
 | GET | `/api/policies`, `/api/policies/{id}`, `/api/policies/{id}/movements` | POLICY_READ |
-| POST | `/api/policies/{id}/endorsements/simulation`, `/api/policies/{id}/endorsements` | POLICY_ENDORSE |
+| POST | `/api/policies/{id}/endorsements/simulation`, `/api/policies/{id}/endorsements`, `/api/policies/{id}/endorsements/{versionNumber}/withdraw` | POLICY_ENDORSE |
 | POST | `/api/policies/{id}/cancel/simulation`, `/api/policies/{id}/cancel` | POLICY_CANCEL |
 | POST | `/api/policies/{id}/cancellation/withdraw` | POLICY_WITHDRAW_CANCELLATION |
+| GET, POST, DELETE | `/api/markets`, `/api/markets/versions`, `/api/markets/periods`, `/api/markets/periods/{id}/end`, `/api/markets/periods/{id}` | MARKET_MANAGE |
 
 ## Tests
 

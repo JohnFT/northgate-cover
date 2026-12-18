@@ -1,105 +1,145 @@
-# Casos de prueba manuales
+# Manual test cases
 
-Se prueban en la vista previa aislada (`./preview.sh`, ver [PREVIEW.md](../../PREVIEW.md)), nunca contra la base de desarrollo.
+Run them in the isolated preview (`./preview.sh`, see
+[PREVIEW.md](../../PREVIEW.md)), never against the development database.
 
-- Aplicación: http://127.0.0.1:4201/login
-- Correos: http://127.0.0.1:8026 (Mailpit)
-- Usuario `admin` o `admin@northgate.test`. Contraseña: `grep '^PREVIEW_PASSWORD=' secrets/preview/.env`
+- Application: http://127.0.0.1:4201/login
+- Emails: http://127.0.0.1:8026 (Mailpit)
+- User `admin` or `admin@northgate.test`. Password:
+  `grep '^PREVIEW_PASSWORD=' secrets/preview/.env`
 
-Marca cada caso al probarlo. Si falla, anota qué viste y en qué paso.
+The UI starts in Spanish (default locale), so expected texts are quoted as they
+appear on screen in Spanish, with the meaning in parentheses where useful. Tick
+each case when tested. If one fails, write down what you saw and at which step.
 
-## 1. Idioma y textos desde el BFF
+## 1. Language and texts from the BFF
 
-| # | Pasos | Resultado esperado | ✔ |
+| # | Steps | Expected result | ✔ |
 |---|---|---|---|
-| 1.1 | Abre `/login` en una ventana privada | Textos en español; la pestaña dice "Iniciar sesión \| Northgate Cover" | |
-| 1.2 | En el selector de idioma (arriba a la derecha) elige English | Cambian los textos y el título de la pestaña, sin recargar la página | |
-| 1.3 | Recarga la página (F5) | Sigue en inglés: el servidor ya la pinta en inglés (cookie `ng-locale`) | |
-| 1.4 | Ver código fuente (Ctrl/Cmd+U) | El HTML ya trae los textos y `<html lang="en">` | |
-| 1.5 | Vuelve a Español | Todo vuelve a español | |
-| 1.6 | Panel derecho del login (pantalla ancha) | Sin cifras de negocio: control de acceso, sesiones y auditoría | |
+| 1.1 | Open `/login` in a private window | Texts in Spanish; the tab says "Iniciar sesión \| Northgate Cover" | |
+| 1.2 | In the language selector (top right) choose English | Texts and tab title change, without reloading the page | |
+| 1.3 | Reload the page (F5) | Still English: the server already renders it in English (`ng-locale` cookie) | |
+| 1.4 | View source (Ctrl/Cmd+U) | The HTML already contains the texts and `<html lang="en">` | |
+| 1.5 | Switch back to Español | Everything is Spanish again | |
+| 1.6 | Right panel of the login page (wide screen) | No business figures: access control, sessions and audit | |
 
-## 2. Inicio de sesión
+## 2. Sign-in
 
-| # | Pasos | Resultado esperado | ✔ |
+| # | Steps | Expected result | ✔ |
 |---|---|---|---|
-| 2.1 | Envía el formulario vacío | "Escribe tu usuario y tu contraseña." | |
-| 2.2 | Usuario `admin` con una contraseña incorrecta | Mensaje genérico de usuario o contraseña incorrectos | |
-| 2.3 | Entra con `admin@northgate.test` y la contraseña correcta | Entra al panel: "Hola, Northgate" | |
-| 2.4 | Cierra sesión y entra con `admin` | También entra | |
-| 2.5 | Con la sesión cerrada, abre `/quotes` | Te lleva a `/login` | |
+| 2.1 | Submit the empty form | "Escribe tu usuario y tu contraseña." (enter your username and password) | |
+| 2.2 | User `admin` with a wrong password | Generic wrong username or password message | |
+| 2.3 | Sign in with `admin@northgate.test` and the right password | Dashboard: "Hola, Northgate" | |
+| 2.4 | Sign out and sign in with `admin` | Also works | |
+| 2.5 | Signed out, open `/quotes` | Redirects to `/login` | |
 
-## 3. Olvidé mi contraseña
+## 3. Forgot password
 
-| # | Pasos | Resultado esperado | ✔ |
+| # | Steps | Expected result | ✔ |
 |---|---|---|---|
-| 3.1 | En el login, "¿Olvidaste tu contraseña?" → envía vacío | "Escribe tu usuario o tu correo." | |
-| 3.2 | Escribe `no-existe` y envía | El mismo mensaje de "revisa tu correo" que con una cuenta real; Mailpit no recibe nada | |
-| 3.3 | Escribe `admin` y envía | Mismo mensaje; en Mailpit llega un correo en español con una contraseña temporal y un enlace al login | |
-| 3.4 | Repite 3.3 antes de que pase un minuto | Mismo mensaje en pantalla; no llega un segundo correo | |
-| 3.5 | Entra con la contraseña de siempre (sin usar la temporal) | Sigue funcionando; cierra sesión | |
+| 3.1 | On the login page, "¿Olvidaste tu contraseña?" → submit empty | "Escribe tu usuario o tu correo." | |
+| 3.2 | Enter `no-existe` and submit | The same "check your email" message as with a real account; Mailpit receives nothing | |
+| 3.3 | Enter `admin` and submit | Same message; Mailpit receives a Spanish email with a temporary password and a link to the login | |
+| 3.4 | Repeat 3.3 within a minute | Same message on screen; no second email | |
+| 3.5 | Sign in with the usual password (not the temporary one) | Still works; sign out | |
 
-## 4. Cambio obligatorio tras la contraseña temporal
+## 4. Forced change after a temporary password
 
-| # | Pasos | Resultado esperado | ✔ |
+| # | Steps | Expected result | ✔ |
 |---|---|---|---|
-| 4.1 | Entra con `admin` y la contraseña temporal del correo | Te lleva a "Elige una contraseña nueva" | |
-| 4.2 | Intenta ir a `/`, `/quotes` o `/policies` en la barra de direcciones | Siempre vuelves a `/change-password` | |
-| 4.3 | Contraseña nueva de menos de 15 caracteres | "La contraseña nueva debe tener al menos 15 caracteres." | |
-| 4.4 | Confirmación distinta | "Las contraseñas nuevas no coinciden." | |
-| 4.5 | Contraseña temporal mal escrita (nueva válida) | "La contraseña actual no es correcta." | |
-| 4.6 | Todo correcto (anota la contraseña nueva) | Vuelves al login con "Tu contraseña se cambió…" | |
-| 4.7 | Entra con la contraseña nueva | Entras al panel con normalidad | |
-| 4.8 | Prueba la contraseña anterior y la temporal | Ninguna funciona | |
+| 4.1 | Sign in with `admin` and the temporary password from the email | Goes to "Elige una contraseña nueva" (choose a new password) | |
+| 4.2 | Try `/`, `/quotes` or `/policies` in the address bar | Always back to `/change-password` | |
+| 4.3 | New password shorter than 15 characters | "La contraseña nueva debe tener al menos 15 caracteres." | |
+| 4.4 | Confirmation does not match | "Las contraseñas nuevas no coinciden." | |
+| 4.5 | Temporary password mistyped (valid new one) | "La contraseña actual no es correcta." | |
+| 4.6 | Everything correct (write down the new password) | Back to the login with "Tu contraseña se cambió…" | |
+| 4.7 | Sign in with the new password | Dashboard as usual | |
+| 4.8 | Try the previous and the temporary password | Neither works | |
 
-> Desde aquí la contraseña del admin es la nueva, no la de `secrets/preview/.env`.
+> From here on the admin's password is the new one, not the one in `secrets/preview/.env`.
 
-## 5. Cambio voluntario de contraseña
+## 5. Voluntary password change
 
-| # | Pasos | Resultado esperado | ✔ |
+| # | Steps | Expected result | ✔ |
 |---|---|---|---|
-| 5.1 | En el menú lateral, "Cambiar contraseña" | Título "Cambia tu contraseña"; el primer campo es "Contraseña actual" | |
-| 5.2 | "Cerrar sesión" desde esa pantalla | Vuelves al login | |
-| 5.3 | (Opcional) Cámbiala otra vez | Igual que 4.6 y 4.7 | |
+| 5.1 | Side menu, "Cambiar contraseña" | Title "Cambia tu contraseña"; the first field is "Contraseña actual" | |
+| 5.2 | "Cerrar sesión" from that screen | Back to the login | |
+| 5.3 | (Optional) Change it again | Same as 4.6 and 4.7 | |
 
-## 6. Espacio de trabajo
+## 6. Workspace and quotes
 
-| # | Pasos | Resultado esperado | ✔ |
+| # | Steps | Expected result | ✔ |
 |---|---|---|---|
-| 6.1 | Panel recién instalado | Tarjetas en 0, "Ahora mismo no hay nada pendiente.", tablas vacías con su mensaje | |
-| 6.2 | "Nueva cotización": rellena negocio, tipo, valor, fecha (hoy a 60 días) y motivo | La etiqueta dice "Valor asegurado (EUR)"; al crear vuelves al panel con "Guardado. Actualizando…" y la cotización aparece | |
-| 6.3 | Cotizaciones: filtra por nombre, tipo y estado | La tabla filtra; estados y tipos en español | |
-| 6.4 | Abre el detalle de la cotización | Valores en euros con formato español (`250.000,00 €`), fechas tipo `1 mar 2026` | |
-| 6.5 | Cambia a English en el detalle | Mismos datos con formato inglés (`€250,000.00`, `1 Mar 2026`) | |
-| 6.6 | Si la cotización está lista para emitir, "Emitir póliza" con un motivo | Aparece en Pólizas y en el panel | |
-| 6.7 | Revisión de riesgos | Lista cotizaciones abiertas con revisión pendiente (o vacía) | |
+| 6.1 | Fresh dashboard | Cards at 0, "Ahora mismo no hay nada pendiente.", empty tables with their message | |
+| 6.2 | "Nueva cotización": fill business, type, value, date (today to 60 days) and reason | The label says "Valor asegurado (EUR)"; after creating you return to the dashboard with "Guardado. Actualizando…" and the quote appears | |
+| 6.3 | Quotes: filter by name, type and status | The table filters; statuses and types in Spanish | |
+| 6.4 | Open the quote detail | Amounts in euros in Spanish format (`250.000,00 €`), dates like `1 mar 2026` | |
+| 6.5 | Switch to English on the detail | Same data in English format (`€250,000.00`, `1 Mar 2026`) | |
+| 6.6 | If the quote is ready to issue, "Emitir póliza" with a reason | It appears in Policies and on the dashboard | |
 
-## 7. Crear usuarios
+## 7. Risk review (R07)
 
-Como `admin`, en el menú lateral "Crear usuario" (`/admin/users/new`).
-
-| # | Pasos | Resultado esperado | ✔ |
+| # | Steps | Expected result | ✔ |
 |---|---|---|---|
-| 7.1 | Abre la pantalla | Campos: Nombre, Apellidos, Usuario, Correo, Tipo de documento (Cédula de ciudadanía por defecto), Número de documento. Tres roles sin marcar; "0 de 24 permisos" | |
-| 7.2 | Elige Agente y luego Analista | Solo queda marcado uno; los permisos con ✓ cambian ("7 de 24" agente, "5 de 24" analista); el resumen muestra el rol elegido | |
-| 7.3 | "Crear usuario" con campos vacíos o sin rol | "Completa todos los campos y elige un rol." | |
-| 7.4 | Correo `sin-arroba` o usuario `con espacio` | "Revisa los datos: alguno no tiene el formato esperado." | |
-| 7.5 | Rellena todo (p. ej. usuario `ana.perez`, correo `ana@northgate.test`, Cédula de extranjería `10203040`), rol Agente, "Crear usuario" | "Usuario creado": puede entrar como `ana.perez` o su correo con su número de documento hasta dentro de 72 h (UTC) | |
-| 7.6 | "Crear otro usuario" y repite el mismo usuario, correo o número de documento | "Ya existe un usuario con ese usuario, correo o número de documento." | |
-| 7.7 | Cierra sesión y entra con `ana.perez` y `10203040` | Te lleva a "Cambia tu contraseña" | |
-| 7.8 | Cambia la contraseña y vuelve a entrar | Panel de agente: hay Cotizaciones y Pólizas, no hay "Crear usuario" ni "Revisión de riesgos" | |
-| 7.9 | Escribe a mano `/admin/users/new` con ese usuario | Te devuelve al panel | |
-| 7.10 | Crea otro usuario y, sin entrar, pide "Olvidé mi contraseña" con su correo | Llega el correo a Mailpit; el número de documento ya no sirve y la contraseña temporal sí | |
+| 7.1 | Create a quote for 500,000 EUR | No review needed; it can be issued | |
+| 7.2 | Create a quote for 500,001 EUR | Review pending; issuing is not offered | |
+| 7.3 | Risk review page | Lists the open quotes with pending review | |
+| 7.4 | Approve 7.2 with a reason | It leaves the pending list, appears in the History tab with reviewer and message, and can be issued | |
+| 7.5 | Create another one over the threshold and reject it | It cannot be issued | |
 
-## 8. Apariencia
+## 8. Policy operations (R04, R05, R06)
 
-| # | Pasos | Resultado esperado | ✔ |
+Use an ACTIVE policy (start date today).
+
+| # | Steps | Expected result | ✔ |
 |---|---|---|---|
-| 8.1 | Botón de tema (sol/luna) | Cambia entre claro y oscuro; al recargar se mantiene | |
-| 8.2 | ☰ en escritorio | La barra lateral se queda solo con iconos y vuelve | |
-| 8.3 | Ventana estrecha (móvil) | Barra lateral oculta; ☰ la abre como cajón; Esc o tocar fuera la cierra | |
-| 8.4 | Filtro "Ir a…" del menú | Filtra los enlaces por nombre, en el idioma actual | |
+| 8.1 | Open the policy detail | Summary, versions and movements; the issue movement equals the annual premium | |
+| 8.2 | Endorse: new insured value and an effective date | Before confirming, the screen shows the calculation from the backend (rate, minimum premium, loading, days left with dates, adjustment) | |
+| 8.3 | Confirm the endorsement | Result screen; a new version and an ENDORSEMENT movement with the same amount as the preview | |
+| 8.4 | Endorse again with a future date, then try a third endorsement | The third is rejected: only one pending endorsement at a time | |
+| 8.5 | Withdraw the pending endorsement | Version marked withdrawn; an ENDORSEMENT_REVERSAL movement offsets it; a new endorsement is allowed | |
+| 8.6 | Cancel with a future effective date | Preview of the refund, then a negative CANCELLATION movement | |
+| 8.7 | Withdraw the cancellation | Policy is ACTIVE again; a CANCELLATION_REVERSAL movement offsets the refund | |
+| 8.8 | Movements tab | Ordered by effective date, each one with its reference and expandable details; the net premium adds up | |
 
-## Fuera de alcance por ahora
+## 9. Create users
 
-- Aprobar o rechazar cotizaciones desde la interfaz: la pantalla aún no existe.
+As `admin`, side menu "Crear usuario" (`/admin/users/new`).
+
+| # | Steps | Expected result | ✔ |
+|---|---|---|---|
+| 9.1 | Open the screen | Fields: first name, last names, username, email, document type (citizen id by default), document number. Three unchecked roles; "0 de 24 permisos" | |
+| 9.2 | Choose Agent, then Analyst | Only one stays checked; the ✓ permissions change ("7 de 24" agent, "5 de 24" analyst); the summary shows the chosen role | |
+| 9.3 | "Crear usuario" with empty fields or no role | "Completa todos los campos y elige un rol." | |
+| 9.4 | Email `sin-arroba` or username `con espacio` | "Revisa los datos: alguno no tiene el formato esperado." | |
+| 9.5 | Fill everything (e.g. user `ana.perez`, email `ana@northgate.test`, foreigner id `10203040`), role Agent, "Crear usuario" | "Usuario creado": can sign in as `ana.perez` or the email with the document number for 72 h (UTC) | |
+| 9.6 | "Crear otro usuario" and repeat the same username, email or document number | "Ya existe un usuario con ese usuario, correo o número de documento." | |
+| 9.7 | Sign out and sign in with `ana.perez` and `10203040` | Goes to "Cambia tu contraseña" | |
+| 9.8 | Change the password and sign in again | Agent dashboard: Quotes and Policies, no "Crear usuario" or "Revisión de riesgos" | |
+| 9.9 | Type `/admin/users/new` by hand with that user | Sent back to the dashboard | |
+| 9.10 | Create another user and, without signing in, use "forgot password" with their email | The email reaches Mailpit; the document number no longer works and the temporary password does | |
+
+## 10. Markets (administration)
+
+| # | Steps | Expected result | ✔ |
+|---|---|---|---|
+| 10.1 | As `admin`, open Markets | One card per market (EUR, USD, COP) with its versions and validity periods | |
+| 10.2 | Create a new EUR version with a different review threshold and schedule it | New quotes use the new version; existing quotes keep theirs | |
+| 10.3 | Sign in as an agent | No Markets entry in the menu | |
+
+## 11. Appearance
+
+| # | Steps | Expected result | ✔ |
+|---|---|---|---|
+| 11.1 | Theme button (sun/moon) | Switches between light and dark; kept after reload | |
+| 11.2 | ☰ on desktop | The sidebar collapses to icons and back | |
+| 11.3 | Narrow window (mobile) | Sidebar hidden; ☰ opens it as a drawer; Esc or tapping outside closes it | |
+| 11.4 | "Ir a…" menu filter | Filters links by name, in the current language | |
+
+## 12. Simple backend
+
+| # | Steps | Expected result | ✔ |
+|---|---|---|---|
+| 12.1 | `node preview/sync-check.mjs` | Passes: a policy created in each backend reaches the other | |
+| 12.2 | `BFF_BACKEND=simple ./preview.sh`, then repeat 6.2, 6.6 and 8.2–8.3 | Same screens and results, now served by the simple backend | |
+| 12.3 | Back to `./preview.sh` (main backend) | The policy changed in 12.2 shows the same versions and movements | |

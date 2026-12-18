@@ -1,5 +1,7 @@
 # Implementation status checklist
 
+> **Snapshot of the backend phase (2026-12-17).** Later work (simple backend, sync, simulations, endorsement withdrawal, market administration, new screens) is not listed here. For the current state, see the [root README](../../../../README.md) and [docs/ARCHITECTURE.md](../../../../docs/ARCHITECTURE.md).
+
 Last updated: 2026-12-17. Details: `final-report.md`.
 
 | # | Step | Status |

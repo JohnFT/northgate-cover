@@ -1,84 +1,262 @@
-# Northgate Cover
+# Northgate Cover — Small Business Policies
 
-## Resumen
+## Overview
 
-Solución al ejercicio «Small Business Policies». Un agente puede cotizar un negocio, emitir una póliza anual, modificar el valor asegurado y consultar los movimientos de prima. El mercado predeterminado usa EUR. Las cotizaciones que superan el umbral de riesgo requieren aprobación.
+Northgate Cover is the answer to the "Small Business Policies" technical
+exercise. An insurance agent quotes a small business (activity and insured
+value), a risk analyst approves or rejects quotes above the risk threshold,
+the agent issues a one-year policy, changes the insured value with
+endorsements, cancels it, and reviews every premium movement. Amounts are in
+EUR with two decimals (USD and COP markets exist as an extension).
 
-## Estructura
+The same business is implemented by **two backends** behind one Angular
+frontend: one shows an architecture built to scale, the other a plain monolith
+ordered by responsibility. [Why two backends](#why-two-backends) explains the
+reason; [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains everything in
+depth.
+
+## Repository layout
 
 ```text
-prueba/especificacion/   especificación previa a la implementación
-prueba/src/backend/      API Spring Boot (Java 21, Gradle)
-prueba/src/frontend/     SPA Angular con SSR y BFF Express
-prueba/tests/            índice de suites y casos manuales
+.
+├── README.md                 this file
+├── PREVIEW.md                the whole stack in Docker on your machine
+├── docs/ARCHITECTURE.md      how the system works, component by component
+├── prueba/
+│   ├── especificacion/       specification written before the code: scope,
+│   │                         acceptance criteria, assumptions, FE↔BE contract, AI usage
+│   ├── src/backend/          main backend: Spring Boot 4.2, Java 21, Gradle (port 8080)
+│   ├── src/simple-backend/   simple backend: Spring Boot 4.2, Java 21, Gradle (port 8081)
+│   ├── src/frontend/         Angular 22 SPA + Express server (SSR and BFF)
+│   └── tests/                index of the test suites and the manual test cases
+├── docker-compose.yml        infrastructure for local development (PostgreSQL,
+│                             RabbitMQ, Redis, Mailpit)
+├── preview.sh, preview/      one-command Docker preview and its check scripts
+├── deploy/ec2/               deploy on one AWS EC2 machine (step by step)
+├── deploy/aws/               deploy on AWS ECS Fargate
+├── .env.example              template for local development variables
+└── secrets/                  git-ignored; created by ./preview.sh (generated passwords)
 ```
 
-En la raíz quedan la infraestructura local (`docker-compose.yml`, `preview.sh` con su carpeta `preview/`), `deploy/aws/` y `.env.example`.
-
-## Arquitectura
+## Architecture at a glance
 
 ```text
-Navegador (Angular) → Express (BFF y SSR) → Spring Boot → PostgreSQL
-                          ↕                                ↓ outbox
-                        Redis                           RabbitMQ
-                                                           ↓
-Consultas de Spring Boot ← modelo de lectura en PostgreSQL ← consumidores
+Browser (Angular) ──cookie + CSRF──▶ Express: Angular SSR + BFF ──▶ Redis (sessions)
+                                            │                  └──▶ Mailpit / SMTP
+                                            │ Bearer JWT, /api/v1/...
+                                            │ BFF_BACKEND=current|simple
+                          ┌─────────────────┴──────────────────┐
+                          ▼                                    ▼
+                 Main backend :8080                  Simple backend :8081
+                 (modular, CQRS, outbox)             (controller → task → repository)
+                          │  write_model / read_model          │  simple
+                          └──────────────▶ PostgreSQL ◀────────┘
+                          │                                    │
+                          └────────▶ RabbitMQ (events) ◀───────┘
+                     projections fill read_model; two-way sync between the backends
 ```
 
-El backend es un monolito modular. Cada comando de negocio guarda el cambio, la auditoría y los eventos en una transacción. Los consumidores actualizan las consultas de forma asíncrona.
+- The **browser** only talks to the Express server. It never receives an access
+  token: it holds an `HttpOnly` session cookie.
+- The **BFF** (Backend for Frontend) checks the session, CSRF and input, calls
+  the chosen backend with a JWT, and returns one error format.
+- The **backends** own the business rules. Every amount shown in the UI comes
+  from them, including the endorsement and cancellation previews
+  (simulation endpoints).
+- **PostgreSQL** is the source of truth; **RabbitMQ** carries events;
+  **Redis** stores BFF sessions; **Mailpit** catches emails locally.
 
-## Requisitos y cómo ejecutar
+## Why two backends
 
-Para la [vista previa aislada](PREVIEW.md) basta con Docker (Compose v2) y OpenSSL; para desarrollar fuera de Docker, Java 21 y Node.js 24 o posterior. Desde la raíz ejecuta `./preview.sh`.
+The exercise asked for one API. The same API is built twice to show two valid
+ways to organize it and what each costs. Both serve exactly the same HTTP
+contract (the simple backend's tests check every response against the main
+backend's OpenAPI file), share users and market configuration, and keep each
+other's data in sync through RabbitMQ. The BFF calls one of them, chosen with
+the `BFF_BACKEND` environment variable.
+
+| | Main backend (`prueba/src/backend`) | Simple backend (`prueba/src/simple-backend`) |
+|---|---|---|
+| Goal | Show an architecture that can grow: more load, more teams, later split into services | Show the same business as a plain monolith, ordered by responsibility |
+| Style | Modular monolith (Spring Modulith), DDD, hexagonal ports and adapters per module | n-layer: controller → task (one use case per class) → service / repository |
+| Writes and reads | CQRS: commands write `write_model`; queries read `read_model`, filled by projections from events | One schema `simple`; queries are SQL over the same tables |
+| Consistency of queries | Eventual (a new record may take a moment to appear) | Immediate |
+| Reliability | Transactional outbox, retries, dead-letter queues, HTTP idempotency store, audit log, append-only ledger enforced by triggers | Outbox only for the sync; `Idempotency-Key` accepted but not stored; no audit log |
+| Sessions | Server-side sessions, refresh-token rotation and reuse detection, lockout | Stateless JWT and refresh cookie |
+| Operations | Endpoints to inspect and replay the outbox and rebuild projections | None (nothing to rebuild) |
+| Size (Java lines, `src/main` / `src/test`) | ~40,100 / ~8,100 | ~6,700 / ~1,100 |
+| Boundaries enforced by | `ModularArchitectureTest`, `HexagonalArchitectureTest`, `ProjectionArchitectureTest` | `ArchitectureTest` |
+| Choose it when | Several teams, heavy or varied reads, strict audit, plan to extract services | Small team, moderate load, delivery speed and read-your-writes matter most |
+
+The frontend uses the main backend by default. Details, diagrams and the
+growth path are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#2-why-two-backends).
+
+## Quick start (Docker)
+
+You only need Docker with Compose v2 and OpenSSL. The images compile the code
+themselves (Gradle and Angular run inside Docker), so the first start takes a
+few minutes.
 
 ```sh
-./preview.sh
-./preview.sh ps
-grep '^PREVIEW_PASSWORD=' secrets/preview/.env
+./preview.sh                                   # build and start everything
+grep '^PREVIEW_PASSWORD=' secrets/preview/.env # password of the admin user
 ```
 
-Entra en [la aplicación](http://127.0.0.1:4201/login) como `admin` con la contraseña local del último comando. Consulta los correos en [Mailpit](http://127.0.0.1:8026). Usa datos ficticios y conserva los secretos mientras mantengas los volúmenes. Ejecuta `./preview.sh stop` para detener y `./preview.sh start` para reanudar.
+| What | Where |
+|---|---|
+| Application | http://127.0.0.1:4201/login — user `admin` (or `admin@northgate.test`) and the password above |
+| Emails (temporary passwords) | Mailpit at http://127.0.0.1:8026 |
+| Main backend | http://127.0.0.1:8080 |
+| Simple backend | http://127.0.0.1:8081 |
 
-El script construye las imágenes en Docker con [preview/compose.yaml](preview/compose.yaml); las mismas imágenes se [despliegan en AWS](deploy/aws/README.md). Para desarrollar fuera de Docker:
+| Command | Use |
+|---|---|
+| `./preview.sh` | Build and apply code changes |
+| `./preview.sh ps` | Service status |
+| `./preview.sh logs --tail 80 backend` | Last backend log lines (also `simple-backend`, `frontend`...) |
+| `./preview.sh stop` / `./preview.sh start` | Stop / resume without losing data |
+| `./preview.sh down` | Remove the containers, keep the data volumes |
+| `BFF_BACKEND=simple ./preview.sh` | Run the frontend against the simple backend |
 
-1. Copia `.env.example` a `.env` y rellena los secretos (`openssl rand -base64 48`).
-2. Ejecuta `docker compose up -d`. [docker-compose.yml](docker-compose.yml) levanta PostgreSQL, RabbitMQ, Redis y Mailpit.
-3. En `prueba/src/backend` y `prueba/src/simple-backend`, ejecuta `./gradlew bootRun`.
-4. En `prueba/src/frontend`, ejecuta `npm run dev`.
+The preview generates its secrets once in `secrets/preview/.env`
+(git-ignored); keep that folder as long as you keep the volumes. It uses plain
+HTTP and development cookies: never expose it to the Internet. More in
+[PREVIEW.md](PREVIEW.md).
 
-Los tres leen el mismo `.env`. Si la vista previa está activa, ocupa los puertos 8080 y 8081: detenla antes con `./preview.sh stop`. Consulta la [guía del frontend](prueba/src/frontend/README.md) y la [guía del backend](prueba/src/backend/docs/testing.md).
+## Local development (apps outside Docker)
 
-## Tests
+Requirements: Java 21, Node.js 24 or later, Docker for the infrastructure.
 
-Mantén Docker activo para Testcontainers. Con Colima, configura `DOCKER_HOST` con el socket de tu perfil de Colima. Para el perfil predeterminado usa lo siguiente.
+1. Copy `.env.example` to `.env` and fill in the secrets
+   (`openssl rand -base64 48`). Set `OUTBOX_PUBLISHER_ENABLED=true` and
+   `PROJECTION_CONSUMERS_ENABLED=true`, otherwise the main backend's queries
+   never see new data. To create the first admin, set the
+   `ADMIN_BOOTSTRAP_*` variables once
+   ([administrator bootstrap](prueba/src/backend/docs/operations/administrator-bootstrap.md)).
+2. `docker compose up -d` starts PostgreSQL (5432), RabbitMQ (5672, console
+   15672), Redis (6379) and Mailpit (SMTP 1025, inbox http://localhost:8025).
+3. `cd prueba/src/backend && ./gradlew bootRun` (port 8080).
+4. Optional: `cd prueba/src/simple-backend && ./gradlew bootRun` (port 8081;
+   needs the main backend's migrations to have run). Set
+   `SIMPLE_SYNC_ENABLED=true` in `.env` to sync both.
+5. `cd prueba/src/frontend && npm install && npm run dev`
+   (http://localhost:4200, BFF Swagger at http://localhost:4200/api/docs).
+
+All three read the same `.env` at the repository root. Stop the preview first
+(`./preview.sh stop`): it uses ports 8080 and 8081 too.
+
+## Testing
+
+The test suites live next to the code (where Gradle and Angular expect them);
+[prueba/tests/](prueba/tests/) indexes them.
+
+```sh
+(cd prueba/src/backend && ./gradlew test)               # JUnit + Testcontainers
+(cd prueba/src/simple-backend && ./gradlew test)        # JUnit + Testcontainers, contract check
+(cd prueba/src/frontend && npm ci && npm run test:bff)  # BFF (Vitest, Redis in Testcontainers)
+(cd prueba/src/frontend && npm test)                    # Angular components (Vitest)
+```
+
+Testcontainers needs Docker running. With Colima, point it at the socket of
+your Colima profile first:
 
 ```sh
 export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
 export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```
 
-Ejecuta cada suite desde su módulo.
+With the preview running:
 
-```sh
-(cd prueba/src/backend && ./gradlew test)
-(cd prueba/src/frontend && npm ci && npm test)
-(cd prueba/src/frontend && npm run test:bff)
-```
+- `node preview/check.mjs`: sign-in, queries, server-rendered pages, sign-out.
+- `node preview/sync-check.mjs`: creates a policy in each backend, checks it
+  reaches the other one and endorses it from the other side.
+- [Manual test cases](prueba/tests/casos-manuales.md): browser walkthroughs
+  with the expected result.
 
-Con la vista previa activa, `node preview/check.mjs` comprueba acceso, consultas, SSR y cierre de sesión. Sigue también los [casos manuales](prueba/tests/casos-manuales.md). El [índice de tests](prueba/tests/) indica dónde está cada suite.
+The [acceptance criteria](prueba/especificacion/criterios-aceptacion.md) link
+each requirement to the test that proves it.
 
-## Especificación
+## Main user flows and business rules
 
-El [índice de la especificación](prueba/especificacion/) reúne alcance, criterios con pruebas, supuestos y contrato HTTP.
+1. **Quote** (R01): business, activity, insured value, start date. Premium =
+   insured value × rate per thousand / 1,000, with a 1.10 loading above
+   500,000 EUR, never below the minimum premium (150.00 EUR). `BigDecimal`, 2
+   decimals, `HALF_UP`. A quote is valid for up to 30 days.
+2. **Risk review** (R07): if the insured value is **greater than 500,000 EUR**
+   (strict, set in the market configuration), the quote waits for review and a
+   risk analyst must approve it before it can be issued.
+3. **Issue** (R03): one policy per quote, valid one year
+   (`start.plusYears(1).minusDays(1)`, inclusive), first premium movement.
+4. **Endorse** (R04): change the insured value from an effective date. A new
+   version is created and the premium difference is prorated over the days
+   left. Only **one pending endorsement** at a time
+   (`ENDORSEMENT_ALREADY_SCHEDULED`); a pending one can be **withdrawn** before
+   it takes effect (compensating `ENDORSEMENT_REVERSAL` movement).
+5. **Cancel** (R05): prorated refund from the effective date; a future
+   cancellation can be withdrawn before it takes effect.
+6. **Movements** (R06): append-only premium ledger with the net premium.
+7. **Search** (R02): quotes and policies with filters and paging.
+8. **Administration**: users and roles (`ADMIN`, `AGENT`, `RISK_ANALYST`),
+   market configuration with versions and validity periods (changing a rule
+   means a new version; existing quotes keep theirs).
 
-## Decisiones y trade-offs
+Endorsement and cancellation previews come from
+`POST /api/policies/{id}/endorsements/simulation` and
+`POST /api/policies/{id}/cancel/simulation`: the browser does no business math.
 
-Los [ADR](prueba/src/backend/docs/adr/) explican la sesión, idempotencia, proyecciones, eventos y BFF. Separar escrituras y consultas facilita reconstruir vistas, pero añade latencia y exige operar el publicador y los consumidores. El BFF mantiene los tokens fuera del navegador a cambio de depender de Redis.
+## Specification
 
-## Limitaciones / pendientes
+[prueba/especificacion/](prueba/especificacion/) was written before the code:
 
-La vista previa usa HTTP y cookies de desarrollo. No debe exponerse a Internet. Quedan por verificar la carga y la publicación concurrente desde varias JVM. Los [criterios](prueba/especificacion/criterios-aceptacion.md) identifican los casos sin cobertura automática.
+- [Scope](prueba/especificacion/alcance.md): requirements R01–R07, NFRs and extensions
+- [Acceptance criteria](prueba/especificacion/criterios-aceptacion.md): Given/When/Then with links to tests
+- [Assumptions](prueba/especificacion/supuestos.md): calculations, dates, retries
+- [FE ↔ BE contract](prueba/especificacion/contrato-fe-be.md): every route, its backend call and the error format
+- [AI usage](prueba/especificacion/uso-ia.md)
 
-## Uso de IA
+## Key decisions and trade-offs
 
-La [declaración de uso de IA](prueba/especificacion/uso-ia.md) distingue decisiones, aportes, comprobaciones y correcciones.
+- **Two backends, one contract**: shows both styles and proves the frontend
+  does not depend on the backend's design. Cost: two codebases and a sync to
+  maintain.
+- **CQRS with projections** (main): fast, rebuildable views and a seam for
+  scaling reads. Cost: eventual consistency and more infrastructure.
+- **Transactional outbox** (main): no lost events, retries after broker
+  outages. Cost: a relay to run and dead-letter queues to watch.
+- **BFF with SSR**: tokens never reach the browser and pages render on the
+  server. Cost: Redis for sessions and one more server.
+- **Calculations only in the backend**: one source of truth for money, at the
+  price of one simulation call per preview.
+- **Beyond the brief**: authentication and roles, USD/COP markets, market
+  administration. They make the scenario realistic; EUR is the default market
+  and the brief's rules use it.
+
+The ADRs in [prueba/src/backend/docs/adr/](prueba/src/backend/docs/adr/) give
+the full reasoning (sessions, idempotency, projections, events, BFF).
+
+## Deployment
+
+The same Docker images run in the preview and in AWS:
+
+- [deploy/ec2/README.md](deploy/ec2/README.md): one EC2 machine with Docker
+  Compose, step by step, the cheapest option.
+- [deploy/aws/README.md](deploy/aws/README.md): ECS Fargate for production.
+
+## Limitations and known gaps
+
+- The preview and the EC2 guide use plain HTTP; production needs HTTPS.
+- Main backend queries are eventually consistent: a new quote or policy may
+  return 404 for a moment.
+- Two-way sync: if the same policy is changed in both backends at the same
+  moment, the conflict is detected (the message goes to a dead-letter queue)
+  but not resolved.
+- The simple backend has no idempotency store, audit log or operations
+  endpoints (see its [README](prueba/src/simple-backend/README.md)).
+- Load testing and publishing from several JVMs at once have not been
+  verified.
+
+## AI usage
+
+Claude Code and OpenAI Codex CLI were used under the developer's direction.
+[prueba/especificacion/uso-ia.md](prueba/especificacion/uso-ia.md) says who
+decided what, how the output was checked and which corrections were made.

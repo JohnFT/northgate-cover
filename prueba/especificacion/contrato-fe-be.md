@@ -1,53 +1,88 @@
-# Contrato FE ↔ BE
+# FE ↔ BE contract
 
-El navegador usa el [BFF Express](../src/frontend/src/api/bff/) con cookie de sesión y protección CSRF. Express gestiona los tokens y envía Bearer a Spring cuando corresponde. Véanse Swagger del BFF en [`/api/docs`](http://localhost:4200/api/docs) durante desarrollo y OpenAPI de Spring en [YAML](../src/backend/docs/api/openapi.yaml) o [JSON](../src/backend/docs/api/openapi.json) para campos obligatorios, tipos y estados.
+The browser uses the [Express BFF](../src/frontend/src/api/bff/) with a session
+cookie and CSRF protection. Express keeps the tokens and sends a Bearer token
+to Spring when needed. See the BFF Swagger at
+[`/api/docs`](http://localhost:4200/api/docs) during development and the Spring
+OpenAPI in [YAML](../src/backend/docs/api/openapi.yaml) or
+[JSON](../src/backend/docs/api/openapi.json) for required fields, types and
+statuses.
 
-## Rutas
+Both backends (main and simple) serve this same contract. The BFF picks one
+with `BFF_BACKEND=current|simple`. Angular sends `X-API-Version: v1` and the BFF
+calls `/api/v1/...` on the backend (the main backend also accepts `/api/...`).
 
-Ambas columnas omiten el prefijo `/api`. «Igual» conserva método y ruta, sustituyendo los parámetros por sus valores. Las alternativas entre llaves representan rutas distintas. Una página incluye `content, page, size, totalElements, totalPages`.
+## Routes
 
-| BFF | Spring | Entrada → salida visible para el navegador |
+Both columns omit the `/api` prefix. "Same" keeps the method and path, with the
+parameters replaced by their values. Alternatives in braces are separate
+routes. A page includes `content, page, size, totalElements, totalPages`.
+
+| BFF | Spring | Input → output visible to the browser |
 |---|---|---|
-| GET auth/csrf | Local, Express obtiene aparte GET auth/csrf | Sin cuerpo → cookie CSRF, 204 |
-| POST auth/login | Igual y GET auth/me | username, password → sesión y perfil |
-| GET auth/session | Sesión del BFF | Cookie → usuario, roles y permisos |
-| POST auth/logout | Igual | Sesión → cierre, 204 |
-| POST auth/change-password | Igual | currentPassword, newPassword → 204 |
-| POST auth/forgot-password | POST auth/temporary-password | login → 202 genérico. Express gestiona la contraseña temporal y el correo |
-| GET content/pages/:page | Local | Página → textos |
-| GET users/roles | GET roles | Sin cuerpo → roles y permisos |
-| POST users | Igual | username, email, firstName, lastName, idType, idNumber, roles → usuario creado |
-| GET quotes/markets | Igual | Sin cuerpo → mercados activos y límites |
-| POST quotes/simulations | Igual | businessType, insuredValues, currency → primas simuladas |
-| GET quotes | Igual | Filtros y paginación → página de cotizaciones |
-| GET quotes/:id | Igual | ID → negocio, importe, prima, vigencia y revisión |
-| POST quotes | Igual | businessName, businessType, businessIdType, businessIdNumber, insuredValue, currency, startDate, validityDays, reason → quoteId, aggregateVersion |
-| POST quotes/:id/{approve,reject} | Igual | reason → quoteId, aggregateVersion |
-| POST quotes/:id/issue | Igual | reason → policyId, aggregateVersion |
-| GET policies | Igual | Filtros y paginación → página de pólizas |
-| GET policies/:id | Igual | ID → resumen, versiones y última cancelación |
-| GET policies/:id/movements | Igual | ID y paginación → página de movimientos |
-| POST policies/:id/endorsements | Igual | effectiveDate, insuredValue, reason → versión, prima e impacto |
-| POST policies/:id/cancel | Igual | effectiveDate, reason → cancelación, estado, devolución e impacto |
-| POST policies/:id/cancellation/withdraw | Igual | reason → estado, reversión e impacto |
-| GET operations/outbox | Igual | Sin cuerpo → estado del publicador y contadores |
-| GET operations/outbox/failed | Igual | Consulta → mensajes fallidos |
-| POST operations/outbox/:eventId/replay | Igual | reason → resultado del reintento |
-| GET operations/projections/stalled | Igual | Consulta → agregados detenidos |
-| GET operations/projections/checkpoints/:aggregateId | Igual | ID → puntos de control |
-| POST operations/projections/rebuild | Igual | reason → resultado de reconstrucción |
+| GET auth/csrf | Local; Express calls GET auth/csrf separately | No body → CSRF cookie, 204 |
+| POST auth/login | Same, then GET auth/me | username, password → session and profile |
+| GET auth/session | BFF session | Cookie → user, roles and permissions |
+| POST auth/logout | Same | Session → signed out, 204 |
+| POST auth/change-password | Same | currentPassword, newPassword → 204 |
+| POST auth/forgot-password | POST auth/temporary-password | login → generic 202. Express handles the temporary password and the email |
+| GET content/pages/:page | Local | Page → texts |
+| GET users/roles | GET roles | No body → roles and permissions |
+| POST users | Same | username, email, firstName, lastName, idType, idNumber, roles → created user |
+| GET markets | Same | No body → market versions and validity periods (MARKET_MANAGE) |
+| POST markets/versions | Same | Market rules → new version |
+| POST markets/periods | Same | Version and dates → scheduled period |
+| POST markets/periods/:id/end | Same | End date → period ended |
+| DELETE markets/periods/:id | Same | No body → future period cancelled |
+| GET quotes/markets | Same | No body → active markets and limits |
+| POST quotes/simulations | Same | businessType, insuredValues, currency → simulated premiums |
+| GET quotes | Same | Filters and paging → page of quotes |
+| GET quotes/:id | Same | Id → business, amount, premium, validity and review |
+| POST quotes | Same | businessName, businessType, businessIdType, businessIdNumber, insuredValue, currency, startDate, validityDays, reason → quoteId, aggregateVersion |
+| POST quotes/:id/{approve,reject} | Same | reason → quoteId, aggregateVersion |
+| POST quotes/:id/issue | Same | reason → policyId, aggregateVersion |
+| GET policies | Same | Filters and paging → page of policies |
+| GET policies/:id | Same | Id → summary, versions and latest cancellation |
+| GET policies/:id/movements | Same | Id and paging → page of movements |
+| POST policies/:id/endorsements/simulation | Same | insuredValue, effectiveDate → impact preview (see below) |
+| POST policies/:id/endorsements | Same | effectiveDate, insuredValue, reason → version, premium and impact |
+| POST policies/:id/endorsements/:version/withdraw | Same | reason → pending endorsement withdrawn, reversal and impact |
+| POST policies/:id/cancel/simulation | Same | effectiveDate → refund preview (see below) |
+| POST policies/:id/cancel | Same | effectiveDate, reason → cancellation, status, refund and impact |
+| POST policies/:id/cancellation/withdraw | Same | reason → status, reversal and impact |
+| GET operations/outbox | Same | No body → publisher status and counters |
+| GET operations/outbox/failed | Same | Query → failed messages |
+| POST operations/outbox/:eventId/replay | Same | reason → replay result |
+| GET operations/projections/stalled | Same | Query → stalled aggregates |
+| GET operations/projections/checkpoints/:aggregateId | Same | Id → checkpoints |
+| POST operations/projections/rebuild | Same | reason → rebuild result |
 
-El BFF usa internamente `POST /api/auth/refresh`. Reenvía `Idempotency-Key` al crear usuarios y al crear, decidir o emitir cotizaciones, endosar, cancelar o retirar cancelaciones. La simulación no requiere clave. Los comandos devuelven la versión confirmada y la consulta puede reflejarla más tarde.
+The operations routes exist only in the main backend (the simple one has no
+outbox relay to watch or read model to rebuild).
 
-## Errores
+The BFF calls `POST /api/auth/refresh` internally. It forwards
+`Idempotency-Key` when creating users and when creating, deciding or issuing
+quotes, endorsing, withdrawing an endorsement, cancelling or withdrawing a
+cancellation. Simulations need no key. Commands return the committed version;
+in the main backend the query may show it a moment later.
 
-Problem Details incluye `type` con patrón `urn:northgate:error:<code>`, `title`, `status`, `detail`, `instance`, `code`, `correlationId` y `timestamp`. Por ejemplo, a `QUOTE_NOT_FOUND` le corresponde `urn:northgate:error:quote-not-found`. Cuando hay errores por campo, `errors` es una lista de objetos `{field, code, message}`. Puede omitirse si está vacía.
+## Errors
 
-### Simulaciones de póliza
+Problem Details include `type` with the pattern `urn:northgate:error:<code>`,
+`title`, `status`, `detail`, `instance`, `code`, `correlationId` and
+`timestamp`. For example, `QUOTE_NOT_FOUND` maps to
+`urn:northgate:error:quote-not-found`. When there are field errors, `errors` is
+a list of `{field, code, message}` objects. It may be omitted when empty. The
+BFF's own validation errors use the same shape.
 
-Ambos POST requieren sesión y CSRF, sin Idempotency-Key. Devuelven 200 con policyId, effectiveDate, termStart, termEnd, termDays, remainingDays y currency. Las fechas son ISO y los importes son números en la moneda de la póliza. Aplican las validaciones y errores del comando sin registrar cambios.
+### Policy simulations
 
-| Ruta | Permiso | Cuerpo | Campos adicionales |
+Both POSTs require a session and CSRF, without `Idempotency-Key`. They return
+200 with policyId, effectiveDate, termStart, termEnd, termDays, remainingDays
+and currency. Dates are ISO and amounts are numbers in the policy's currency.
+They apply the command's validations and errors without recording anything.
+
+| Route | Permission | Body | Extra fields |
 |---|---|---|---|
-| /api/policies/:id/endorsements/simulation | POLICY_ENDORSE | insuredValue, effectiveDate | currentInsuredValue, newInsuredValue, currentAnnualPremium, newAnnualPremium, financialImpact (con signo y ajustes) |
-| /api/policies/:id/cancel/simulation | POLICY_CANCEL | effectiveDate | annualPremium, refund (positivo) |
+| /api/policies/:id/endorsements/simulation | POLICY_ENDORSE | insuredValue, effectiveDate | currentInsuredValue, newInsuredValue, currentAnnualPremium, newAnnualPremium, annualPremiumDifference, ratePerMille, minimumPremium, riskLoadingFactor, riskLoadingThreshold, currentBreakdown, newBreakdown, financialImpact (signed, with adjustments) |
+| /api/policies/:id/cancel/simulation | POLICY_CANCEL | effectiveDate | annualPremium, refund (positive) |
