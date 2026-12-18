@@ -122,6 +122,14 @@ async function open(
   http.expectOne('/api/policies/' + ID).flush(value);
   harness.detectChanges();
   await harness.fixture.whenStable();
+  if (value.latestCancellation?.status === 'SCHEDULED') {
+    http
+      .expectOne((r) => r.url === MOVEMENTS && r.params.get('size') === '100')
+      .flush({
+        content: [movement({ type: 'CANCELLATION', cancellationId: 'c1', amount: eur(-324.55) })],
+        totalPages: 1,
+      });
+  }
   if (!route)
     http
       .expectOne((r) => r.url === MOVEMENTS)
@@ -239,13 +247,20 @@ it('endorses an active policy with an idempotency key', async () => {
     policyVersionNumber: 2,
     effectiveDate: '2026-04-01',
     annualPremium: 850,
-    financialImpact: 127.4,
+    financialImpact: 126.4,
     currency: 'EUR',
     aggregateVersion: 2,
   });
   harness.detectChanges();
   expect(page.textContent).toContain('Endorsement recorded (version 2).');
-  expect(page.textContent).toContain('127.40');
+  for (const part of ['126.40', '200,000', '250,000', '680.00', '850.00', 'Updating the policy'])
+    expect(page.textContent).toContain(part);
+  expect(page.textContent).not.toContain('View policy');
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  http.expectOne('/api/policies/' + ID).flush(details({ projectedAggregateVersion: 2 }));
+  harness.detectChanges();
+  expect(page.textContent).toContain('View policy');
+  expect(page.textContent).toContain('View movements');
 });
 
 it('shows the backend reason when a command is refused', async () => {
@@ -286,6 +301,20 @@ it('schedules a cancellation', async () => {
     effectiveDate: '2026-06-30',
     reason: 'Client request — Closing',
   });
+  post.flush({
+    effectiveDate: scheduled.effectiveDate,
+    refund: 937.76,
+    currency: 'EUR',
+    aggregateVersion: 2,
+  });
+  harness.detectChanges();
+  expect(page.textContent).toContain('937.76');
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  http
+    .expectOne('/api/policies/' + ID)
+    .flush(details({ projectedAggregateVersion: 2, status: 'CANCELLATION_SCHEDULED' }, scheduled));
+  harness.detectChanges();
+  expect(page.querySelector('a[href*="withdraw"]')?.textContent).toContain('Withdraw cancellation');
 });
 
 it('offers withdrawal while a cancellation is scheduled', async () => {
@@ -298,6 +327,7 @@ it('offers withdrawal while a cancellation is scheduled', async () => {
   );
   expect(page.querySelector('a[href$="/endorse"]')).toBeNull();
   expect(page.textContent).toContain('Cancellation scheduled for');
+  expect(page.textContent).toContain('324.55');
   Array.from(page.querySelectorAll('button'))
     .find((b) => b.textContent?.includes('Withdraw cancellation'))!
     .click();
@@ -305,8 +335,21 @@ it('offers withdrawal while a cancellation is scheduled', async () => {
   await harness.fixture.whenStable();
   await type(harness, page, { reason: 'Customer stays' });
   submit(page);
+  http.expectNone('/api/policies/' + ID + '/cancellation/withdraw');
+  harness.detectChanges();
+  expect(page.querySelector('form')?.textContent).toContain('324.55');
+  expect(page.textContent).toContain('Confirm withdrawal');
+  expect(page.querySelector('form')?.textContent).toContain('Customer stays');
+  submit(page);
   const post = http.expectOne('/api/policies/' + ID + '/cancellation/withdraw');
   expect(post.request.body).toEqual({ reason: 'Customer stays' });
+  post.flush({ reversalAmount: 324.55, currency: 'EUR', aggregateVersion: 3 });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  http.expectOne('/api/policies/' + ID).flush(details({ projectedAggregateVersion: 3 }));
+  harness.detectChanges();
+  expect(page.querySelector('[data-state=ACTIVE]')).toBeTruthy();
+  expect(page.textContent).toContain('active again');
+  expect(page.textContent).toContain('324.55');
 });
 
 it('hides commands outside the active term', async () => {
@@ -330,6 +373,9 @@ it('cancels stale simulations and blocks confirmation on a preview error', async
   harness.detectChanges();
   expect(page.querySelector('[role=alert]')?.textContent).toContain('must differ');
   expect(page.querySelector<HTMLButtonElement>('[type=submit]')?.disabled).toBe(true);
+  page.querySelector<HTMLButtonElement>('[role=alert] button')!.click();
+  await simulate(http, harness, 'endorsements');
+  expect(page.querySelector<HTMLButtonElement>('[type=submit]')?.disabled).toBe(false);
   http.verify();
 });
 
@@ -381,4 +427,65 @@ it('explains a zero adjustment when both annual premiums reach the minimum', asy
     '324 / 365 days',
   ])
     expect(page.textContent).toContain(fragment);
+});
+
+it('expands a reversal and compares endorsement versions', async () => {
+  const d = details();
+  const { page, harness } = await open(
+    ALL,
+    {
+      ...d,
+      versions: [
+        ...d.versions,
+        {
+          ...d.versions[0],
+          versionNumber: 2,
+          previousVersionNumber: 1,
+          insuredValue: eur(250000),
+          annualPremium: eur(850),
+          reason: 'More stock',
+        },
+      ],
+    },
+    [movement({ type: 'CANCELLATION_REVERSAL', relatedMovementId: 'original' })],
+  );
+  const button = page.querySelector<HTMLButtonElement>('tbody button')!;
+  button.click();
+  harness.detectChanges();
+  expect(button.getAttribute('aria-expanded')).toBe('true');
+  for (const part of ['original', 'm1', 'u1'])
+    expect(page.querySelector('tbody')?.textContent).toContain(part);
+  Array.from(page.querySelectorAll('button'))
+    .find((b) => b.textContent.trim() === 'Endorsements')!
+    .click();
+  harness.detectChanges();
+  expect(page.textContent).toMatch(/200,000.00\s*→\s*€250,000.00/);
+  expect(page.textContent).toMatch(/680.00\s*→\s*€850.00/);
+  expect(page.textContent).toContain('More stock');
+});
+
+it('shows the backend rejection if the cancellation takes effect during review', async () => {
+  const { http, harness, page } = await open(
+    ALL,
+    details(
+      { status: 'CANCELLATION_SCHEDULED', scheduledCancellationDate: scheduled.effectiveDate },
+      scheduled,
+    ),
+  );
+  Array.from(page.querySelectorAll('button'))
+    .find((b) => b.textContent.includes('Withdraw cancellation'))!
+    .click();
+  harness.detectChanges();
+  await harness.fixture.whenStable();
+  await type(harness, page, { reason: 'Keep coverage' });
+  submit(page);
+  harness.detectChanges();
+  submit(page);
+  http
+    .expectOne('/api/policies/' + ID + '/cancellation/withdraw')
+    .flush({ code: 'CANCELLATION_ALREADY_EFFECTIVE' }, { status: 409, statusText: 'Conflict' });
+  harness.detectChanges();
+  expect(page.querySelector('[role=alert]')?.textContent).toContain(
+    'The cancellation has already taken effect.',
+  );
 });

@@ -529,6 +529,17 @@ export interface Catalog {
         readonly prompt: string;
       };
       readonly operations: {
+        readonly viewPolicy: string;
+        readonly viewMovements: string;
+        readonly refund: string;
+        readonly confirmWithdrawal: string;
+        readonly restored: string;
+        readonly movementId: string;
+        readonly related: string;
+        readonly cancelId: string;
+        readonly actor: string;
+        readonly aggregate: string;
+
         readonly heading: string;
         readonly hint: string;
         readonly closed: string;

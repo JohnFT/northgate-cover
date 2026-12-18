@@ -140,3 +140,8 @@ describe('Content catalogs', () => {
     expect(service.resolveLocale('en', 'es')).toBe('en');
   });
 });
+
+it('localizes the withdrawal confirmation in both record catalogs', () => {
+  expect(en.pages.record.operations.confirmWithdrawal).toBe('Confirm withdrawal');
+  expect(es.pages.record.operations.confirmWithdrawal).toBe('Confirmar retiro');
+});

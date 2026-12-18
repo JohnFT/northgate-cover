@@ -20,8 +20,13 @@
         </thead>
         <tbody>
           @for (x of p.content; track x.movementId) {
-            <tr>
-              <td>{{ x.effectiveDate | day: f }}</td>
+            @let open = expanded === x.movementId;
+            <tr class="cursor-pointer" (click)="expanded = open ? null : x.movementId">
+              <td>
+                <button class="link" [attr.aria-expanded]="open">
+                  {{ open ? '▾' : '▸' }} {{ x.effectiveDate | day: f }}
+                </button>
+              </td>
               <td>
                 <span class="chip">{{ m.types[x.type] }}</span>
               </td>
@@ -34,6 +39,36 @@
               <td>{{ x.policyVersionNumber ?? c.common.none }}</td>
               <td>{{ x.reason }}</td>
             </tr>
+            @if (open) {
+              @let o = c.texts.operations;
+              <tr>
+                <td colspan="5" class="bg-soft">
+                  <dl class="grid gap-2 p-3 sm:grid-cols-2">
+                    @for (
+                      row of [
+                        [o.movementId, x.movementId],
+                        [m.type, m.types[x.type]],
+                        [m.amount, x.amount | money: f],
+                        [m.date, x.effectiveDate | day: f],
+                        [m.version, x.policyVersionNumber],
+                        [m.reason, x.reason],
+                        [o.aggregate, x.aggregateVersion],
+                        [m.recorded, x.createdAt],
+                        [o.actor, x.performedBy],
+                        [o.cancelId, x.cancellationId],
+                        [o.related, x.relatedMovementId],
+                      ];
+                      track $index
+                    ) {
+                      <div>
+                        <dt class="text-muted">{{ row[0] }}</dt>
+                        <dd>{{ row[1] ?? c.common.none }}</dd>
+                      </div>
+                    }
+                  </dl>
+                </td>
+              </tr>
+            }
           } @empty {
             <tr>
               <td colspan="5" class="text-muted">{{ m.empty }}</td>

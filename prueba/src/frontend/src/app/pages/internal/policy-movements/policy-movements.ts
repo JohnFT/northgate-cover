@@ -33,6 +33,7 @@ export class PolicyMovements {
   /** Undefined while loading, null when the read failed. */
   protected readonly page = signal<Page<PremiumMovement> | null | undefined>(undefined);
 
+  protected expanded: string | null = null;
   constructor() {
     const browser = isPlatformBrowser(inject(PLATFORM_ID));
     // A new summary object means the projection moved: read the ledger again.

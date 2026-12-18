@@ -8,7 +8,7 @@
 @let endorse = a === 'endorse';
 @let cancel = a === 'cancel';
 @let p = preview();
-@if (a !== 'withdraw') {
+@if (a !== 'withdraw' && !done()) {
   <header class="mt-4 mb-9">
     <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">
       {{ endorse ? u.endorse : u.cancel }}
@@ -21,7 +21,85 @@
     </p>
   </header>
 }
-@if (!allowed()) {
+@if (done(); as accepted) {
+  @let r = accepted.result;
+  @let fresh = refreshed();
+  <section class="card my-5 grid gap-4 p-6" role="status">
+    <h2 class="text-2xl font-bold">
+      {{
+        o.done[a]
+          | fill
+            : {
+                n: 'policyVersionNumber' in r ? r.policyVersionNumber : 0,
+                date: ('effectiveDate' in r ? r.effectiveDate : null) | day: f,
+              }
+      }}
+    </h2>
+    @if (accepted.comparison; as v) {
+      <p>
+        {{ o.effectiveDate }} ·
+        {{ ('effectiveDate' in r ? r.effectiveDate : effectiveDate) | day: f }}
+      </p>
+      <p>
+        {{ t.quote.insuredValue }} ·
+        {{ { amount: v.currentInsuredValue, currency: v.currency } | money: f }} →
+        <strong>{{
+          { amount: v.newBreakdown.insuredValue, currency: v.currency } | money: f
+        }}</strong>
+      </p>
+      <p>
+        {{ t.policy.annualPremium }} ·
+        {{ { amount: v.currentAnnualPremium, currency: v.currency } | money: f }} →
+        <strong>{{ { amount: v.newAnnualPremium, currency: v.currency } | money: f }}</strong>
+      </p>
+      <p>
+        {{ u.net }} ·
+        <strong>{{ { amount: r.financialImpact, currency: r.currency } | money: f }}</strong> ·
+        {{ u.prorated }}
+      </p>
+    } @else if ('refund' in r) {
+      <p>
+        {{ o.refund }} ·
+        <strong>{{ { amount: r.refund, currency: r.currency } | money: f }}</strong>
+      </p>
+    } @else if ('reversalAmount' in r) {
+      <p>
+        {{ o.movements.types.CANCELLATION_REVERSAL }} ·
+        <strong>{{ { amount: r.reversalAmount, currency: r.currency } | money: f }}</strong>
+      </p>
+      @if (fresh?.summary?.status === 'ACTIVE') {
+        <p>{{ o.restored }}</p>
+      }
+    }
+    <div class="flex flex-wrap gap-3">
+      @if (!fresh) {
+        <button class="btn" disabled>{{ o.updating }}</button>
+        @if (!syncing()) {
+          <button class="btn" (click)="refresh(r.aggregateVersion)">
+            {{ c.common.actions.retry }}
+          </button>
+        }
+      } @else if (a !== 'withdraw') {
+        <a class="btn btn-primary" [routerLink]="['/policies', s.policyId]">{{ o.viewPolicy }}</a>
+        <a class="btn" [routerLink]="['/policies', s.policyId]" fragment="movements">{{
+          o.viewMovements
+        }}</a>
+        @if (
+          cancel &&
+          c.permissions.withdrawCancellation &&
+          fresh.summary.status === 'CANCELLATION_SCHEDULED'
+        ) {
+          <a
+            class="btn"
+            [routerLink]="['/policies', s.policyId]"
+            [queryParams]="{ withdraw: true }"
+            >{{ o.tabs.withdraw }}</a
+          >
+        }
+      }
+    </div>
+  </section>
+} @else if (!allowed()) {
   <p class="alert">{{ o.closed }}</p>
 } @else {
   <form data-testid="policy-operations" (ngSubmit)="submit()" class="mb-6">
@@ -91,33 +169,49 @@
             }
           </label>
         }
-        <label for="policy-reason" class="field text-base font-semibold"
-          >{{ t.form.reason }}
-          @if (cancel) {
-            <select
-              class="input text-lg"
-              required
-              id="policy-reason"
-              name="reason"
-              [(ngModel)]="reason"
-            >
-              <option value="" disabled>{{ c.common.none }}</option>
-              @for (choice of [u.client, u.sale, u.closure, u.other]; track choice) {
-                <option [value]="choice">{{ choice }}</option>
-              }
-            </select>
-          } @else {
-            <textarea
-              class="input text-base"
-              rows="4"
-              id="policy-reason"
-              name="reason"
-              maxlength="500"
-              required
-              [(ngModel)]="reason"
-            ></textarea>
-          }
-        </label>
+        @if (a === 'withdraw') {
+          <p>
+            {{ o.scheduled | fill: { date: (s.scheduledCancellationDate | day: f) } }}
+            {{ o.refund }} · {{ refund() | money: f }}
+          </p>
+        }
+        @if (confirming) {
+          <div class="rounded-lg bg-soft p-4" role="status">
+            <strong>{{ o.confirmWithdrawal }}</strong>
+            <p>{{ t.form.reason }} · {{ reason }}</p>
+          </div>
+          <button class="btn" type="button" (click)="confirming = false">
+            {{ c.common.actions.previous }}
+          </button>
+        } @else {
+          <label for="policy-reason" class="field text-base font-semibold"
+            >{{ t.form.reason }}
+            @if (cancel) {
+              <select
+                class="input text-lg"
+                required
+                id="policy-reason"
+                name="reason"
+                [(ngModel)]="reason"
+              >
+                <option value="" disabled>{{ c.common.none }}</option>
+                @for (choice of [u.client, u.sale, u.closure, u.other]; track choice) {
+                  <option [value]="choice">{{ choice }}</option>
+                }
+              </select>
+            } @else {
+              <textarea
+                class="input text-base"
+                rows="4"
+                id="policy-reason"
+                name="reason"
+                maxlength="500"
+                required
+                [(ngModel)]="reason"
+              ></textarea>
+            }
+          </label>
+        }
         @if (cancel) {
           <label class="field text-base font-semibold"
             >{{ u.notes
@@ -275,15 +369,6 @@
     @if (error(); as message) {
       <p role="alert" class="alert mt-4">{{ message }}</p>
     }
-    @if (done(); as result) {
-      <p role="status" class="mt-4">
-        {{ o.done[a] | fill: { n: result.version ?? 0, date: (result.date | day: f) } }}
-        {{ o.impact | fill: { amount: (result.impact | money: f) } }}
-        @if (syncing()) {
-          {{ o.updating }}
-        }
-      </p>
-    }
     <footer class="mt-5 flex flex-wrap justify-end gap-4 border-t border-line pt-5">
       @if (a !== 'withdraw') {
         <a class="btn border-ink px-6 py-3 text-base" [routerLink]="['/policies', s.policyId]">{{
@@ -293,9 +378,17 @@
       <button
         class="btn btn-primary px-6 py-3 text-base"
         type="submit"
-        [disabled]="busy() || syncing() || (a !== 'withdraw' && !p)"
+        [disabled]="busy() || syncing() || (a === 'withdraw' ? !refund() : !p)"
       >
-        {{ endorse ? u.confirm : o.submit[a] }}
+        {{
+          confirming
+            ? o.confirmWithdrawal
+            : a === 'withdraw'
+              ? c.common.actions.next
+              : endorse
+                ? u.confirm
+                : o.submit[a]
+        }}
       </button>
     </footer>
   </form>

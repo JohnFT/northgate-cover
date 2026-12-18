@@ -563,6 +563,17 @@ export const es: Catalog = {
         prompt: 'Completa los datos para ver la estimación.',
       },
       operations: {
+        viewPolicy: 'Ver póliza',
+        viewMovements: 'Ver movimientos',
+        refund: 'Reembolso',
+        confirmWithdrawal: 'Confirmar retiro',
+        restored: 'La póliza vuelve a estar activa.',
+        movementId: 'ID del movimiento',
+        related: 'Movimiento relacionado',
+        cancelId: 'ID de cancelación',
+        actor: 'Realizado por',
+        aggregate: 'Versión del agregado',
+
         heading: 'Cambios en la póliza',
         hint: 'Endosa o cancela la póliza. El motivo queda en la auditoría.',
         closed: 'La póliza no está vigente hoy, así que no se puede modificar.',
