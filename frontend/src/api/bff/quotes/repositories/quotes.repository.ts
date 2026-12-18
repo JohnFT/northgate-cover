@@ -3,6 +3,7 @@ import { withQuery, type HttpClient } from '../../core/http-client';
 import type { Caller } from '../../shared/caller';
 import type { Page } from '@shared/contracts/common.contract';
 import type {
+  QuoteMarkets,
   QuoteSimulationRequest,
   QuoteSimulation,
   CreateQuoteRequest,
@@ -30,6 +31,10 @@ export class QuotesRepository {
 
   async findById(caller: Caller, quoteId: string): Promise<QuoteView> {
     return QuoteMapper.toView(await this.backend.get<QuoteViewDto>(caller, quotePath(quoteId)));
+  }
+
+  markets(caller: Caller): Promise<QuoteMarkets> {
+    return this.backend.get<QuoteMarkets>(caller, '/api/quotes/markets');
   }
 
   simulate(caller: Caller, request: QuoteSimulationRequest): Promise<QuoteSimulation> {
@@ -111,6 +116,8 @@ const QuoteMapper = {
     return {
       quoteId: dto.quoteId,
       businessName: dto.businessName,
+      businessIdType: dto.businessIdType ?? null,
+      businessIdNumber: dto.businessIdNumber ?? null,
       businessType: dto.businessType,
       insuredValue: { amount: dto.insuredValue.amount, currency: dto.insuredValue.currency },
       annualPremium: { amount: dto.annualPremium.amount, currency: dto.annualPremium.currency },

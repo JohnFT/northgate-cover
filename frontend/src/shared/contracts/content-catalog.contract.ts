@@ -325,6 +325,12 @@ export interface Catalog {
         readonly simulation: string;
         readonly explore: string;
         readonly budget: string;
+        readonly companyId: string;
+        readonly idNumber: string;
+        readonly currencyError: string;
+        readonly idError: string;
+        readonly idLabels: Record<'VAT' | 'NIT' | 'EIN' | 'OTHER', string>;
+        readonly idHints: Record<'VAT' | 'NIT' | 'EIN' | 'OTHER', string>;
         readonly budgetHint: string;
         readonly minimum: string;
         readonly minimumHint: string;

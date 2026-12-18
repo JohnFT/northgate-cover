@@ -9,11 +9,12 @@ public record QuoteSearchCriteria(
         QuoteReviewStatus reviewStatus,
         String businessType,
         String businessNamePrefix,
+        String businessIdNumber,
         boolean readyToIssue) {
 
     public QuoteSearchCriteria(QuoteStatus status, QuoteReviewStatus reviewStatus,
             String businessType, String businessNamePrefix) {
-        this(status, reviewStatus, businessType, businessNamePrefix, false);
+        this(status, reviewStatus, businessType, businessNamePrefix, null, false);
     }
 
     public static QuoteSearchCriteria any() {
@@ -21,6 +22,7 @@ public record QuoteSearchCriteria(
     }
 
     public QuoteSearchCriteria {
+        businessIdNumber = blankToNull(businessIdNumber);
         businessType = blankToNull(businessType);
         businessNamePrefix = blankToNull(businessNamePrefix);
     }

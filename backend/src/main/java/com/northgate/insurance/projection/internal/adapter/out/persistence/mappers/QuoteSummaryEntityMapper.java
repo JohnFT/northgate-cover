@@ -20,6 +20,7 @@ public final class QuoteSummaryEntityMapper {
     public static final RowMapper<QuoteSummaryEntity> ROW_MAPPER = (rs, rowNum) -> new QuoteSummaryEntity(
             uuid(rs, "quote_id"),
             rs.getString("business_name"),
+            rs.getString("business_id_type"), rs.getString("business_id_number"),
             rs.getString("business_type"),
             rs.getBigDecimal("insured_value"),
             rs.getBigDecimal("annual_premium"),
@@ -45,6 +46,7 @@ public final class QuoteSummaryEntityMapper {
         return new QuoteSummaryEntity(
                 summary.quoteId(),
                 summary.businessName(),
+                summary.businessIdType(), summary.businessIdNumber(),
                 summary.businessType(),
                 summary.insuredValue().amount(),
                 summary.annualPremium().amount(),
@@ -70,6 +72,7 @@ public final class QuoteSummaryEntityMapper {
         return new QuoteSummary(
                 entity.quoteId(),
                 entity.businessName(),
+                entity.businessIdType(), entity.businessIdNumber(),
                 entity.businessType(),
                 new Money(entity.insuredValue(), currency),
                 new Money(entity.annualPremium(), currency),

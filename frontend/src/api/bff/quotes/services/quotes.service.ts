@@ -1,6 +1,7 @@
 import type { Caller } from '../../shared/caller';
 import type { Page } from '@shared/contracts/common.contract';
 import type {
+  QuoteMarkets,
   QuoteSimulationRequest,
   QuoteSimulation,
   CreateQuoteRequest,
@@ -26,6 +27,10 @@ export class QuotesService {
 
   findById(caller: Caller, quoteId: string): Promise<QuoteView> {
     return this.quotes.findById(caller, quoteId);
+  }
+
+  markets(caller: Caller): Promise<QuoteMarkets> {
+    return this.quotes.markets(caller);
   }
 
   simulate(caller: Caller, request: QuoteSimulationRequest): Promise<QuoteSimulation> {

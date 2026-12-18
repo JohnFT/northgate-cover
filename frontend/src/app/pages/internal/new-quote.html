@@ -4,6 +4,50 @@
   @let f = c.format;
   @let d = draft();
   @let e = errors();
+  @let market = limits();
+  <ng-template #identification>
+    <fieldset class="grid gap-3 sm:grid-cols-[8rem_1fr]">
+      <legend class="mb-2 font-medium">{{ w.companyId }} *</legend>
+      <select
+        #idType
+        name="businessIdType"
+        class="input"
+        required
+        [attr.aria-label]="w.companyId"
+        (change)="chooseType(idType.value)"
+      >
+        @for (type of idTypes; track type) {
+          <option [value]="type" [selected]="type === d.businessIdType">
+            {{ w.idLabels[type] }}
+          </option>
+        }
+      </select>
+      <label class="field"
+        ><span class="sr-only">{{ w.idNumber }}</span>
+        <input
+          class="input"
+          #idNumber
+          name="businessIdNumber"
+          required
+          maxlength="20"
+          [value]="d.businessIdNumber"
+          [placeholder]="w.idNumber"
+          (input)="change('businessIdNumber', idNumber.value)"
+          (blur)="idTouched.set(true)"
+        />
+        <small>{{ w.idHints[d.businessIdType] }}</small>
+        @if (
+          e.businessIdNumber ||
+          e.businessIdType ||
+          ((idTouched() || d.businessIdNumber) && !normalizedId())
+        ) {
+          <span class="alert" role="alert">{{
+            e.businessIdNumber || e.businessIdType || w.idError
+          }}</span>
+        }
+      </label>
+    </fieldset>
+  </ng-template>
 
   @let duration = w.months | fill: { months: market.months };
   @let rows =
@@ -25,6 +69,13 @@
       [icons.calendar, w.duration, duration],
       [icons.coins, w.currency, market.currency],
       [icons.calendar, w.end, dateValid() ? (end(d.startDate) | day: f) : ''],
+      [
+        icons.info,
+        w.companyId,
+        d.businessIdNumber
+          ? w.idLabels[d.businessIdType] + ' ' + (normalizedId() || d.businessIdNumber)
+          : '',
+      ],
     ];
   <ng-template #icon let-path
     ><svg
@@ -96,6 +147,10 @@
             /></span>
             <h2 class="mt-3 text-2xl font-bold">{{ w.created }}</h2>
             <h3 class="my-1 text-lg font-semibold">{{ q.businessName }}</h3>
+            <p>
+              {{ w.companyId }} · {{ q.businessIdType ? w.idLabels[q.businessIdType] : '' }}
+              {{ q.businessIdNumber || '—' }} · {{ q.insuredValue.currency }}
+            </p>
             <p class="text-muted">{{ w.success }}</p>
           </div>
           <div class="grid gap-4 sm:grid-cols-2">
@@ -176,6 +231,7 @@
             </div>
           }
         } @else {
+          <p>{{ rows[7][2] }} · {{ d.currency }}</p>
           <p class="font-mono">{{ result.quoteId }}</p>
           @if (!c.permissions.readQuotes) {
             <p>{{ w.saved }}</p>
@@ -314,7 +370,7 @@
                         [attr.aria-label]="w.insured + ' ' + letter"
                         [min]="limits().min"
                         [max]="limits().max"
-                        step="10000"
+                        [step]="limits().min"
                         [value]="values()[i]"
                         (input)="updateOption(i, slider.valueAsNumber)"
                       />
@@ -544,6 +600,7 @@
                       }}</span>
                     }
                   </label>
+                  <ng-container [ngTemplateOutlet]="identification" />
                   <fieldset role="radiogroup" aria-required="true" aria-labelledby="business-type">
                     <legend id="business-type" class="mb-2 font-medium">
                       <span
@@ -586,15 +643,39 @@
                 @case (2) {
                   <div class="grid gap-6">
                     <label class="field"
+                      >{{ w.currency }} *
+                      <select
+                        class="input"
+                        required
+                        name="currency"
+                        #currencySelect
+                        (change)="changeCurrency(currencySelect.value)"
+                      >
+                        @for (m of catalog().markets; track m.currency) {
+                          <option [value]="m.currency" [selected]="m.currency === d.currency">
+                            {{ m.currency }}
+                          </option>
+                        } @empty {
+                          <option>{{ d.currency }}</option>
+                        }
+                      </select>
+                      @if (e.currency) {
+                        <span class="alert" role="alert">{{ e.currency }}</span>
+                      }
+                    </label>
+                    @if (editIdentification()) {
+                      <ng-container [ngTemplateOutlet]="identification" />
+                    }
+                    <label class="field"
                       ><span
                         >{{ t.form.insuredValue | fill: { currency: market.currency } }}
                         <span aria-hidden="true" class="text-destructive">*</span></span
                       >
                       <span class="relative flex items-center"
-                        ><span class="pointer-events-none absolute left-4">€</span
+                        ><span class="pointer-events-none absolute left-4">{{ market.symbol }}</span
                         ><input
                           #amount
-                          class="input pl-12!"
+                          class="input pl-20!"
                           name="insuredValue"
                           type="number"
                           required
@@ -625,7 +706,7 @@
                             [ngTemplateOutletContext]="{ $implicit: icons.calendar }" /></span
                         ><input
                           #start
-                          class="input pl-12!"
+                          class="input pl-20!"
                           name="startDate"
                           type="date"
                           required
@@ -668,8 +749,8 @@
                 @case (4) {
                   @for (
                     group of [
-                      [rows[0], rows[1]],
-                      [rows[2], rows[3], rows[4], rows[6]],
+                      [rows[0], rows[7], rows[1]],
+                      [rows[2], rows[3], rows[4], rows[5], rows[6]],
                     ];
                     track $index
                   ) {
@@ -815,7 +896,7 @@
             <button
               type="submit"
               class="btn btn-primary ml-auto"
-              [disabled]="step() === 1 ? !businessValid() : !amountValid() || !dateValid()"
+              [disabled]="!businessValid() || (step() === 2 && (!amountValid() || !dateValid()))"
             >
               {{ w.next
               }}<ng-container

@@ -28,6 +28,10 @@ export class QuotesController {
     res.json(await this.quotes.findById(callerOf(res), idOf(req)));
   };
 
+  readonly markets = async (_req: Request, res: Response) => {
+    res.json(await this.quotes.markets(callerOf(res)));
+  };
+
   readonly simulate = async (req: Request, res: Response) => {
     res.json(await this.quotes.simulate(callerOf(res), req.body as QuoteSimulationRequest));
   };

@@ -58,6 +58,11 @@
           class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4"
         >
           <h2 class="text-base font-semibold tracking-tight">{{ q.businessName }}</h2>
+          <p>
+            {{ t.wizard.companyId }} ·
+            {{ q.businessIdType ? t.wizard.idLabels[q.businessIdType] : '' }}
+            {{ q.businessIdNumber || '—' }}
+          </p>
           <span class="chip">{{ c.common.quoteStatus[q.status] }}</span>
         </header>
         <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 p-5 text-[13px]">

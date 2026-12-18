@@ -1,5 +1,6 @@
 package com.northgate.insurance.quotation.internal.application.mappers;
 
+import java.util.HashMap;
 import java.util.Map;
 
 import com.northgate.insurance.quotation.internal.domain.events.QuoteApproved;
@@ -25,16 +26,7 @@ public class QuoteAuditEventMapper implements AuditEventMapperInterface {
 
     private AuditEvent mapCreated(QuoteCreated event) {
 
-        return new AuditEvent(
-                event.eventId(),
-                "Quote",
-                event.aggregateId(),
-                event.aggregateVersion(),
-                event.eventType(),
-                "USER:" + event.createdBy().value(),
-                event.reason(),
-                event.occurredAt(),
-                Map.of(
+        var payload = new HashMap<String, String>(Map.of(
                         "insuredValue",
                         event.insuredValue().amount().toPlainString(),
 
@@ -58,6 +50,21 @@ public class QuoteAuditEventMapper implements AuditEventMapperInterface {
 
                         "marketVersion",
                         String.valueOf(event.marketVersion())));
+        var identification = event.businessInformation().identification();
+        if (identification != null) {
+            payload.put("businessIdType", identification.type().name());
+            payload.put("businessIdNumber", identification.number());
+        }
+        return new AuditEvent(
+                event.eventId(),
+                "Quote",
+                event.aggregateId(),
+                event.aggregateVersion(),
+                event.eventType(),
+                "USER:" + event.createdBy().value(),
+                event.reason(),
+                event.occurredAt(),
+                payload);
     }
 
     private AuditEvent mapApproved(QuoteApproved event) {

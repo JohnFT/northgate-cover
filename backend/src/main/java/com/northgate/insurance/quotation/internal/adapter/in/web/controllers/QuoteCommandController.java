@@ -127,6 +127,7 @@ public class QuoteCommandController {
 
             var command = new CreateQuoteCommand(
                     request.businessName(),
+                    request.businessIdType(), request.businessIdNumber(), request.currency(),
                     request.businessType(),
                     request.insuredValue(),
                     request.startDate(),

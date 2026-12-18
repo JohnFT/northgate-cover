@@ -79,6 +79,7 @@ public class QuoteQueryController {
             @RequestParam(required = false) String businessType,
             @Parameter(description = "Case-insensitive business name prefix")
             @RequestParam(required = false) String businessName,
+            @RequestParam(required = false) String businessIdNumber,
             @Parameter(description = "Zero-based page index", example = "0")
             @RequestParam(required = false) Integer page,
             @Parameter(description = "Page size (default 20, maximum 100)", example = "20")
@@ -91,6 +92,7 @@ public class QuoteQueryController {
                 QueryParameters.enumValue("reviewStatus", reviewStatus, QuoteReviewStatus.class),
                 QueryParameters.text("businessType", businessType),
                 QueryParameters.text("businessName", businessName),
+                QueryParameters.text("businessIdNumber", businessIdNumber),
                 Boolean.TRUE.equals(readyToIssue));
 
         var pageQuery = QueryParameters.page(page, size,

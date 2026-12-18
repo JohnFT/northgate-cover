@@ -63,6 +63,18 @@ const reviewStatus = { type: 'string', enum: ['NOT_REQUIRED', 'PENDING', 'APPROV
 export const quotesOpenApi: OpenApiModuleDocs = {
   tags: [{ name: 'Quotations', description: 'Search, create, review quotes and issue policies' }],
   paths: {
+    '/api/quotes/markets': {
+      get: {
+        tags,
+        security,
+        summary: 'Active markets (QUOTE_CREATE)',
+        responses: {
+          '200': jsonResponse('Markets', 'QuoteMarkets'),
+          '401': commandFailures['401'],
+          '403': commandFailures['403'],
+        },
+      },
+    },
     '/api/quotes/simulations': {
       post: {
         tags,
@@ -92,6 +104,7 @@ export const quotesOpenApi: OpenApiModuleDocs = {
           { name: 'readyToIssue', in: 'query', schema: { type: 'boolean' } },
           { name: 'reviewStatus', in: 'query', schema: reviewStatus },
           { name: 'businessType', in: 'query', schema: businessType },
+          { name: 'businessIdNumber', in: 'query', schema: { type: 'string' } },
           { name: 'businessName', in: 'query', schema: { type: 'string', maxLength: 255 } },
           { name: 'page', in: 'query', schema: { type: 'integer', minimum: 0, default: 0 } },
           { name: 'size', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100 } },
@@ -159,6 +172,8 @@ export const quotesOpenApi: OpenApiModuleDocs = {
       type: 'object',
       properties: {
         quoteId: { type: 'string', format: 'uuid' },
+        businessIdType: { type: ['string', 'null'] },
+        businessIdNumber: { type: ['string', 'null'] },
         businessName: { type: 'string' },
         businessType,
         insuredValue: { $ref: '#/components/schemas/Money' },
@@ -189,11 +204,51 @@ export const quotesOpenApi: OpenApiModuleDocs = {
         totalPages: { type: 'integer' },
       },
     },
+    QuoteMarket: {
+      type: 'object',
+      required: [
+        'marketId',
+        'marketVersion',
+        'currency',
+        'minimumInsuredValue',
+        'maximumInsuredValue',
+        'minimumPremium',
+        'riskLoadingThreshold',
+        'riskLoadingFactor',
+        'manualReviewThreshold',
+        'startDateWindowDays',
+        'coverageMonths',
+        'rates',
+      ],
+      properties: {
+        marketId: { type: 'string' },
+        marketVersion: { type: 'integer' },
+        currency: { type: 'string' },
+        minimumInsuredValue: { type: 'number' },
+        maximumInsuredValue: { type: 'number' },
+        minimumPremium: { type: 'number' },
+        riskLoadingThreshold: { type: 'number' },
+        riskLoadingFactor: { type: 'number' },
+        manualReviewThreshold: { type: 'number' },
+        startDateWindowDays: { type: 'integer' },
+        coverageMonths: { type: 'integer' },
+        rates: { type: 'object', additionalProperties: { type: 'number' } },
+      },
+    },
+    QuoteMarkets: {
+      type: 'object',
+      required: ['defaultCurrency', 'markets'],
+      properties: {
+        defaultCurrency: { type: 'string' },
+        markets: { type: 'array', items: { $ref: '#/components/schemas/QuoteMarket' } },
+      },
+    },
     QuoteSimulationRequest: {
       type: 'object',
       required: ['businessType', 'insuredValues'],
       properties: {
         businessType: businessType,
+        currency: { type: 'string' },
         insuredValues: {
           type: 'array',
           minItems: 1,
@@ -256,8 +311,19 @@ export const quotesOpenApi: OpenApiModuleDocs = {
     },
     CreateQuoteRequest: {
       type: 'object',
-      required: ['businessName', 'businessType', 'insuredValue', 'startDate', 'reason'],
+      required: [
+        'businessIdType',
+        'businessIdNumber',
+        'businessName',
+        'businessType',
+        'insuredValue',
+        'startDate',
+        'reason',
+      ],
       properties: {
+        currency: { type: 'string' },
+        businessIdType: { type: 'string', enum: ['NIT', 'VAT', 'EIN', 'OTHER'] },
+        businessIdNumber: { type: 'string', maxLength: 20 },
         businessName: { type: 'string', minLength: 1, maxLength: 255, example: 'Trattoria Roma' },
         businessType,
         insuredValue: { type: 'number', exclusiveMinimum: 0, example: 250000 },

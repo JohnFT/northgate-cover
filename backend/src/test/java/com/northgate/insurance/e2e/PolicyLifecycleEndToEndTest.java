@@ -67,6 +67,7 @@ class PolicyLifecycleEndToEndTest extends MessagingIntegrationTest {
 
         // 1. Quote: RESTAURANT, 100,000 EUR → 100 × 3.40 = 340.00
         var created = api.command(agent, "/api/quotes", Map.of(
+                "businessIdType", "VAT", "businessIdNumber", "ES1234",
                 "businessName", "Trattoria Lifecycle",
                 "businessType", "RESTAURANT",
                 "insuredValue", new BigDecimal("100000"),
@@ -168,6 +169,7 @@ class PolicyLifecycleEndToEndTest extends MessagingIntegrationTest {
 
         // OFFICE, 600,000 EUR > 500,000 threshold → review and risk loading: 600 × 1.20 × 1.10 = 792.00
         var created = api.command(agent, "/api/quotes", Map.of(
+                "businessIdType", "VAT", "businessIdNumber", "ES1234",
                 "businessName", "Large Office",
                 "businessType", "OFFICE",
                 "insuredValue", new BigDecimal("600000"),

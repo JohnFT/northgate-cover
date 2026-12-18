@@ -1,3 +1,4 @@
+import { normalizedBusinessId } from '@shared/contracts/quote.contract';
 import express from 'express';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -266,6 +267,8 @@ export class FakeBackend {
     const quoteId = randomUUID();
     const quote = {
       quoteId,
+      businessIdType: null,
+      businessIdNumber: null,
       businessName: 'Trattoria Roma',
       businessType: 'RESTAURANT',
       insuredValue: { amount: 250000, currency: 'EUR' },
@@ -320,6 +323,36 @@ export class FakeBackend {
       },
     );
 
+    const market = (
+      currency: string,
+      minimumInsuredValue: number,
+      maximumInsuredValue: number,
+      minimumPremium: number,
+      threshold: number,
+    ) => ({
+      currency,
+      marketId: 'EXERCISE_' + currency,
+      marketVersion: 1,
+      minimumInsuredValue,
+      maximumInsuredValue,
+      minimumPremium,
+      riskLoadingThreshold: threshold,
+      riskLoadingFactor: 1.1,
+      manualReviewThreshold: threshold,
+      rates: { OFFICE: 1.2, RETAIL_SHOP: 2.1, RESTAURANT: 3.4, WORKSHOP: 4.5 },
+      startDateWindowDays: 60,
+      coverageMonths: 12,
+    });
+    app.get('/api/quotes/markets', (_req, res) =>
+      res.json({
+        defaultCurrency: 'EUR',
+        markets: [
+          market('EUR', 10000, 2000000, 150, 500000),
+          market('USD', 11000, 2150000, 160, 535000),
+          market('COP', 38000000, 7500000000, 560000, 1880000000),
+        ],
+      }),
+    );
     app.post('/api/quotes/simulations', (req, res) => res.json({ ...req.body, marketId: 'TEST' }));
 
     app.use(['/api/quotes', '/api/policies', '/api/users'], (req, res, next) => {
@@ -701,7 +734,10 @@ export class FakeBackend {
 
     app.get('/api/quotes', (req, res) => {
       const content = [...this.quotes.values()].filter(
-        (quote) => !req.query['status'] || quote['status'] === req.query['status'],
+        (quote) =>
+          (!req.query['status'] || quote['status'] === req.query['status']) &&
+          (!req.query['businessIdNumber'] ||
+            quote['businessIdNumber'] === req.query['businessIdNumber']),
       );
       res.json({
         content,
@@ -722,7 +758,13 @@ export class FakeBackend {
     });
 
     app.post('/api/quotes', (req, res) => {
+      const currency = req.body.currency ?? 'EUR';
       const quote = this.addQuote({
+        marketId: 'EXERCISE_' + currency,
+        insuredValue: { amount: req.body.insuredValue, currency },
+        annualPremium: { amount: 1875.5, currency },
+        businessIdType: req.body.businessIdType,
+        businessIdNumber: normalizedBusinessId(req.body.businessIdType, req.body.businessIdNumber),
         businessName: req.body.businessName,
         businessType: req.body.businessType,
       });

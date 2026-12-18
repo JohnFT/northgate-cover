@@ -11,6 +11,7 @@ import com.northgate.insurance.quotation.internal.application.mappers.QuoteAudit
 import com.northgate.insurance.quotation.internal.application.ports.QuoteRepositoryInterface;
 import com.northgate.insurance.quotation.internal.domain.aggregates.Quote;
 import com.northgate.insurance.quotation.internal.domain.aggregates.QuoteIntegrationEventMapper;
+import com.northgate.insurance.quotation.internal.domain.valueobject.BusinessIdentification;
 import com.northgate.insurance.quotation.internal.domain.valueobject.BusinessInformation;
 import com.northgate.insurance.quotation.internal.domain.valueobject.QuoteValidity;
 import com.northgate.insurance.rating.api.interfaces.MarketConfigurationProviderInterface;
@@ -77,12 +78,13 @@ public class CreateQuoteCommandHandler {
                                 clock.getZone());
 
                 // 3. Retrieve market configuration
-                var marketConfiguration = marketProvider.getConfiguration();
+                var marketConfiguration = marketProvider.forCurrency(command.currency());
 
                 // 4. Create value objects
                 var businessInformation = new BusinessInformation(
                                 command.businessName(),
-                                command.businessType());
+                                command.businessType(),
+                                new BusinessIdentification(command.businessIdType(), command.businessIdNumber()));
 
                 var rawInsuredValue = command.insuredValue();
 

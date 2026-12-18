@@ -85,6 +85,16 @@ class RatingServiceTest {
             implements MarketConfigurationProviderInterface {
 
         @Override
+        public java.util.List<MarketConfiguration> availableConfigurations() {
+            return java.util.List.of(configuration);
+        }
+
+        @Override
+        public MarketConfiguration getConfiguration(java.util.Currency currency) {
+            return configuration;
+        }
+
+        @Override
         public MarketConfiguration getConfiguration() {
             return configuration;
         }

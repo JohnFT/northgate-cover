@@ -6,7 +6,10 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { type Subscription, Subject, EMPTY, of, timer, switchMap, catchError } from 'rxjs';
 import { BUSINESS_TYPES, type BusinessType } from '@shared/contracts/common.contract';
 import {
-  QUOTE_MARKET,
+  BUSINESS_ID_TYPES,
+  normalizedBusinessId,
+  type BusinessIdType,
+  type QuoteMarkets,
   type CreateQuoteRequest,
   type QuoteCommandResult,
   type QuoteView,
@@ -20,6 +23,9 @@ import { initialData } from './render-data';
 
 const blank = {
   businessName: '',
+  businessIdType: 'VAT' as BusinessIdType,
+  businessIdNumber: '',
+  currency: 'EUR',
   businessType: null as BusinessType | null,
   insuredValue: null as number | null,
   startDate: '',
@@ -43,7 +49,67 @@ export class NewQuote {
   private poll?: Subscription;
   private dirty = false;
   protected readonly content = injectPageContent('record', (t) => t.titles.create);
-  protected readonly market = QUOTE_MARKET;
+  protected readonly idTouched = signal(false);
+  protected readonly idTypes = BUSINESS_ID_TYPES;
+  protected readonly catalog = signal<QuoteMarkets>({ defaultCurrency: 'EUR', markets: [] });
+  private manualId = false;
+  protected readonly editIdentification = signal(false);
+  protected readonly normalizedId = computed(() =>
+    normalizedBusinessId(this.draft().businessIdType, this.draft().businessIdNumber),
+  );
+  private readonly fallbackMarket = signal<QuoteSimulation | null>(null);
+  protected readonly market = computed(() => {
+    const currency = this.draft().currency;
+    const fallback = this.fallbackMarket();
+    const m =
+      this.catalog().markets.find((m) => m.currency === currency) ??
+      (fallback?.currency === currency ? fallback : null);
+    return {
+      currency,
+      known: !!m,
+      months: m?.coverageMonths ?? 12,
+      advanceDays: m?.startDateWindowDays ?? 60,
+      min: m?.minimumInsuredValue ?? 1,
+      max: m?.maximumInsuredValue ?? Number.MAX_SAFE_INTEGER,
+      symbol:
+        currency === 'EUR'
+          ? '€'
+          : currency === 'USD'
+            ? 'US$'
+            : currency === 'COP'
+              ? 'COP $'
+              : currency,
+    };
+  });
+  protected chooseType(value: string) {
+    this.manualId = true;
+    this.change('businessIdType', value as BusinessIdType);
+    this.errors.update((e) => ({ ...e, businessIdNumber: undefined }));
+  }
+  private selectMarket(currency: string) {
+    const businessIdType = currency === 'COP' ? 'NIT' : currency === 'USD' ? 'EIN' : 'VAT';
+    this.draft.update((d) => ({
+      ...d,
+      currency,
+      businessIdType: this.manualId ? d.businessIdType : businessIdType,
+    }));
+  }
+  protected changeCurrency(currency: string) {
+    this.dirty = true;
+    this.selectMarket(currency);
+    this.editIdentification.set(!this.normalizedId());
+    this.errors.set({});
+    this.requests.next(null);
+    this.result.set(null);
+    this.budget.set(null);
+    this.minimum.set(null);
+    const n = this.draft().insuredValue;
+    if (n !== null) {
+      this.change('insuredValue', Math.max(this.limits().min, Math.min(this.limits().max, n)));
+      this.prepareOptions();
+      this.recalculate(400);
+    }
+  }
   protected readonly types = BUSINESS_TYPES;
   protected readonly icons = {
     shield: 'M12 2 4 5v7q0 6 8 10 8-4 8-10V5z',
@@ -75,10 +141,19 @@ export class NewQuote {
   protected readonly failure = signal<'permissions' | 'invalid' | 'unknown' | null>(null);
   protected readonly errors = signal<Partial<Record<Field, string>>>({});
   protected readonly today: string;
-  protected readonly latest: string;
+  protected get latest() {
+    const day = new Date(this.today);
+    day.setUTCDate(day.getUTCDate() + this.market().advanceDays);
+    return iso(day);
+  }
   protected readonly businessValid = computed(() => {
     const { businessName, businessType } = this.draft();
-    return !!businessName.trim() && businessName.trim().length <= 255 && !!businessType;
+    return (
+      !!this.normalizedId() &&
+      !!businessName.trim() &&
+      businessName.trim().length <= 255 &&
+      !!businessType
+    );
   });
   protected readonly amountValid = computed(() => {
     const n = this.draft().insuredValue;
@@ -100,7 +175,7 @@ export class NewQuote {
   });
   private readonly source = inject(ActivatedRoute).snapshot.queryParams['from'];
   protected readonly result = signal<QuoteSimulation | null>(null);
-  protected readonly limits = signal<{ min: number; max: number }>(QUOTE_MARKET);
+  protected readonly limits = this.market;
   protected readonly values = signal<number[]>([]);
   protected readonly selected = signal(1);
   protected readonly letters = ['A', 'B', 'C'];
@@ -158,7 +233,7 @@ export class NewQuote {
       (compact) =>
         new Intl.NumberFormat(this.content()?.format.locale, {
           style: 'currency',
-          currency: this.result()?.currency ?? this.market.currency,
+          currency: this.result()?.currency ?? this.market().currency,
           notation: compact ? 'compact' : 'standard',
           minimumFractionDigits: 0,
           maximumFractionDigits: compact ? 1 : 2,
@@ -187,32 +262,35 @@ export class NewQuote {
     const { min, max } = this.limits();
     const values = this.values();
     const start = Math.max(min, Math.floor(Math.min(...values) / 2));
-    const points = Array.from({ length: 12 }, (_, i) =>
-      Math.round(start + ((max - start) * i) / 11),
-    );
+    const points = this.market().known
+      ? Array.from({ length: 12 }, (_, i) => Math.round(start + ((max - start) * i) / 11))
+      : [];
     return this.http
       .post<QuoteSimulation>('/api/quotes/simulations', {
+        currency: this.draft().currency,
         businessType: this.draft().businessType,
         insuredValues: [...values, ...points],
       })
       .pipe(
-        catchError(() => {
+        catchError((err: HttpErrorResponse) => {
+          if (err.error?.code === 'UNSUPPORTED_CURRENCY') this.validation(err.error);
           this.simulationFailed.set(true);
           return EMPTY;
         }),
       );
   }
   private originalValue = 0;
-  protected compare() {
+  private prepareOptions() {
     const { min, max } = this.limits();
     const value = this.draft().insuredValue ?? min;
     this.originalValue = value;
     this.values.set(
-      [0.8, 1, 1.2].map((m) =>
-        Math.max(min, Math.min(max, Math.round((value * m) / 10000) * 10000)),
-      ),
+      [0.8, 1, 1.2].map((m) => Math.max(min, Math.min(max, Math.round((value * m) / min) * min))),
     );
     this.selected.set(1);
+  }
+  protected compare() {
+    this.prepareOptions();
     this.step.set(3);
     this.recalculate();
   }
@@ -245,14 +323,27 @@ export class NewQuote {
       )
       .subscribe((result) => {
         this.result.set(result);
-        this.limits.set({ min: result.minimumInsuredValue, max: result.maximumInsuredValue });
+        if (!this.catalog().markets.length) {
+          this.fallbackMarket.set(result);
+        }
       });
 
     const now = new Date();
     const day = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
     this.today = iso(day);
-    day.setUTCDate(day.getUTCDate() + this.market.advanceDays);
-    this.latest = iso(day);
+    if (this.browser)
+      this.http
+        .get<QuoteMarkets>('/api/quotes/markets')
+        .pipe(takeUntilDestroyed(this.destroy))
+        .subscribe({
+          next: (catalog) => {
+            this.catalog.set(catalog);
+            if (!this.draft().insuredValue) this.selectMarket(catalog.defaultCurrency || 'EUR');
+          },
+          error: () => {
+            /* The backend can still validate a default EUR quote. */
+          },
+        });
     if (this.browser) {
       const unload = (event: BeforeUnloadEvent) => {
         if (this.dirty && !this.saved()) {
@@ -285,12 +376,17 @@ export class NewQuote {
       });
   }
   private prefill(q: QuoteView) {
+    this.manualId = !!q.businessIdType;
     this.draft.set({
       ...blank,
+      currency: q.insuredValue.currency,
+      businessIdType: q.businessIdType ?? 'VAT',
+      businessIdNumber: q.businessIdNumber ?? '',
       businessName: q.businessName,
       businessType: q.businessType,
       insuredValue: q.insuredValue.amount,
     });
+    this.selectMarket(q.insuredValue.currency);
     this.loading.set(false);
   }
   canLeave() {
@@ -310,7 +406,7 @@ export class NewQuote {
   protected end(start: string) {
     const date = new Date(start + 'T00:00:00Z');
     const day = date.getUTCDate();
-    date.setUTCMonth(date.getUTCMonth() + this.market.months);
+    date.setUTCMonth(date.getUTCMonth() + this.market().months);
     // Clamp a leap-day anniversary to February 28 before subtracting a day.
     if (date.getUTCDate() !== day) date.setUTCDate(0);
     date.setUTCDate(date.getUTCDate() - 1);
@@ -325,7 +421,8 @@ export class NewQuote {
   }
   protected advance() {
     if (this.step() === 1 && this.businessValid()) this.step.set(2);
-    else if (this.step() === 2 && this.amountValid() && this.dateValid()) this.compare();
+    else if (this.step() === 2 && this.businessValid() && this.amountValid() && this.dateValid())
+      this.compare();
     else if (this.step() === 3) this.reviewSelection();
     else if (this.step() === 4) this.submit();
   }
@@ -336,6 +433,9 @@ export class NewQuote {
     if (!businessType || insuredValue === null) return;
     const body: CreateQuoteRequest = {
       businessName: businessName.trim(),
+      currency: this.draft().currency,
+      businessIdType: this.draft().businessIdType,
+      businessIdNumber: this.normalizedId()!,
       businessType,
       insuredValue,
       startDate,
@@ -368,10 +468,10 @@ export class NewQuote {
   protected readonly detail = signal('');
   protected readonly range = computed(() => {
     const c = this.content();
-    if (!c) return '';
+    if (!c || !this.market().known) return '';
     const money = new Intl.NumberFormat(c.format.locale, {
       style: 'currency',
-      currency: this.market.currency,
+      currency: this.market().currency,
       maximumFractionDigits: 0,
     });
     return fill(c.texts.wizard.range, {
@@ -402,9 +502,17 @@ export class NewQuote {
     if (problem?.code === 'INVALID_START_DATE')
       errors.startDate = w ? fill(w.dates, { min: this.today, max: this.latest }) : detail;
     if (problem?.code === 'INVALID_INSURED_VALUE') errors.insuredValue = this.range() || detail;
+    if (problem?.code === 'INVALID_BUSINESS_ID') errors.businessIdNumber = w?.idError || detail;
+    if (problem?.code === 'UNSUPPORTED_CURRENCY') errors.currency = w?.currencyError || detail;
     this.errors.set(errors);
-    if (errors.businessName || errors.businessType) this.step.set(1);
-    else if (errors.insuredValue || errors.startDate) this.step.set(2);
+    if (
+      errors.businessIdNumber ||
+      errors.businessIdType ||
+      errors.businessName ||
+      errors.businessType
+    )
+      this.step.set(1);
+    else if (errors.currency || errors.insuredValue || errors.startDate) this.step.set(2);
     else if (!errors.reason) this.failure.set('invalid');
   }
   protected refresh() {
@@ -428,7 +536,11 @@ export class NewQuote {
     this.dirty = false;
     this.saved.set(null);
     this.quote.set(null);
+    this.idTouched.set(false);
+    this.manualId = false;
+    this.editIdentification.set(false);
     this.draft.set(blank);
+    this.selectMarket(this.catalog().defaultCurrency);
     this.step.set(1);
   }
 }

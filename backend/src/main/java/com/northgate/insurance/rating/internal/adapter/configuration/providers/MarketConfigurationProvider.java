@@ -1,5 +1,7 @@
 package com.northgate.insurance.rating.internal.adapter.configuration.providers;
 
+import java.util.Currency;
+import java.util.List;
 import java.util.Objects;
 
 import com.northgate.insurance.rating.api.interfaces.MarketConfigurationProviderInterface;
@@ -12,12 +14,34 @@ import com.northgate.insurance.shared.exceptions.ErrorCode;
 public class MarketConfigurationProvider implements MarketConfigurationProviderInterface {
 
     private final MarketConfiguration configuration;
+    private final List<MarketConfiguration> markets;
+
     private final MarketConfigurationRepositoryInterface repository;
 
     public MarketConfigurationProvider(MarketConfiguration configuration,
             MarketConfigurationRepositoryInterface repository) {
-        this.configuration = configuration;
+        this(configuration.currency(), List.of(configuration), repository);
+    }
+
+    public MarketConfigurationProvider(Currency currency, List<MarketConfiguration> markets,
+            MarketConfigurationRepositoryInterface repository) {
+        this.markets = List.copyOf(markets);
+        if (markets.stream().map(MarketConfiguration::currency).distinct().count() != markets.size()) {
+            throw new IllegalArgumentException("Duplicate market currency");
+        }
+        this.configuration = getConfiguration(currency);
         this.repository = Objects.requireNonNull(repository);
+    }
+
+    @Override
+    public List<MarketConfiguration> availableConfigurations() {
+        return markets;
+    }
+
+    @Override
+    public MarketConfiguration getConfiguration(Currency currency) {
+        return markets.stream().filter(m -> m.currency().equals(currency)).findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNSUPPORTED_CURRENCY, "Unsupported currency"));
     }
 
     @Override

@@ -23,6 +23,7 @@ const decision = body(quoteDecisionBody);
  */
 export function quotesRoutes(controller: QuotesController): Router {
   return Router()
+    .get('/markets', can(P.create), controller.markets)
     .post('/simulations', can(P.create), body(simulationBody), controller.simulate)
     .get('/', can(P.read), controller.search)
     .get('/:id', can(P.read), controller.findById)

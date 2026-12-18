@@ -19,11 +19,11 @@ import com.northgate.insurance.rating.api.models.MarketConfiguration;
 @DisplayName("Market Properties")
 class MarketPropertiesTest {
 
-    private MarketProperties properties;
+    private MarketProperties.Market properties;
 
     @BeforeEach
     void setUp() {
-        properties = new MarketProperties(
+        properties = new MarketProperties.Market(
                 "EXERCISE_EUR",
                 1,
                 Currency.getInstance("EUR"),

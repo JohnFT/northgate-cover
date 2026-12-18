@@ -30,6 +30,8 @@ public final class HttpErrorMapper {
                     INVALID_START_DATE,
                     INVALID_EFFECTIVE_DATE,
                     INVALID_PASSWORD,
+                    INVALID_BUSINESS_ID,
+                    UNSUPPORTED_CURRENCY,
                     PASSWORD_POLICY_VIOLATION,
                     PASSWORD_REUSE_NOT_ALLOWED,
                     INSURED_VALUE_UNCHANGED ->

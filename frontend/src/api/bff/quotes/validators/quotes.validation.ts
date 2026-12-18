@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import { BUSINESS_TYPES } from '@shared/contracts/common.contract';
 import {
+  BUSINESS_ID_TYPES,
+  normalizedBusinessId,
   QUOTE_REVIEW_STATUSES,
   QUOTE_STATUSES,
   type QuoteSimulationRequest,
@@ -23,6 +25,10 @@ import {
 // `satisfies` keeps each schema in step with its contract in src/shared.
 
 export const simulationBody = z.object({
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
   businessType: z.enum(BUSINESS_TYPES),
   insuredValues: z.array(z.number().positive().finite()).min(1).max(20),
 }) satisfies z.ZodType<QuoteSimulationRequest>;
@@ -31,11 +37,29 @@ export const simulationBody = z.object({
 export const createQuoteBody = z
   .object({
     businessName: text(255),
+    businessIdType: z.enum(BUSINESS_ID_TYPES),
+    businessIdNumber: z.string().max(20),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
     businessType: z.enum(BUSINESS_TYPES),
     insuredValue: z.number({ error: 'must be a number' }).positive().finite(),
     startDate: isoDate(),
     validityDays: z.number().int().min(1).max(30).nullish(),
     reason: text(500),
+  })
+  .transform((d, ctx) => {
+    const businessIdNumber = normalizedBusinessId(d.businessIdType, d.businessIdNumber);
+    if (!businessIdNumber) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['businessIdNumber'],
+        message: 'Invalid company identification',
+      });
+      return z.NEVER;
+    }
+    return { ...d, businessIdNumber };
   })
   .transform(({ validityDays, ...rest }) =>
     validityDays == null ? rest : { ...rest, validityDays },
@@ -55,6 +79,7 @@ export const quoteSearchQuery = z
     status: queryParam().pipe(z.enum(QUOTE_STATUSES).optional()),
     reviewStatus: queryParam().pipe(z.enum(QUOTE_REVIEW_STATUSES).optional()),
     businessType: queryParam().pipe(z.enum(BUSINESS_TYPES).optional()),
+    businessIdNumber: queryParam().pipe(z.string().max(20).optional()),
     businessName: queryParam().pipe(z.string().max(255).optional()),
     page: integerQueryParam(0, Number.MAX_SAFE_INTEGER),
     size: integerQueryParam(1, 100),

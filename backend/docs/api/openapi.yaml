@@ -808,59 +808,68 @@ paths:
       - Policies
   /api/quotes:
     get:
-      description: |-
-        Paginated quote search over the read model, newest first (createdAt DESC, quoteId DESC).
+      description: >-
+        Paginated quote search over the read model, newest first (createdAt DESC,
+        quoteId DESC).
 
-        Requires permission **QUOTE_READ**. `status=EXPIRED` is derived from the validity end at query time. `businessName` is a case-insensitive prefix match.
+
+        Requires permission **QUOTE_READ**. `status=EXPIRED` is derived from the
+        validity end at query time. `businessName` is a case-insensitive prefix
+        match.
       operationId: search
       parameters:
-      - description: "OPEN, ISSUED or EXPIRED"
-        in: query
-        name: status
-        required: false
-        schema:
-          type: string
-      - description: "NOT_REQUIRED, PENDING, APPROVED or REJECTED"
-        in: query
-        name: reviewStatus
-        required: false
-        schema:
-          type: string
-      - description: Only open quotes eligible for issuance today
-        in: query
-        name: readyToIssue
-        required: false
-        schema:
-          type: boolean
-      - description: "OFFICE, RETAIL_SHOP, RESTAURANT or WORKSHOP"
-        in: query
-        name: businessType
-        required: false
-        schema:
-          type: string
-      - description: Case-insensitive business name prefix
-        in: query
-        name: businessName
-        required: false
-        schema:
-          type: string
-      - description: Zero-based page index
-        example: 0
-        in: query
-        name: page
-        required: false
-        schema:
-          type: integer
-          format: int32
-      - description: "Page size (default 20, maximum 100)"
-        example: 20
-        in: query
-        name: size
-        required: false
-        schema:
-          type: integer
-          format: int32
-      - $ref: "#/components/parameters/CorrelationId"
+        - description: OPEN, ISSUED or EXPIRED
+          in: query
+          name: status
+          required: false
+          schema:
+            type: string
+        - description: NOT_REQUIRED, PENDING, APPROVED or REJECTED
+          in: query
+          name: reviewStatus
+          required: false
+          schema:
+            type: string
+        - description: Only open quotes eligible for issuance today
+          in: query
+          name: readyToIssue
+          required: false
+          schema:
+            type: boolean
+        - description: OFFICE, RETAIL_SHOP, RESTAURANT or WORKSHOP
+          in: query
+          name: businessType
+          required: false
+          schema:
+            type: string
+        - description: Case-insensitive business name prefix
+          in: query
+          name: businessName
+          required: false
+          schema:
+            type: string
+        - description: Zero-based page index
+          example: 0
+          in: query
+          name: page
+          required: false
+          schema:
+            type: integer
+            format: int32
+        - description: Page size (default 20, maximum 100)
+          example: 20
+          in: query
+          name: size
+          required: false
+          schema:
+            type: integer
+            format: int32
+        - $ref: "#/components/parameters/CorrelationId"
+        - name: businessIdNumber
+          in: query
+          schema:
+            type: string
+            maxLength: 20
       responses:
         "200":
           content:
@@ -878,24 +887,24 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
       security:
-      - bearerAuth: []
+        - bearerAuth: []
       summary: Search quotes
       tags:
-      - Quotations
+        - Quotations
     post:
       description: Rates the business with the active market configuration and creates
         an OPEN quote. Requires QUOTE_CREATE. High-risk combinations are routed to
         manual review.
       operationId: createQuote
       parameters:
-      - description: UUID v4 identifying this command; reuse it unchanged on retries
-        in: header
-        name: Idempotency-Key
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: "#/components/parameters/CorrelationId"
+        - description: UUID v4 identifying this command; reuse it unchanged on retries
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
       requestBody:
         content:
           application/json:
@@ -929,10 +938,30 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
       security:
-      - bearerAuth: []
+        - bearerAuth: []
       summary: Create a quote
       tags:
-      - Quotations
+        - Quotations
+  /api/quotes/markets:
+    get:
+      tags:
+        - Quotations
+      summary: List active quote markets
+      description: Requires QUOTE_CREATE.
+      operationId: markets
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Active markets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Markets"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/quotes/simulations:
     post:
       tags:
@@ -1412,6 +1441,65 @@ components:
           items:
             type: number
             exclusiveMinimum: 0
+        currency: &a1
+          type: string
+          pattern: ^[A-Z]{3}$
+    Market:
+      type: object
+      properties:
+        marketId:
+          type: string
+        marketVersion:
+          type: integer
+          format: int32
+        currency:
+          type: string
+        minimumInsuredValue:
+          type: number
+        maximumInsuredValue:
+          type: number
+        minimumPremium:
+          type: number
+        riskLoadingThreshold:
+          type: number
+        riskLoadingFactor:
+          type: number
+        manualReviewThreshold:
+          type: number
+        startDateWindowDays:
+          type: integer
+          format: int32
+        coverageMonths:
+          type: integer
+          format: int32
+        rates:
+          type: object
+          additionalProperties:
+            type: number
+      required:
+        - marketId
+        - marketVersion
+        - currency
+        - minimumInsuredValue
+        - maximumInsuredValue
+        - minimumPremium
+        - riskLoadingThreshold
+        - riskLoadingFactor
+        - manualReviewThreshold
+        - startDateWindowDays
+        - coverageMonths
+        - rates
+    Markets:
+      type: object
+      required:
+        - defaultCurrency
+        - markets
+      properties:
+        defaultCurrency: *a1
+        markets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Market"
     QuoteSimulationOption:
       type: object
       required:
@@ -1492,10 +1580,10 @@ components:
         businessType:
           type: string
           enum:
-          - OFFICE
-          - RETAIL_SHOP
-          - RESTAURANT
-          - WORKSHOP
+            - OFFICE
+            - RETAIL_SHOP
+            - RESTAURANT
+            - WORKSHOP
         insuredValue:
           type: number
           exclusiveMinimum: 0
@@ -1511,12 +1599,27 @@ components:
           format: int32
           maximum: 30
           minimum: 1
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        businessIdType:
+          type: string
+          enum:
+            - NIT
+            - VAT
+            - EIN
+            - OTHER
+        businessIdNumber:
+          type: string
+          maxLength: 20
       required:
-      - businessName
-      - businessType
-      - insuredValue
-      - reason
-      - startDate
+        - businessName
+        - businessType
+        - insuredValue
+        - reason
+        - startDate
+        - businessIdType
+        - businessIdNumber
     CreateQuoteResponse:
       type: object
       properties:
@@ -2428,9 +2531,9 @@ components:
       - lastAppliedVersion
     QuoteView:
       type: object
-      description: "Projected quote (CQRS read model). Eventually consistent with\
-        \ the command side: compare projectedAggregateVersion with the aggregateVersion\
-        \ returned by a command."
+      description: "Projected quote (CQRS read model). Eventually consistent with the
+        command side: compare projectedAggregateVersion with the aggregateVersion
+        returned by a command."
       properties:
         annualPremium:
           $ref: "#/components/schemas/Money"
@@ -2441,10 +2544,10 @@ components:
         businessType:
           type: string
           enum:
-          - OFFICE
-          - RETAIL_SHOP
-          - RESTAURANT
-          - WORKSHOP
+            - OFFICE
+            - RETAIL_SHOP
+            - RESTAURANT
+            - WORKSHOP
           example: RESTAURANT
         createdAt:
           type: string
@@ -2461,8 +2564,8 @@ components:
           $ref: "#/components/schemas/Money"
         issuedAt:
           type:
-          - string
-          - "null"
+            - string
+            - "null"
           format: date-time
         manualReviewRequired:
           type: boolean
@@ -2478,10 +2581,10 @@ components:
           example: 1
         policyId:
           type:
-          - string
-          - "null"
+            - string
+            - "null"
           format: uuid
-          description: "Issued policy, if any"
+          description: Issued policy, if any
         projectedAggregateVersion:
           type: integer
           format: int64
@@ -2497,14 +2600,14 @@ components:
         reviewStatus:
           type: string
           enum:
-          - NOT_REQUIRED
-          - PENDING
-          - APPROVED
-          - REJECTED
+            - NOT_REQUIRED
+            - PENDING
+            - APPROVED
+            - REJECTED
         reviewedAt:
           type:
-          - string
-          - "null"
+            - string
+            - "null"
           format: date-time
         startDate:
           type: string
@@ -2513,32 +2616,45 @@ components:
           example: 2027-02-01
         status:
           type: string
-          description: OPEN or ISSUED as stored; EXPIRED derived from expiresAt at
-            query time
+          description: OPEN or ISSUED as stored; EXPIRED derived from expiresAt at query time
           enum:
-          - OPEN
-          - ISSUED
-          - EXPIRED
+            - OPEN
+            - ISSUED
+            - EXPIRED
+        businessIdType:
+          type:
+            - string
+            - "null"
+          enum:
+            - NIT
+            - VAT
+            - EIN
+            - OTHER
+            - null
+        businessIdNumber:
+          type:
+            - string
+            - "null"
       required:
-      - annualPremium
-      - businessName
-      - businessType
-      - createdAt
-      - evaluatedAt
-      - expiresAt
-      - insuredValue
-      - issuedAt
-      - manualReviewRequired
-      - marketId
-      - marketVersion
-      - policyId
-      - projectedAggregateVersion
-      - projectedAt
-      - quoteId
-      - reviewStatus
-      - reviewedAt
-      - startDate
-      - status
+        - annualPremium
+        - businessName
+        - businessType
+        - createdAt
+        - evaluatedAt
+        - expiresAt
+        - insuredValue
+        - issuedAt
+        - manualReviewRequired
+        - marketId
+        - marketVersion
+        - policyId
+        - projectedAggregateVersion
+        - projectedAt
+        - quoteId
+        - reviewStatus
+        - reviewedAt
+        - startDate
+        - status
     RebuildReport:
       type: object
       properties:

@@ -15,6 +15,8 @@ import com.northgate.insurance.shared.Money;
 public record QuoteSummaryView(
         UUID quoteId,
         String businessName,
+        String businessIdType,
+        String businessIdNumber,
         String businessType,
         Money insuredValue,
         Money annualPremium,

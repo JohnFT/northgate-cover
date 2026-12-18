@@ -47,6 +47,7 @@ public final class QuoteReadModelQueryService {
         return new QuoteSummaryView(
                 summary.quoteId(),
                 summary.businessName(),
+                summary.businessIdType(), summary.businessIdNumber(),
                 summary.businessType(),
                 summary.insuredValue(),
                 summary.annualPremium(),

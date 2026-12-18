@@ -26,7 +26,8 @@ public class RatingConfiguration {
     @Bean
     MarketConfigurationProviderInterface marketConfiguration(MarketProperties properties,
             MarketConfigurationRepositoryInterface repository) {
-        return new MarketConfigurationProvider(properties.toDomain(), repository);
+        return new MarketConfigurationProvider(properties.defaultCurrency(),
+                properties.markets().stream().map(MarketProperties.Market::toDomain).toList(), repository);
     }
 
     @Bean

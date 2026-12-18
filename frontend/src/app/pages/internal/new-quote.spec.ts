@@ -31,6 +31,32 @@ async function render(permissions: string[] = [], from?: string) {
   const http = TestBed.inject(HttpTestingController);
   const root: HTMLElement = fixture.nativeElement;
   const wait = () => settle(fixture);
+  http.expectOne(path + '/markets').flush({
+    defaultCurrency: 'EUR',
+    markets: [
+      {
+        currency: 'EUR',
+        marketId: 'EXERCISE_EUR',
+        marketVersion: 1,
+        minimumInsuredValue: 10000,
+        maximumInsuredValue: 2000000,
+        minimumPremium: 150,
+        riskLoadingThreshold: 500000,
+        riskLoadingFactor: 1.1,
+        manualReviewThreshold: 500000,
+        rates: { OFFICE: 1.2, RETAIL_SHOP: 2.1, RESTAURANT: 3.4, WORKSHOP: 4.5 },
+        startDateWindowDays: 60,
+        coverageMonths: 12,
+      },
+      {
+        currency: 'COP',
+        minimumInsuredValue: 38000000,
+        maximumInsuredValue: 7500000000,
+        startDateWindowDays: 60,
+        coverageMonths: 12,
+      },
+    ],
+  });
   await wait();
   const detect = () => fixture.detectChanges();
   const input = (name: string) => root.querySelector<HTMLInputElement>('[name=' + name + ']')!;
@@ -49,6 +75,7 @@ async function render(permissions: string[] = [], from?: string) {
   };
   const coverage = () => {
     type('businessName', ' Studio ');
+    type('businessIdNumber', 'ES1234');
     input('businessType').click();
     detect();
     click('Continue');
@@ -130,6 +157,9 @@ it('retries unknown outcomes with the same key and displays backend field errors
   expect(first.request.method).toBe('POST');
   expect(first.request.body).toEqual({
     businessName: 'Studio',
+    businessIdType: 'VAT',
+    businessIdNumber: 'ES1234',
+    currency: 'EUR',
     businessType: 'OFFICE',
     insuredValue: 10000,
     startDate: expect.any(String),
@@ -318,4 +348,55 @@ it('cancels stale simulations, retries errors and skips without changing coverag
   expect(retry.cancelled).toBe(true);
   type('reason', 'Request');
   expect(submit().request.body.insuredValue).toBe(455555);
+});
+
+it('switches to COP, checks the NIT and simulates clamped amounts', async () => {
+  const { coverage, input, type, click, http, detect, next } = await render();
+  coverage();
+  type('insuredValue', '10000');
+  type('startDate', input('startDate').min);
+  const currency = input('currency');
+  currency.value = 'COP';
+  currency.dispatchEvent(new Event('change'));
+  detect();
+  expect(input('businessIdType').value).toBe('NIT');
+  expect(input('insuredValue').value).toBe('38000000');
+  expect(input('insuredValue').max).toBe('7500000000');
+  type('businessIdNumber', '900123456-7');
+  expect(next().disabled).toBe(true);
+  type('businessIdNumber', '9001234568');
+  expect(next().disabled).toBe(false);
+  click('Continue');
+  const simulation = http.expectOne(path + '/simulations');
+  expect(simulation.request.body.currency).toBe('COP');
+  expect(
+    simulation.request.body.insuredValues.every((n: number) => n >= 38000000 && n <= 7500000000),
+  ).toBe(true);
+  click('Skip simulation');
+  type('reason', 'New customer');
+  next().click();
+  expect(http.expectOne(path).request.body).toMatchObject({
+    currency: 'COP',
+    businessIdType: 'NIT',
+    businessIdNumber: '900123456-8',
+  });
+});
+
+it('preserves a manually chosen identification type across market changes', async () => {
+  const { input, type, click, detect } = await render();
+  type('businessName', 'Studio');
+  const id = input('businessIdType');
+  id.value = 'OTHER';
+  id.dispatchEvent(new Event('change'));
+  detect();
+  type('businessIdNumber', 'X-123');
+  input('businessType').click();
+  detect();
+  click('Continue');
+  const currency = input('currency');
+  currency.value = 'COP';
+  currency.dispatchEvent(new Event('change'));
+  detect();
+  click('Back');
+  expect(input('businessIdType').value).toBe('OTHER');
 });

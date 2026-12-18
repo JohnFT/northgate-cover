@@ -60,6 +60,44 @@ class QueryAndOperationsApiTest extends ApplicationIntegrationTest {
     }
 
     @Test
+    void createsAndProjectsQuotesByCurrency() throws Exception {
+        var markets = api.read(api.get(agent, "/api/quotes/markets"));
+        assertThat(markets.get("defaultCurrency").asString()).isEqualTo("EUR");
+        assertThat(markets.get("markets").size()).isEqualTo(3);
+        var body = new java.util.HashMap<String, Object>();
+        body.put("businessName", "Export Office");
+        body.put("businessType", "OFFICE");
+        body.put("businessIdType", "EIN");
+        body.put("businessIdNumber", "123456789");
+        body.put("startDate", LocalDate.now(clock).toString());
+        body.put("reason", "Market test");
+        body.put("insuredValue", 10000);
+        body.put("currency", "GBP");
+        assertProblem(api.command(agent, "/api/quotes", body, UUID.randomUUID()), 400, "UNSUPPORTED_CURRENCY");
+        body.put("currency", "EUR");
+        body.put("businessIdNumber", "123");
+        assertProblem(api.command(agent, "/api/quotes", body, UUID.randomUUID()), 400, "INVALID_BUSINESS_ID");
+        body.put("businessIdNumber", "123456789");
+        for (String currency : java.util.List.of("USD", "COP")) {
+            body.put("currency", currency);
+            body.put("insuredValue", 10000);
+            assertProblem(api.command(agent, "/api/quotes", body, UUID.randomUUID()), 400, "INVALID_INSURED_VALUE");
+            body.put("insuredValue", currency.equals("USD") ? 11000 : 7500000000L);
+            var created = api.command(agent, "/api/quotes", body, UUID.randomUUID());
+            assertThat(created.getStatus()).isEqualTo(201);
+            api.command(admin, "/api/operations/projections/rebuild", Map.of("reason", "Market test"), null);
+            var quote = api.read(api.get(agent, "/api/quotes/" + api.read(created).get("quoteId").asString()));
+            assertThat(quote.get("marketId").asString()).isEqualTo("EXERCISE_" + currency);
+            assertThat(quote.at("/annualPremium/currency").asString()).isEqualTo(currency);
+            assertThat(quote.at("/annualPremium/amount").asInt()).isEqualTo(currency.equals("USD") ? 160 : 9900000);
+            var matches = api.read(api.get(agent, "/api/quotes?businessIdNumber=12-3456789"));
+            assertThat(ids(matches)).contains(quote.get("quoteId").asString());
+            assertThat(quote.get("businessIdType").asString()).isEqualTo("EIN");
+            assertThat(quote.get("businessIdNumber").asString()).isEqualTo("12-3456789");
+        }
+    }
+
+    @Test
     void simulateQuotes() throws Exception {
         String path = "/api/quotes/simulations";
         var body = Map.of("businessType", "RESTAURANT", "insuredValues", java.util.List.of(500000, 600000));
@@ -190,6 +228,7 @@ class QueryAndOperationsApiTest extends ApplicationIntegrationTest {
 
     private UUID createQuote(String name, LocalDate start) throws Exception {
         var created = api.command(agent, "/api/quotes", Map.of(
+                "businessIdType", "VAT", "businessIdNumber", "ES1234",
                 "businessName", name,
                 "businessType", "WORKSHOP",
                 "insuredValue", new BigDecimal("40000"),

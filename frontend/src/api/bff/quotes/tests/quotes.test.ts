@@ -17,6 +17,8 @@ const ALL_PERMISSIONS = [
 
 const newQuote = {
   businessName: 'Trattoria Roma',
+  businessIdType: 'VAT',
+  businessIdNumber: 'ES1234',
   businessType: 'RESTAURANT',
   insuredValue: 250000,
   startDate: '2027-01-01',
@@ -46,6 +48,12 @@ describe('BFF quotes (/api/quotes)', () => {
     return browser;
   }
 
+  it('reads markets with create permission', async () => {
+    const browser = await signedIn();
+    const response = await browser.request('GET', '/api/quotes/markets');
+    expect(response.status).toBe(200);
+    expect(backend.requests.at(-1)?.path).toBe('/api/quotes/markets');
+  });
   it('validates and forwards simulations without a command key', async () => {
     const browser = await signedIn();
     const path = '/api/quotes/simulations';

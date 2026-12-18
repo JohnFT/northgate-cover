@@ -112,6 +112,7 @@ class IdempotentCommandConcurrencyTest extends ApplicationIntegrationTest {
 
     private Map<String, Object> quote(String name) {
         return Map.of(
+                "businessIdType", "VAT", "businessIdNumber", "ES1234",
                 "businessName", name,
                 "businessType", "OFFICE",
                 "insuredValue", new BigDecimal("80000"),

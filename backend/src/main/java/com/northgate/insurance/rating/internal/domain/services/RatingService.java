@@ -36,7 +36,7 @@ public class RatingService implements RatingServiceInterface {
         return calculatePremium(
                 businessType,
                 insuredValue,
-                marketConfigurationProvider.getConfiguration());
+                marketConfigurationProvider.getConfiguration(insuredValue.currency()));
     }
 
     @Override

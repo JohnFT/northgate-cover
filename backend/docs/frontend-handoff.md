@@ -119,6 +119,8 @@ Legend:
 
 | Method | Path | Idem. | Permission | Roles | Request | Success |
 |---|---|---|---|---|---|---|
+| GET | `/api/quotes/markets` | | QUOTE_CREATE | ADMIN, AGENT, RISK_ANALYST | — | 200 `Markets` |
+| POST | `/api/quotes/simulations` | | QUOTE_CREATE | ADMIN, AGENT, RISK_ANALYST | `QuoteSimulationRequest` | 200 `QuoteSimulation` |
 | POST | `/api/quotes` | ✔ | QUOTE_CREATE | ADMIN, AGENT, RISK_ANALYST | `CreateQuoteRequest` | 201 `CreateQuoteResponse` + `Location` |
 | GET | `/api/quotes` | | QUOTE_READ | ADMIN, AGENT, RISK_ANALYST | query params (section 5) | 200 `PageResponseQuoteView` |
 | GET | `/api/quotes/{id}` | | QUOTE_READ | ADMIN, AGENT, RISK_ANALYST | — | 200 `QuoteView` |
@@ -195,6 +197,7 @@ be shown as "N results". Offset pagination: rows may shift between pages while d
 | `status` | `OPEN`, `ISSUED`, `EXPIRED` | Case-insensitive. `EXPIRED` is derived from `expiresAt` at query time. |
 | `reviewStatus` | `NOT_REQUIRED`, `PENDING`, `APPROVED`, `REJECTED` | Review queue: `reviewStatus=PENDING` |
 | `businessType` | `OFFICE`, `RETAIL_SHOP`, `RESTAURANT`, `WORKSHOP` | |
+| `businessIdNumber` | text | Exact match against the normalized number |
 | `businessName` | text, max 100 | Case-insensitive **prefix** match (`%` and `_` are literal) |
 
 Sort: newest first (`createdAt` desc, then `quoteId`). Not configurable.
@@ -247,7 +250,7 @@ Lists can lag in the same way. After a command, refresh lists after the details 
 | `status` | `OPEN` | Can be issued (if its review allows) until `expiresAt` |
 | | `ISSUED` | A policy exists (`policyId`) |
 | | `EXPIRED` | Validity ended without issuance (derived at read time, see `evaluatedAt`) |
-| `reviewStatus` | `NOT_REQUIRED` | Insured value ≤ 500,000: issue directly |
+| `reviewStatus` | `NOT_REQUIRED` | Insured value ≤ the market manual review threshold allows direct issuance |
 | | `PENDING` | Needs a RISK_ANALYST or ADMIN decision before issuance |
 | | `APPROVED` / `REJECTED` | Decision taken; rejected quotes cannot be issued |
 
@@ -284,8 +287,7 @@ all movements; it is not the annual premium.
 - **Query views** use the `Money` object: `{"amount": 2244.00, "currency": "EUR"}`.
 - **Command responses** use plain decimal fields (`annualPremium`, `financialImpact`, `refund`,
   `reversalAmount`) plus a separate `currency` string.
-- **Requests** send `insuredValue` as a JSON number in the market currency (EUR; market `EXERCISE_EUR`
-  version 1).
+- **Requests** send `insuredValue` as a JSON number in the market currency selected by `currency` (default EUR).
 - **Scale.** Amounts are decimals with the currency's minor-unit scale (2 for EUR). The backend never uses
   floating point.
 - **In JavaScript:**
@@ -488,10 +490,10 @@ The server enforces all of these. Mirror them only for better form feedback.
 | Rule | Value |
 |---|---|
 | Quote start date | Today to today + 60 days (UTC) → otherwise 400 `INVALID_START_DATE` |
-| Insured value | 10,000–2,000,000 EUR → otherwise 400 `INVALID_INSURED_VALUE` with `metadata.minimum`/`maximum` |
+| Insured value | Within the selected market’s inclusive limits → otherwise 400 `INVALID_INSURED_VALUE` with `metadata.minimum`/`maximum` |
 | Quote validity | `validityDays` 1–30, default 30 |
-| Manual review | Insured value > 500,000 → `reviewStatus=PENDING`; must be approved before issuance (409 `QUOTE_REVIEW_REQUIRED`; `QUOTE_REJECTED` if rejected) |
-| Rating (display only) | Rate per 1,000 of insured value: OFFICE 1.20, RETAIL_SHOP 2.10, RESTAURANT 3.40, WORKSHOP 4.50; ×1.10 above 500,000; minimum premium 150. Never compute it client-side; show the server's `annualPremium`. |
+| Manual review | Insured value > `manualReviewThreshold` → `reviewStatus=PENDING`; must be approved before issuance (409 `QUOTE_REVIEW_REQUIRED`; `QUOTE_REJECTED` if rejected) |
+| Rating (display only) | Rate per 1,000 of insured value: OFFICE 1.20, RETAIL_SHOP 2.10, RESTAURANT 3.40, WORKSHOP 4.50; ×1.10 above `riskLoadingThreshold`, subject to `minimumPremium`. Never compute it client-side; show the server's `annualPremium`. |
 | Issuance | Once per quote (409 `POLICY_ALREADY_EXISTS`); the quote must be OPEN and not expired (409 `QUOTE_EXPIRED`), and its start date must not be in the past (409 `POLICY_START_DATE_IN_PAST`). An agent should issue before the start date passes. |
 | Coverage | 12 months from the quote start date, end date inclusive |
 | Endorsement and cancellation | The policy must be in force today (409 `POLICY_NOT_ACTIVE`); a new insured value must differ (400 `INSURED_VALUE_UNCHANGED`) |
@@ -573,6 +575,9 @@ Generated from `docs/api/openapi.json`.
 
 | Field | Type | Req | Constraints / example |
 |---|---|---|---|
+| `currency` | string | no | ISO 4217 code from the market list |
+| `businessIdType` | string | yes | NIT, VAT, EIN or OTHER |
+| `businessIdNumber` | string | yes | See identification formats below |
 | `businessName` | string | yes | not blank, max 255 chars |
 | `businessType` | string enum: OFFICE, RETAIL_SHOP, RESTAURANT, WORKSHOP | yes |  |
 | `insuredValue` | number | yes |  |
@@ -868,6 +873,8 @@ Projected quote (CQRS read model). Eventually consistent with the command side: 
 | Field | Type | Req | Constraints / example |
 |---|---|---|---|
 | `annualPremium` | Money |  | Original quoted annual premium (preserved at issuance) |
+| `businessIdType` | string or null | | Null on legacy quotes |
+| `businessIdNumber` | string or null | | Normalized number, null on legacy quotes |
 | `businessName` | string |  | e.g. `Trattoria Roma` |
 | `businessType` | string enum: OFFICE, RETAIL_SHOP, RESTAURANT, WORKSHOP |  | e.g. `RESTAURANT` |
 | `createdAt` | string (date-time) |  |  |
@@ -953,10 +960,33 @@ Projected quote (CQRS read model). Eventually consistent with the command side: 
 | `reversalAmount` | number |  |  |
 | `status` | string |  |  |
 
+### Markets and company identification
+
+GET `/api/quotes/markets` returns `defaultCurrency` and an array named `markets`.
+Each entry contains the simulation metadata plus rates keyed by business type.
+Use the returned limits, term and date window. Both create and simulation accept
+an optional `currency`. An unsupported code returns 400 `UNSUPPORTED_CURRENCY`.
+The server interprets amounts in that currency without converting them.
+EUR, USD and COP all use two decimal places. Quotes retain their original market ID and version.
+
+| Currency | Insured range | Minimum premium | Loading and review above |
+|---|---|---|---|
+| EUR | 10,000–2,000,000 | 150 | 500,000 |
+| USD | 11,000–2,150,000 | 160 | 535,000 |
+| COP | 38,000,000–7,500,000,000 | 560,000 | 1,880,000,000 |
+
+Create requires identification. Invalid numbers return 400 `INVALID_BUSINESS_ID`.
+NIT accepts 8–10 digits plus the DIAN check digit, with an optional hyphen
+(e.g. `9001234568` becomes `900123456-8`). EIN accepts nine digits with an optional
+hyphen after digit two and stores `12-3456789`. VAT accepts two country letters
+followed by 2–13 alphanumerics without spaces and stores uppercase. OTHER accepts
+3–20 ASCII letters, digits or hyphens. A change to identification or currency
+requires a fresh idempotency key.
+
 ### Quote simulation
 
 POST `/api/quotes/simulations` with bearer permission QUOTE_CREATE and no idempotency key.
-Send e.g. `{"businessType":"RESTAURANT","insuredValues":[400000,500000,600000]}`.
+Send e.g. `{"currency":"USD","businessType":"RESTAURANT","insuredValues":[400000,500000,600000]}`.
 Supply 1–20 positive amounts. An amount outside market limits rejects the entire batch
 with 400 INVALID_INSURED_VALUE. The 200 response contains market limits, thresholds,
 term and start window plus ordered options with premium components and review flags.
