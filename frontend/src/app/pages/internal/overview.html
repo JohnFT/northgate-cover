@@ -2,338 +2,391 @@
   @let t = c.texts;
   @let can = c.permissions;
   @let f = c.format;
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <div>
-      <h1 class="mt-1.5 text-[clamp(24px,2vw,30px)] leading-tight font-semibold tracking-tight">
-        {{ t.welcome | fill: { name: auth.user()?.firstName || auth.user()?.fullName } }}
-      </h1>
-      <p class="my-1.5 text-muted">{{ t.intro }}</p>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <button class="btn" (click)="refresh()" [disabled]="loading()">{{ t.refresh }}</button>
-      @if (can.createQuote) {
-        <a class="btn btn-primary" routerLink="/quotes/new">{{ t.newQuote }}</a>
-      }
-    </div>
-  </div>
-
-  @if (tracker.state() !== 'idle') {
-    <p role="status" class="notice mt-4 flex items-center gap-3">
-      {{ tracker.state() === 'delayed' ? t.tracker.delayed : t.tracker.updating }}
-      @if (tracker.state() === 'delayed') {
-        <button class="btn px-2.5 py-1" (click)="tracker.retry()">
-          {{ t.tracker.checkAgain }}
+  <ng-template #icon let-path
+    ><svg
+      class="shrink-0"
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      fill="none"
+      stroke-width="1.7"
+      stroke-linejoin="round"
+      stroke-linecap="round"
+    >
+      <path [attr.d]="path" /></svg
+  ></ng-template>
+  <div class="mx-auto max-w-[1320px] [overflow-wrap:anywhere]">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="text-3xl font-bold tracking-tight">
+          {{ t.welcome | fill: { name: auth.user()?.firstName || auth.user()?.fullName } }}
+        </h1>
+        <p class="mt-1 text-base text-muted">{{ t.intro }}</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button class="btn" (click)="refresh()" [disabled]="loading()">
+          <ng-container
+            [ngTemplateOutlet]="icon"
+            [ngTemplateOutletContext]="{ $implicit: icons.reset }"
+          />{{ t.refresh }}
         </button>
-      }
-    </p>
-  }
-  @if (!cards().length) {
-    <p class="mt-4 text-muted">{{ t.noAccess }}</p>
-  }
-
-  <div class="mt-5 grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
-    @for (card of cards(); track card.key) {
-      <div class="card relative" data-card>
-        <a
-          class="block p-3.5 text-[13px] font-medium hover:bg-soft sm:px-5 sm:py-5"
-          [routerLink]="card.key === 'active' ? '/policies' : '/quotes'"
-          [queryParams]="filters[card.key]"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="19"
-            height="19"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-            class="float-right hidden text-muted sm:block"
+        @if (can.createQuote) {
+          <a class="btn btn-primary" routerLink="/quotes/new"
+            ><ng-container
+              [ngTemplateOutlet]="icon"
+              [ngTemplateOutletContext]="{ $implicit: icons.plus }"
+            />{{ t.newQuote }}</a
           >
-            <path [attr.d]="card.icon" />
-          </svg>
-          {{ t.cards[card.key] }}
-          @if (data()[card.key]; as page) {
-            <strong class="mt-2.5 block text-3xl leading-9 font-semibold tracking-tight">{{
-              page.totalElements | count: f
-            }}</strong>
-          } @else if (data()[card.key] === undefined) {
-            <div class="skeleton mt-3.5 h-8 w-[55%]" [attr.aria-label]="c.common.loading"></div>
-          } @else {
-            <small class="mt-5 block text-xs text-muted">{{ c.common.unavailable }}</small>
-          }
-        </a>
-        @if (data()[card.key] === null) {
-          <button
-            class="btn m-3 mt-0 px-2.5 py-1 sm:absolute sm:right-3 sm:bottom-3 sm:m-0"
-            (click)="retry(card.key)"
-          >
-            {{ c.common.actions.retry }}
-          </button>
         }
       </div>
-    }
-  </div>
+    </div>
 
-  <div class="mt-5 grid items-start gap-4 md:grid-cols-[minmax(0,2.25fr)_minmax(240px,1fr)]">
-    @if (groups().length) {
-      <section class="card">
-        <header class="border-b border-line px-5 py-4">
-          <h2 class="text-base font-semibold tracking-tight">{{ t.attention }}</h2>
-        </header>
-        @if (clear()) {
-          <p class="px-5 py-4 text-muted">{{ t.allClear }}</p>
+    @if (tracker.state() !== 'idle') {
+      <p role="status" class="notice mt-6 flex items-center gap-3">
+        {{ tracker.state() === 'delayed' ? t.tracker.delayed : t.tracker.updating }}
+        @if (tracker.state() === 'delayed') {
+          <button class="btn px-2.5 py-1" (click)="tracker.retry()">
+            {{ t.tracker.checkAgain }}
+          </button>
         }
-        @for (g of groups(); track g) {
-          @if (data()[g]; as page) {
-            @if (page.totalElements) {
-              <div class="bg-soft px-5 py-2 text-xs text-muted">
-                <a
-                  class="link"
-                  [routerLink]="g === 'scheduled' ? '/policies' : '/quotes'"
-                  [queryParams]="filters[g]"
-                  >{{ t.groups[g] }} · {{ page.totalElements | count: f }} →</a
-                >
-              </div>
-              @for (item of page.content; track $index) {
-                <div
-                  class="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4 text-[13px] [overflow-wrap:anywhere] last:border-b-0 sm:items-center"
-                >
-                  @if ('policyId' in item && 'policyNumber' in item) {
-                    <div>
-                      <b class="font-semibold">{{ item.businessName }}</b>
-                      <small class="mt-0.5 block text-xs text-muted">{{
-                        t.cancellationScheduled
-                          | fill
-                            : {
-                                date: item.scheduledCancellationDate
-                                  ? (item.scheduledCancellationDate | day: f)
-                                  : t.dateUnavailable,
-                              }
-                      }}</small>
-                    </div>
-                    <a class="link" [routerLink]="['/policies', item.policyId]">{{
-                      t.viewPolicy
-                    }}</a>
-                  } @else if ('reviewStatus' in item) {
-                    <div>
-                      <a class="link font-semibold" [routerLink]="['/quotes', item.quoteId]">{{
-                        item.businessName
+      </p>
+    }
+    @if (!cards().length) {
+      <p class="mt-6 text-muted">{{ t.noAccess }}</p>
+    }
+
+    <div class="mt-6 grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-4">
+      @for (card of cards(); track card.key) {
+        <div class="card relative" data-card>
+          <a
+            class="flex h-full items-center gap-4 rounded-[inherit] p-4 hover:bg-soft sm:p-5"
+            [routerLink]="card.key === 'active' ? '/policies' : '/quotes'"
+            [queryParams]="filters[card.key]"
+          >
+            <span class="hidden rounded-xl bg-soft p-3 text-muted sm:block"
+              ><ng-container
+                [ngTemplateOutlet]="icon"
+                [ngTemplateOutletContext]="{ $implicit: card.icon }"
+            /></span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-muted">{{ t.cards[card.key] }}</span>
+              @if (data()[card.key]; as page) {
+                <strong class="mt-1 block text-3xl leading-9 font-bold tracking-tight">{{
+                  page.totalElements | count: f
+                }}</strong>
+              } @else if (data()[card.key] === undefined) {
+                <span
+                  class="skeleton mt-2 block h-8 w-[55%]"
+                  [attr.aria-label]="c.common.loading"
+                ></span>
+              } @else {
+                <small class="mt-2 block text-xs text-muted">{{ c.common.unavailable }}</small>
+              }
+            </span>
+          </a>
+          @if (data()[card.key] === null) {
+            <button
+              class="btn m-3 mt-0 px-2.5 py-1 sm:absolute sm:right-3 sm:bottom-3 sm:m-0"
+              (click)="retry(card.key)"
+            >
+              {{ c.common.actions.retry }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+      @if (groups().length) {
+        <section class="card">
+          <header class="border-b border-line px-6 py-4">
+            <h2 class="text-xl font-semibold tracking-tight">{{ t.attention }}</h2>
+          </header>
+          @if (clear()) {
+            <p class="px-6 py-4 text-muted">{{ t.allClear }}</p>
+          }
+          @for (g of groups(); track g) {
+            @if (data()[g]; as page) {
+              @if (page.totalElements) {
+                <div class="bg-soft px-6 py-2 text-xs font-medium text-muted">
+                  <a
+                    class="link"
+                    [routerLink]="g === 'scheduled' ? '/policies' : '/quotes'"
+                    [queryParams]="filters[g]"
+                    >{{ t.groups[g] }} · {{ page.totalElements | count: f }} →</a
+                  >
+                </div>
+                @for (item of page.content; track $index) {
+                  <div
+                    class="flex flex-wrap items-start justify-between gap-3 border-b border-line px-6 py-4 [overflow-wrap:anywhere] last:border-b-0 sm:items-center"
+                  >
+                    @if ('policyId' in item && 'policyNumber' in item) {
+                      <div>
+                        <b class="font-semibold">{{ item.businessName }}</b>
+                        <small class="mt-0.5 block text-xs text-muted">{{
+                          t.cancellationScheduled
+                            | fill
+                              : {
+                                  date: item.scheduledCancellationDate
+                                    ? (item.scheduledCancellationDate | day: f)
+                                    : t.dateUnavailable,
+                                }
+                        }}</small>
+                      </div>
+                      <a class="link" [routerLink]="['/policies', item.policyId]">{{
+                        t.viewPolicy
                       }}</a>
-                      <small class="mt-0.5 block text-xs text-muted"
-                        >{{ c.common.quoteStatus[item.status] }} ·
-                        {{ c.common.reviewStatus[item.reviewStatus] }} ·
-                        @if (g === 'rejected' && item.reviewedAt) {
-                          {{ t.reviewed | fill: { date: item.reviewedAt | day: f } }}
-                        } @else {
-                          {{
-                            (item.status === 'EXPIRED' ? t.expired : t.expires)
-                              | fill: { date: item.expiresAt | day: f }
-                          }}
+                    } @else if ('reviewStatus' in item) {
+                      <div>
+                        <a class="link font-semibold" [routerLink]="['/quotes', item.quoteId]">{{
+                          item.businessName
+                        }}</a>
+                        <small class="mt-0.5 block text-xs text-muted"
+                          >{{ c.common.quoteStatus[item.status] }} ·
+                          {{ c.common.reviewStatus[item.reviewStatus] }} ·
+                          @if (g === 'rejected' && item.reviewedAt) {
+                            {{ t.reviewed | fill: { date: item.reviewedAt | day: f } }}
+                          } @else {
+                            {{
+                              (item.status === 'EXPIRED' ? t.expired : t.expires)
+                                | fill: { date: item.expiresAt | day: f }
+                            }}
+                          }
+                        </small>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-3">
+                        <a class="link" [routerLink]="['/quotes', item.quoteId]">{{
+                          g === 'ready' && can.issuePolicy ? t.reviewAndIssue : t.viewQuote
+                        }}</a>
+                        @if (can.createQuote && (g === 'rejected' || g === 'expired')) {
+                          <a
+                            class="link"
+                            routerLink="/quotes/new"
+                            [queryParams]="{ from: item.quoteId }"
+                            >{{ t.replaceQuote }}</a
+                          >
                         }
-                      </small>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-3">
-                      <a class="link" [routerLink]="['/quotes', item.quoteId]">{{
-                        g === 'ready' && can.issuePolicy ? t.reviewAndIssue : t.viewQuote
-                      }}</a>
-                      @if (can.createQuote && (g === 'rejected' || g === 'expired')) {
+                      </div>
+                    }
+                  </div>
+                }
+              }
+            } @else if (data()[g] === null) {
+              <p role="alert" class="alert m-4 flex items-center gap-3">
+                {{ t.groupUnavailable | fill: { group: t.groups[g] } }}
+                <button class="btn px-2.5 py-1" (click)="retry(g)">
+                  {{ c.common.actions.retry }}
+                </button>
+              </p>
+            } @else {
+              <div class="skeleton mx-6 my-4"></div>
+            }
+          }
+        </section>
+      }
+      @if (can.createQuote || can.readPolicies || (can.readQuotes && can.issuePolicy)) {
+        <section class="card flex flex-col">
+          <header class="border-b border-line px-6 py-4">
+            <h2 class="text-xl font-semibold tracking-tight">{{ t.quickActions }}</h2>
+          </header>
+          @if (can.createQuote) {
+            <a
+              class="flex items-center gap-3 border-b border-line px-6 py-3.5 font-medium last:border-b-0 hover:bg-soft"
+              routerLink="/quotes/new"
+              ><span class="rounded-full bg-soft p-2 text-muted"
+                ><ng-container
+                  [ngTemplateOutlet]="icon"
+                  [ngTemplateOutletContext]="{ $implicit: icons.plus }" /></span
+              >{{ t.quick.newQuote }}</a
+            >
+          }
+          @if (can.readQuotes && can.issuePolicy) {
+            <a
+              class="flex items-center gap-3 border-b border-line px-6 py-3.5 font-medium last:border-b-0 hover:bg-soft"
+              routerLink="/quotes"
+              [queryParams]="filters.ready"
+              ><span class="rounded-full bg-soft p-2 text-muted"
+                ><ng-container
+                  [ngTemplateOutlet]="icon"
+                  [ngTemplateOutletContext]="{ $implicit: icons.check }" /></span
+              >{{ t.quick.ready }}</a
+            >
+          }
+          @if (can.readPolicies) {
+            <a
+              class="flex items-center gap-3 border-b border-line px-6 py-3.5 font-medium last:border-b-0 hover:bg-soft"
+              routerLink="/policies"
+              ><span class="rounded-full bg-soft p-2 text-muted"
+                ><ng-container
+                  [ngTemplateOutlet]="icon"
+                  [ngTemplateOutletContext]="{ $implicit: icons.shield }" /></span
+              >{{ t.quick.policies }}</a
+            >
+            <a
+              class="flex items-center gap-3 border-b border-line px-6 py-3.5 font-medium last:border-b-0 hover:bg-soft"
+              routerLink="/policies"
+              [queryParams]="filters.scheduled"
+              ><span class="rounded-full bg-soft p-2 text-muted"
+                ><ng-container
+                  [ngTemplateOutlet]="icon"
+                  [ngTemplateOutletContext]="{ $implicit: icons.calendar }" /></span
+              >{{ t.quick.scheduled }}</a
+            >
+          }
+        </section>
+      }
+    </div>
+
+    @if (can.readQuotes) {
+      <section class="card mt-6">
+        <header
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4"
+        >
+          <h2 class="text-xl font-semibold tracking-tight">{{ t.recentQuotes }}</h2>
+          <a class="btn" routerLink="/quotes"
+            ><ng-container
+              [ngTemplateOutlet]="icon"
+              [ngTemplateOutletContext]="{ $implicit: icons.list }"
+            />{{ t.allQuotes }}</a
+          >
+        </header>
+        @if (data().recentQuotes; as quotes) {
+          @if (quotes.content.length) {
+            <div class="overflow-auto">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>{{ t.quoteColumns.businessName }}</th>
+                    <th>{{ t.quoteColumns.businessType }}</th>
+                    <th>{{ t.quoteColumns.insuredValue }}</th>
+                    <th>{{ t.quoteColumns.annualPremium }}</th>
+                    <th>{{ t.quoteColumns.status }}</th>
+                    <th>{{ t.quoteColumns.review }}</th>
+                    <th>{{ t.quoteColumns.created }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (q of quotes.content; track q.quoteId) {
+                    <tr
+                      class="cursor-pointer hover:bg-soft"
+                      (click)="router.navigate(['/quotes', q.quoteId])"
+                    >
+                      <td>
                         <a
                           class="link"
-                          routerLink="/quotes/new"
-                          [queryParams]="{ from: item.quoteId }"
-                          >{{ t.replaceQuote }}</a
+                          [routerLink]="['/quotes', q.quoteId]"
+                          (click)="$event.stopPropagation()"
+                          >{{ q.businessName }}</a
                         >
-                      }
-                    </div>
+                      </td>
+                      <td>{{ c.common.businessType[q.businessType] }}</td>
+                      <td>{{ q.insuredValue | money: f }}</td>
+                      <td>{{ q.annualPremium | money: f }}</td>
+                      <td>
+                        <span class="chip">{{ c.common.quoteStatus[q.status] }}</span>
+                      </td>
+                      <td>
+                        <span class="chip" [attr.data-state]="q.reviewStatus">{{
+                          c.common.reviewStatus[q.reviewStatus]
+                        }}</span>
+                      </td>
+                      <td>{{ q.createdAt | day: f }}</td>
+                    </tr>
                   }
-                </div>
-              }
-            }
-          } @else if (data()[g] === null) {
-            <p role="alert" class="alert m-4 flex items-center gap-3">
-              {{ t.groupUnavailable | fill: { group: t.groups[g] } }}
-              <button class="btn px-2.5 py-1" (click)="retry(g)">
-                {{ c.common.actions.retry }}
-              </button>
-            </p>
+                </tbody>
+              </table>
+            </div>
           } @else {
-            <div class="skeleton mx-5 my-4"></div>
+            <p class="px-6 py-4 text-muted">{{ t.noQuotes }}</p>
           }
+        } @else if (data().recentQuotes === null) {
+          <p role="alert" class="alert m-4 flex items-center gap-3">
+            {{ t.quotesUnavailable }}
+            <button class="btn px-2.5 py-1" (click)="retry('recentQuotes')">
+              {{ c.common.actions.retry }}
+            </button>
+          </p>
+        } @else {
+          <div class="skeleton mx-6 my-4"></div>
         }
       </section>
     }
-    @if (can.createQuote || can.readPolicies || (can.readQuotes && can.issuePolicy)) {
-      <section class="card flex flex-col">
-        <header class="border-b border-line px-5 py-4">
-          <h2 class="text-base font-semibold tracking-tight">{{ t.quickActions }}</h2>
+
+    @if (can.readPolicies) {
+      <section class="card mt-6">
+        <header
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4"
+        >
+          <h2 class="text-xl font-semibold tracking-tight">{{ t.recentPolicies }}</h2>
+          <a class="btn" routerLink="/policies"
+            ><ng-container
+              [ngTemplateOutlet]="icon"
+              [ngTemplateOutletContext]="{ $implicit: icons.list }"
+            />{{ t.allPolicies }}</a
+          >
         </header>
-        @if (can.createQuote) {
-          <a class="px-5 py-3.5 text-[13px] font-medium hover:bg-soft" routerLink="/quotes/new">{{
-            t.quick.newQuote
-          }}</a>
-        }
-        @if (can.readQuotes && can.issuePolicy) {
-          <a
-            class="px-5 py-3.5 text-[13px] font-medium hover:bg-soft"
-            routerLink="/quotes"
-            [queryParams]="filters.ready"
-            >{{ t.quick.ready }}</a
-          >
-        }
-        @if (can.readPolicies) {
-          <a class="px-5 py-3.5 text-[13px] font-medium hover:bg-soft" routerLink="/policies">{{
-            t.quick.policies
-          }}</a>
-          <a
-            class="px-5 py-3.5 text-[13px] font-medium hover:bg-soft"
-            routerLink="/policies"
-            [queryParams]="filters.scheduled"
-            >{{ t.quick.scheduled }}</a
-          >
+        @if (data().recentPolicies; as policies) {
+          @if (policies.content.length) {
+            <div class="overflow-auto">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>{{ t.policyColumns.number }}</th>
+                    <th>{{ t.policyColumns.businessName }}</th>
+                    <th>{{ t.policyColumns.annualPremium }}</th>
+                    <th>{{ t.policyColumns.start }}</th>
+                    <th>{{ t.policyColumns.end }}</th>
+                    <th>{{ t.policyColumns.status }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of policies.content; track p.policyId) {
+                    <tr
+                      class="cursor-pointer hover:bg-soft"
+                      (click)="router.navigate(['/policies', p.policyId])"
+                    >
+                      <td>
+                        <a
+                          class="link"
+                          [routerLink]="['/policies', p.policyId]"
+                          (click)="$event.stopPropagation()"
+                          >{{ p.policyNumber }}</a
+                        >
+                      </td>
+                      <td>{{ p.businessName }}</td>
+                      <td>
+                        {{
+                          p.currentAnnualPremium
+                            ? (p.currentAnnualPremium | money: f)
+                            : c.common.unavailable
+                        }}
+                      </td>
+                      <td>{{ p.coverageStartDate | day: f }}</td>
+                      <td>{{ p.coverageEndDate | day: f }}</td>
+                      <td>
+                        <span class="chip">{{ c.common.policyStatus[p.status] }}</span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="px-6 py-4 text-muted">{{ t.noPolicies }}</p>
+          }
+        } @else if (data().recentPolicies === null) {
+          <p role="alert" class="alert m-4 flex items-center gap-3">
+            {{ t.policiesUnavailable }}
+            <button class="btn px-2.5 py-1" (click)="retry('recentPolicies')">
+              {{ c.common.actions.retry }}
+            </button>
+          </p>
+        } @else {
+          <div class="skeleton mx-6 my-4"></div>
         }
       </section>
     }
   </div>
-
-  @if (can.readQuotes) {
-    <section class="card mt-5">
-      <header
-        class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4"
-      >
-        <h2 class="text-base font-semibold tracking-tight">{{ t.recentQuotes }}</h2>
-        <a class="link text-[13px]" routerLink="/quotes">{{ t.allQuotes }}</a>
-      </header>
-      @if (data().recentQuotes; as quotes) {
-        @if (quotes.content.length) {
-          <div class="overflow-auto">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>{{ t.quoteColumns.businessName }}</th>
-                  <th>{{ t.quoteColumns.businessType }}</th>
-                  <th>{{ t.quoteColumns.insuredValue }}</th>
-                  <th>{{ t.quoteColumns.annualPremium }}</th>
-                  <th>{{ t.quoteColumns.status }}</th>
-                  <th>{{ t.quoteColumns.review }}</th>
-                  <th>{{ t.quoteColumns.created }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (q of quotes.content; track q.quoteId) {
-                  <tr
-                    class="cursor-pointer hover:bg-soft"
-                    (click)="router.navigate(['/quotes', q.quoteId])"
-                  >
-                    <td>
-                      <a
-                        class="link"
-                        [routerLink]="['/quotes', q.quoteId]"
-                        (click)="$event.stopPropagation()"
-                        >{{ q.businessName }}</a
-                      >
-                    </td>
-                    <td>{{ c.common.businessType[q.businessType] }}</td>
-                    <td>{{ q.insuredValue | money: f }}</td>
-                    <td>{{ q.annualPremium | money: f }}</td>
-                    <td>
-                      <span class="chip">{{ c.common.quoteStatus[q.status] }}</span>
-                    </td>
-                    <td>
-                      <span class="chip" [attr.data-state]="q.reviewStatus">{{
-                        c.common.reviewStatus[q.reviewStatus]
-                      }}</span>
-                    </td>
-                    <td>{{ q.createdAt | day: f }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <p class="px-5 py-4 text-muted">{{ t.noQuotes }}</p>
-        }
-      } @else if (data().recentQuotes === null) {
-        <p role="alert" class="alert m-4 flex items-center gap-3">
-          {{ t.quotesUnavailable }}
-          <button class="btn px-2.5 py-1" (click)="retry('recentQuotes')">
-            {{ c.common.actions.retry }}
-          </button>
-        </p>
-      } @else {
-        <div class="skeleton mx-5 my-4"></div>
-      }
-    </section>
-  }
-
-  @if (can.readPolicies) {
-    <section class="card mt-5">
-      <header
-        class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4"
-      >
-        <h2 class="text-base font-semibold tracking-tight">{{ t.recentPolicies }}</h2>
-        <a class="link text-[13px]" routerLink="/policies">{{ t.allPolicies }}</a>
-      </header>
-      @if (data().recentPolicies; as policies) {
-        @if (policies.content.length) {
-          <div class="overflow-auto">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>{{ t.policyColumns.number }}</th>
-                  <th>{{ t.policyColumns.businessName }}</th>
-                  <th>{{ t.policyColumns.annualPremium }}</th>
-                  <th>{{ t.policyColumns.start }}</th>
-                  <th>{{ t.policyColumns.end }}</th>
-                  <th>{{ t.policyColumns.status }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (p of policies.content; track p.policyId) {
-                  <tr
-                    class="cursor-pointer hover:bg-soft"
-                    (click)="router.navigate(['/policies', p.policyId])"
-                  >
-                    <td>
-                      <a
-                        class="link"
-                        [routerLink]="['/policies', p.policyId]"
-                        (click)="$event.stopPropagation()"
-                        >{{ p.policyNumber }}</a
-                      >
-                    </td>
-                    <td>{{ p.businessName }}</td>
-                    <td>
-                      {{
-                        p.currentAnnualPremium
-                          ? (p.currentAnnualPremium | money: f)
-                          : c.common.unavailable
-                      }}
-                    </td>
-                    <td>{{ p.coverageStartDate | day: f }}</td>
-                    <td>{{ p.coverageEndDate | day: f }}</td>
-                    <td>
-                      <span class="chip">{{ c.common.policyStatus[p.status] }}</span>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <p class="px-5 py-4 text-muted">{{ t.noPolicies }}</p>
-        }
-      } @else if (data().recentPolicies === null) {
-        <p role="alert" class="alert m-4 flex items-center gap-3">
-          {{ t.policiesUnavailable }}
-          <button class="btn px-2.5 py-1" (click)="retry('recentPolicies')">
-            {{ c.common.actions.retry }}
-          </button>
-        </p>
-      } @else {
-        <div class="skeleton mx-5 my-4"></div>
-      }
-    </section>
-  }
 }

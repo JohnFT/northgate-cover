@@ -179,8 +179,8 @@ export const en: Catalog = {
       title: 'Dashboard | Northgate Cover',
       welcome: 'Welcome, {name}',
       intro: 'Manage your quotations, follow risk reviews and check policy coverage.',
-      refresh: '↻ Refresh',
-      newQuote: '＋ New quotation',
+      refresh: 'Refresh',
+      newQuote: 'New quotation',
       noAccess: 'Account permissions do not include quotation or policy listings.',
       tracker: {
         updating: 'Saved. Updating your workspace…',
@@ -220,7 +220,7 @@ export const en: Catalog = {
         scheduled: 'Scheduled cancellations',
       },
       recentQuotes: 'Recent quotations',
-      allQuotes: 'View all quotations →',
+      allQuotes: 'View all quotations',
       quoteColumns: {
         businessName: 'Business name',
         businessType: 'Business type',
@@ -233,7 +233,7 @@ export const en: Catalog = {
       noQuotes: 'No quotations have been created yet.',
       quotesUnavailable: 'Quotations unavailable.',
       recentPolicies: 'Recent policies',
-      allPolicies: 'View all policies →',
+      allPolicies: 'View all policies',
       policyColumns: {
         number: 'Policy number',
         businessName: 'Business name',

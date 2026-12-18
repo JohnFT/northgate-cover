@@ -181,8 +181,8 @@ export const es: Catalog = {
       welcome: 'Hola, {name}',
       intro:
         'Gestiona tus cotizaciones, sigue las revisiones de riesgo y consulta la cobertura de las pólizas.',
-      refresh: '↻ Actualizar',
-      newQuote: '＋ Nueva cotización',
+      refresh: 'Actualizar',
+      newQuote: 'Nueva cotización',
       noAccess: 'Los permisos de tu cuenta no incluyen listados de cotizaciones ni de pólizas.',
       tracker: {
         updating: 'Guardado. Actualizando tu espacio de trabajo…',
@@ -222,7 +222,7 @@ export const es: Catalog = {
         scheduled: 'Cancelaciones programadas',
       },
       recentQuotes: 'Cotizaciones recientes',
-      allQuotes: 'Ver todas las cotizaciones →',
+      allQuotes: 'Ver todas las cotizaciones',
       quoteColumns: {
         businessName: 'Negocio',
         businessType: 'Tipo de negocio',
@@ -235,7 +235,7 @@ export const es: Catalog = {
       noQuotes: 'Todavía no se ha creado ninguna cotización.',
       quotesUnavailable: 'Cotizaciones no disponibles.',
       recentPolicies: 'Pólizas recientes',
-      allPolicies: 'Ver todas las pólizas →',
+      allPolicies: 'Ver todas las pólizas',
       policyColumns: {
         number: 'Número de póliza',
         businessName: 'Negocio',
