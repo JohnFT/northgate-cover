@@ -12,6 +12,7 @@ out of the account credits, so you pay nothing. Each step has four parts:
 ## What you get
 
 ```
+ Browser ──► Umami Cloud and Hotjar (optional, step 18)
                  Internet
                     │  http://203.0.113.10   (fixed IP, step 8)
                     ▼
@@ -728,8 +729,8 @@ automatically. Every plain-HTTP request, including the bare IP
 
 You need a hostname. In this setup, Let's Encrypt does not issue a certificate
 for a bare IP. You can use sslip.io for free without buying a domain.
-For example, `32-199-106-84.sslip.io` resolves to `32.199.106.84`.
-Use your own Elastic IP. If you own a domain, create an A record pointing
+Any prefix works: `northgate.32-199-106-84.sslip.io` resolves to
+`32.199.106.84`. Use your own Elastic IP. If you own a domain, create an A record pointing
 to that IP and use that name instead.
 
 **Command.** Run these steps on your Mac.
@@ -744,11 +745,11 @@ aws ec2 authorize-security-group-ingress --group-id $SG --protocol udp --port 44
 ```
 
 **17.2 Choose the host.** With `IP=203.0.113.10`, this prints
-`203-0-113-10.sslip.io`. For your own domain, set `HOST=app.example.com`
+`northgate.203-0-113-10.sslip.io`. For your own domain, set `HOST=app.example.com`
 with your name instead.
 
 ```sh
-HOST=$(echo "$IP" | tr . -).sslip.io
+HOST=northgate.$(echo "$IP" | tr . -).sslip.io
 echo $HOST
 ```
 
@@ -786,11 +787,11 @@ curl -sI https://$HOST/login
 
 ```
 HTTP/1.1 308 Permanent Redirect
-Location: https://203-0-113-10.sslip.io/login
+Location: https://northgate.203-0-113-10.sslip.io/login
 ...
 
 HTTP/1.1 308 Permanent Redirect
-Location: https://203-0-113-10.sslip.io/login
+Location: https://northgate.203-0-113-10.sslip.io/login
 ...
 
 HTTP/2 200
@@ -818,6 +819,48 @@ printf '%s\\n' 'PUBLIC_URL=http://$IP' >> .env &&
 sh update.sh"
 gh variable set PUBLIC_URL --repo $REPO --body "http://$IP"
 ```
+
+## Step 18. Visitor analytics: Umami and Hotjar (optional)
+
+**What it does.** Umami Cloud shows visits, pages, countries, cities, browsers
+and devices. It uses no cookies and is free up to 100,000 events a month.
+Hotjar shows where people click and scroll through heatmaps and session
+recordings. The app uses both anonymously and never tells either service who
+is logged in. Hotjar masks what people type in form fields by default.
+Enable text suppression in Hotjar settings to hide displayed personal data too.
+
+**Command.** After merging, deploy the updated images via step 15 or steps
+10 and 12. Make sure the server also has the updated `compose.yaml` (step 17.3).
+
+**18.1 Umami.** Sign up at https://cloud.umami.is, choose **Add website**,
+enter the `HOST` from step 17 as the domain and copy the Website ID (a UUID).
+
+**18.2 Hotjar.** Sign up at https://www.hotjar.com, add the site URL
+(`https://$HOST`) and copy the Site ID (a number) from the tracking code.
+
+**18.3 Update the server's `.env` and restart.** Replace the two placeholders
+before running this command. Leave either value empty to skip that service.
+
+```sh
+ssh -i ~/.ssh/northgate.pem ec2-user@$IP "cd northgate &&
+sed -i '/^ANALYTICS_/d' .env &&
+printf '%s\\n' 'ANALYTICS_UMAMI_WEBSITE_ID=YOUR_WEBSITE_UUID' 'ANALYTICS_HOTJAR_SITE_ID=YOUR_SITE_NUMBER' >> .env &&
+sh update.sh"
+```
+
+**What you will see.** This prints JavaScript containing both IDs.
+
+```sh
+curl -s https://$HOST/analytics.js
+```
+
+Visit the site. Your visit appears in Umami's realtime view and Hotjar's
+**Verify installation** check succeeds.
+
+**If it fails.** Ad blockers can block both scripts. Try a private window
+without extensions. An `ANALYTICS_... invalid` startup error for an ID means
+its format is wrong. To turn analytics off, delete the `ANALYTICS_` lines
+from the server's `.env` and run `sh update.sh` again.
 
 ## Files in this folder
 
