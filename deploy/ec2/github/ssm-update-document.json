@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "2.2",
+  "description": "Northgate: run update.sh with one image tag. Nothing else can be run with this document.",
+  "parameters": {
+    "tag": {
+      "type": "String",
+      "description": "Image tag to deploy (git commit, 7 to 40 hex characters)",
+      "allowedPattern": "^[0-9a-f]{7,40}$"
+    }
+  },
+  "mainSteps": [
+    {
+      "action": "aws:runShellScript",
+      "name": "update",
+      "inputs": {
+        "timeoutSeconds": "900",
+        "runCommand": [
+          "runuser -l ec2-user -c 'cd northgate && sh update.sh {{ tag }}'"
+        ]
+      }
+    }
+  ]
+}

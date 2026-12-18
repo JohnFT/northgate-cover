@@ -1,0 +1,91 @@
+# Continuous deployment to the EC2 machine, only from main.
+# 1. Runs the whole CI (tests + regression); nothing is deployed if it fails.
+# 2. Builds the three ARM images and pushes them to ECR, tagged with the commit.
+# 3. Asks the machine, through AWS Systems Manager, to run update.sh with that tag
+#    (SSM document "northgate-update": it can run nothing else).
+# 4. Checks that the login page answers.
+# AWS access: a role assumed through GitHub OIDC (no stored keys), trusted only
+# for this repository's main branch. Setup: deploy/ec2/README.md, step 15.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    name: Build and push ${{ matrix.service }}
+    needs: ci
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        service: [backend, simple-backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: prueba/src/${{ matrix.service }}
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/northgate-${{ matrix.service }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  deploy:
+    name: Deploy to EC2
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}/login
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Run update.sh on the machine (SSM)
+        env:
+          INSTANCE: ${{ vars.EC2_INSTANCE_ID }}
+          TAG: ${{ github.sha }}
+        run: |
+          id=$(aws ssm send-command --document-name northgate-update \
+            --instance-ids "$INSTANCE" --parameters "tag=$TAG" \
+            --comment "GitHub deploy $TAG" --query Command.CommandId --output text)
+          echo "SSM command $id"
+          for i in $(seq 1 90); do
+            status=$(aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in Pending|InProgress|Delayed) sleep 10 ;; *) break ;; esac
+          done
+          aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" \
+            --query '[StandardOutputContent,StandardErrorContent]' --output text
+          echo "Status: $status"
+          [ "$status" = Success ]
+      - name: Check the login page
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS -o /dev/null "${{ vars.PUBLIC_URL }}/login" && echo "Up" && exit 0
+            sleep 10
+          done
+          echo "Login page not answering" >&2; exit 1
