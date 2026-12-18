@@ -1,9 +1,9 @@
-/** The signed-in caller: the session's access token and the request's correlation id. */
-import type { BackendName } from '@shared/contracts/session.contract';
+import type { ApiVersion } from '@shared/contracts/common.contract';
 
+/** The signed-in caller: the session's access token and the request's correlation id. */
 export interface Caller {
   readonly accessToken: string;
   readonly correlationId: string;
-  /** Backend of the caller's session; the default one when omitted. */
-  readonly backend?: BackendName;
+  /** X-API-Version of the request (v1 when omitted). */
+  readonly apiVersion?: ApiVersion;
 }

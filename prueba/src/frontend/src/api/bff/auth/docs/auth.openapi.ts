@@ -149,11 +149,6 @@ export const authOpenApi: OpenApiModuleDocs = {
       properties: {
         username: { type: 'string', maxLength: 254, description: 'Username or email' },
         password: { type: 'string', maxLength: 128, format: 'password' },
-        backend: {
-          type: 'string',
-          enum: ['current', 'simple'],
-          description: 'Backend to sign in to (both serve the same API); the BFF default when omitted',
-        },
       },
     },
     ForgotPasswordRequest: {
@@ -183,14 +178,8 @@ export const authOpenApi: OpenApiModuleDocs = {
         'roles',
         'permissions',
         'passwordChangeRequired',
-        'backend',
       ],
       properties: {
-        backend: {
-          type: 'string',
-          enum: ['current', 'simple'],
-          description: 'Backend of this session; every call goes there',
-        },
         userId: { type: 'string', format: 'uuid' },
         username: { type: 'string' },
         email: { type: ['string', 'null'], format: 'email' },

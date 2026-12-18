@@ -29,9 +29,9 @@ export class AuthController {
   };
 
   readonly login = async (req: Request, res: Response) => {
-    const { username, password, backend } = req.body as LoginRequest;
+    const { username, password } = req.body as LoginRequest;
     const correlationId = res.locals['correlationId'] as string;
-    const session = await this.auth.login(username, password, correlationId, backend);
+    const session = await this.auth.login(username, password, correlationId);
 
     // Every login gets a new session id; the previous one is ended.
     const previous = this.cookies.sessionId(req);

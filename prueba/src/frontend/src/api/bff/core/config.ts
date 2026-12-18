@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto';
 
 import { LOCALES, type Locale } from '@shared/contracts/content.contract';
-import { BACKEND_NAMES, type BackendName } from '@shared/contracts/session.contract';
 
 /** Everything the BFF reads from the environment, loaded once at startup. */
 export interface BffConfig {
@@ -37,11 +36,11 @@ export interface BffConfig {
   };
   readonly services: {
     /**
-     * The Spring backends, on the private network: the main one
-     * (BFF_BACKEND_URL) and the simple one (BFF_SIMPLE_BACKEND_URL, optional).
-     * BFF_DEFAULT_BACKEND picks the one a sign-in uses when none is chosen.
+     * The Spring backend the BFF calls, on the private network. BFF_BACKEND
+     * picks it: current (BFF_BACKEND_URL) or simple (BFF_SIMPLE_BACKEND_URL);
+     * both serve the same API under /api/{version}.
      */
-    readonly northgate: BackendsConfig;
+    readonly northgate: { readonly baseUrl: string; readonly timeoutMs: number };
     /** Redis (BFF_REDIS_URL) for sessions and the refresh lock. Unset: in memory, one instance only. */
     readonly redis: { readonly url?: string };
     /**
@@ -82,7 +81,10 @@ export function loadBffConfig(): BffConfig {
       currency: envCurrency('BFF_CURRENCY', 'EUR'),
     },
     services: {
-      northgate: backends(),
+      northgate: {
+        baseUrl: backendUrl(),
+        timeoutMs: 10_000,
+      },
       redis: { url: env('BFF_REDIS_URL') },
       mail: {
         smtpUrl: requiredInProduction('BFF_SMTP_URL'),
@@ -92,23 +94,13 @@ export function loadBffConfig(): BffConfig {
   };
 }
 
-export interface BackendsConfig {
-  readonly baseUrls: Readonly<Partial<Record<BackendName, string>>>;
-  readonly defaultBackend: BackendName;
-  readonly timeoutMs: number;
-}
-
-function backends(): BackendsConfig {
-  const simple = env('BFF_SIMPLE_BACKEND_URL');
-  const baseUrls: Partial<Record<BackendName, string>> = {
-    current: (env('BFF_BACKEND_URL') ?? 'http://127.0.0.1:8080').replace(/\/$/, ''),
-    ...(simple ? { simple: simple.replace(/\/$/, '') } : {}),
-  };
-  const defaultBackend = envChoice('BFF_DEFAULT_BACKEND', BACKEND_NAMES, 'current');
-  if (!baseUrls[defaultBackend]) {
-    throw new Error(`BFF_DEFAULT_BACKEND=${defaultBackend} needs its URL (BFF_SIMPLE_BACKEND_URL)`);
-  }
-  return { baseUrls, defaultBackend, timeoutMs: 10_000 };
+/** URL of the backend BFF_BACKEND picks (current by default). */
+function backendUrl(): string {
+  const url =
+    envChoice('BFF_BACKEND', ['current', 'simple'] as const, 'current') === 'simple'
+      ? (env('BFF_SIMPLE_BACKEND_URL') ?? 'http://127.0.0.1:8081')
+      : (env('BFF_BACKEND_URL') ?? 'http://127.0.0.1:8080');
+  return url.replace(/\/$/, '');
 }
 
 /** An environment variable; empty counts as unset. */

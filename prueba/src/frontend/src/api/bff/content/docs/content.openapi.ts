@@ -30,7 +30,7 @@ export const contentOpenApi: OpenApiModuleDocs = {
   schemas: {
     PageContent: {
       type: 'object',
-      required: ['page', 'locale', 'texts', 'common', 'format', 'permissions', 'backends'],
+      required: ['page', 'locale', 'texts', 'common', 'format', 'permissions'],
       properties: {
         page: { type: 'string', enum: PAGE_IDS },
         locale: { type: 'string', enum: [...LOCALES] },
@@ -44,11 +44,6 @@ export const contentOpenApi: OpenApiModuleDocs = {
             currency: { type: 'string', example: 'EUR' },
             timeZone: { type: 'string', example: 'UTC' },
           },
-        },
-        backends: {
-          type: 'array',
-          items: { type: 'string', enum: ['current', 'simple'] },
-          description: 'Backends a sign-in can choose, the default first',
         },
         permissions: {
           type: 'object',

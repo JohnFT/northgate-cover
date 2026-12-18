@@ -7,7 +7,7 @@ import { loadBffConfig, type BffConfig } from './core/config';
 import { swaggerRoutes } from './core/docs';
 import { HttpClient } from './core/http-client';
 import { consoleMailer, createSmtpMailer, type Mailer } from './core/mailer';
-import { correlationId, errorHandler, noStore, notFound } from './core/middlewares';
+import { apiVersion, correlationId, errorHandler, noStore, notFound } from './core/middlewares';
 import { RedisConnection } from './core/redis';
 import { createOperationsModule } from './operations';
 import { createPoliciesModule } from './policies';
@@ -50,7 +50,7 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
   const operations = createOperationsModule({ backend });
   const users = createUsersModule({ backend });
   const content = createContentModule({
-    settings: { ...config.content, backends: backend.available },
+    settings: config.content,
     userOf: async (req) => (await auth.controller.sessionForRender(req))?.user ?? null,
   });
   const { csrfProtection, authenticate } = auth.guards;
@@ -58,7 +58,7 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
   // /api. Middleware scope: all of /api here; per module at its mount
   // (authenticate); per endpoint in each *.routes.ts (permissions, body).
   const router = Router()
-    .use(correlationId, noStore, cookieParser(), csrfProtection, express.json({ limit: '16kb' }))
+    .use(correlationId, apiVersion, noStore, cookieParser(), csrfProtection, express.json({ limit: '16kb' }))
     .use('/auth', auth.router) // public endpoints; /session authenticates itself
     .use('/content', content.router) // public: the login pages need their texts
     .use('/quotes', authenticate, quotes.router)

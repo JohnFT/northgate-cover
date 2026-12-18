@@ -1,4 +1,3 @@
-import type { BackendName } from '@shared/contracts/session.contract';
 import {
   isLocale,
   PAGE_PERMISSIONS,
@@ -20,8 +19,6 @@ export interface ContentSettings {
   readonly defaultLocale: Locale;
   /** Currency of new quotations: the backend market's. */
   readonly currency: string;
-  /** Backends a sign-in can choose, the default first. */
-  readonly backends?: readonly BackendName[];
 }
 
 /**
@@ -62,7 +59,6 @@ export class ContentService {
       common: catalog.common,
       format: { locale: INTL_LOCALES[locale], currency: this.settings.currency, timeZone: 'UTC' },
       permissions,
-      backends: this.settings.backends ?? ['current'],
     };
   }
 }

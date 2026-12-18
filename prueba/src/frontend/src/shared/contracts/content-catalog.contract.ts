@@ -50,9 +50,6 @@ export interface Catalog {
       readonly usernamePlaceholder: string;
       readonly password: string;
       readonly passwordPlaceholder: string;
-      /** Backend selector, shown when the BFF offers more than one. */
-      readonly backend: string;
-      readonly backends: { readonly current: string; readonly simple: string };
       readonly forgot: string;
       readonly showPassword: string;
       readonly hidePassword: string;

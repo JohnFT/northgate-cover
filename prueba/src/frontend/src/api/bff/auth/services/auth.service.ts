@@ -1,4 +1,3 @@
-import type { BackendName } from '@shared/contracts/session.contract';
 import { randomBytes } from 'node:crypto';
 
 import type { DistributedLock, LockTimings } from '../../core/redis';
@@ -22,18 +21,8 @@ export class AuthService {
     private readonly refreshMarginMs: number,
   ) {}
 
-  async login(
-    username: string,
-    password: string,
-    correlationId: string,
-    backend?: BackendName,
-  ): Promise<Session> {
-    const tokens = await this.northgate.login(
-      username,
-      password,
-      correlationId,
-      this.northgate.backendFor(backend),
-    );
+  async login(username: string, password: string, correlationId: string): Promise<Session> {
+    const tokens = await this.northgate.login(username, password, correlationId);
     const session = await this.toSession(
       randomBytes(32).toString('base64url'),
       tokens,
@@ -49,7 +38,7 @@ export class AuthService {
       return;
     }
     await this.sessions.delete(sessionId);
-    await this.northgate.logout(session.refreshToken, correlationId, session.user.backend).catch((error) => {
+    await this.northgate.logout(session.refreshToken, correlationId).catch((error) => {
       // The BFF session is gone either way; the backend one expires on its own.
       console.warn(`[bff] backend logout failed (correlationId=${correlationId})`, error);
     });
@@ -65,7 +54,7 @@ export class AuthService {
     request: ChangePasswordRequest,
     correlationId: string,
   ): Promise<void> {
-    await this.northgate.changePassword(session.accessToken, request, correlationId, session.user.backend);
+    await this.northgate.changePassword(session.accessToken, request, correlationId);
     await this.sessions.delete(session.id);
   }
 
@@ -117,7 +106,7 @@ export class AuthService {
 
   private async refresh(session: Session, correlationId: string): Promise<Session | null> {
     try {
-      const tokens = await this.northgate.refresh(session.refreshToken, correlationId, session.user.backend);
+      const tokens = await this.northgate.refresh(session.refreshToken, correlationId);
       const refreshed = await this.toSession(session.id, tokens, correlationId);
       await this.sessions.save(refreshed);
       return refreshed;
@@ -137,7 +126,7 @@ export class AuthService {
     tokens: IssuedTokens,
     correlationId: string,
   ): Promise<Session> {
-    const user = await this.northgate.getCurrentUser(tokens.accessToken, correlationId, tokens.backend);
+    const user = await this.northgate.getCurrentUser(tokens.accessToken, correlationId);
     return {
       id,
       user,

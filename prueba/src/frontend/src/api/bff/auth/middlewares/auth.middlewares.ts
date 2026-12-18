@@ -1,3 +1,4 @@
+import type { ApiVersion } from '@shared/contracts/common.contract';
 import type { RequestHandler, Response } from 'express';
 
 import type { AuthCookies } from './auth.cookies';
@@ -74,6 +75,6 @@ export function callerOf(res: Response): Caller {
   return {
     accessToken: sessionOf(res).accessToken,
     correlationId: res.locals['correlationId'] as string,
-    backend: sessionOf(res).user.backend,
+    apiVersion: res.locals['apiVersion'] as ApiVersion,
   };
 }

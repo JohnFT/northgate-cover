@@ -1,6 +1,5 @@
-import { BACKEND_NAMES, type BackendName } from '@shared/contracts/session.contract';
+import { API_VERSION, type ApiVersion } from '@shared/contracts/common.contract';
 import type { Caller } from '../shared/caller';
-import type { BackendsConfig } from './config';
 import { HEADERS } from '../shared/constants';
 import { BffError } from '../shared/errors';
 
@@ -12,8 +11,8 @@ export interface HttpRequest {
   readonly body?: unknown;
   /** Overrides the service timeout, for calls known to be slow. */
   readonly timeoutMs?: number;
-  /** Backend to call; the default one when omitted. */
-  readonly backend?: BackendName;
+  /** Version of the backend API (/api/{version}/...); v1 when omitted. */
+  readonly apiVersion?: ApiVersion;
 }
 
 /**
@@ -21,33 +20,12 @@ export interface HttpRequest {
  * 503; other non-2xx responses become BffError carrying the service's body.
  */
 export class HttpClient {
+  private readonly baseUrl: string;
   private readonly timeoutMs: number;
 
-  constructor(private readonly backends: BackendsConfig) {
-    this.timeoutMs = backends.timeoutMs;
-  }
-
-  /** Backends with a URL, the default first. */
-  get available(): readonly BackendName[] {
-    const configured = BACKEND_NAMES.filter((name) => this.backends.baseUrls[name]);
-    return [this.backends.defaultBackend, ...configured.filter((n) => n !== this.backends.defaultBackend)];
-  }
-
-  get defaultBackend(): BackendName {
-    return this.backends.defaultBackend;
-  }
-
-  /**
-   * Both backends serve the same contract under /api/v1 (the main one keeps
-   * /api as an alias), so repositories keep writing /api/... paths.
-   */
-  private urlOf(backend: BackendName | undefined, path: string): string {
-    const name = backend ?? this.backends.defaultBackend;
-    const baseUrl = this.backends.baseUrls[name];
-    if (!baseUrl) {
-      throw BffError.backendUnavailable(`Backend ${name} is not configured`);
-    }
-    return baseUrl + path.replace(/^\/api\//, '/api/v1/');
+  constructor(service: { readonly baseUrl: string; readonly timeoutMs: number }) {
+    this.baseUrl = service.baseUrl;
+    this.timeoutMs = service.timeoutMs;
   }
 
   async send(request: HttpRequest): Promise<Response> {
@@ -61,7 +39,7 @@ export class HttpClient {
 
     let response: Response;
     try {
-      response = await fetch(this.urlOf(request.backend, request.path), {
+      response = await fetch(this.baseUrl + versioned(request.path, request.apiVersion), {
         method: request.method ?? 'GET',
         headers,
         body: request.body === undefined ? undefined : JSON.stringify(request.body),
@@ -87,7 +65,7 @@ export class HttpClient {
       path,
       correlationId: caller.correlationId,
       headers: { Authorization: `Bearer ${caller.accessToken}` },
-      backend: caller.backend,
+      apiVersion: caller.apiVersion,
     });
     return response.json() as Promise<T>;
   }
@@ -114,7 +92,7 @@ export class HttpClient {
       body,
       headers,
       timeoutMs: options.timeoutMs,
-      backend: caller.backend,
+      apiVersion: caller.apiVersion,
     });
     return response.json() as Promise<T>;
   }
@@ -141,4 +119,9 @@ export function setCookieValue(response: Response, name: string): string {
     }
   }
   throw BffError.backendUnavailable(`The service did not set the ${name} cookie`);
+}
+
+/** Repositories write /api/...; the backend serves /api/{version}/... */
+function versioned(path: string, version: ApiVersion = API_VERSION): string {
+  return path.replace(/^\/api\//, `/api/${version}/`);
 }
