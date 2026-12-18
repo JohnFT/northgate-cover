@@ -96,6 +96,17 @@ export class HttpClient {
     });
     return response.json() as Promise<T>;
   }
+
+  /** DELETE as the caller (Bearer token); no body expected (204). */
+  async delete(caller: Caller, path: string): Promise<void> {
+    await this.send({
+      path,
+      correlationId: caller.correlationId,
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${caller.accessToken}` },
+      apiVersion: caller.apiVersion,
+    });
+  }
 }
 
 /** path?name=value&... with the defined values only; the path alone when there are none. */

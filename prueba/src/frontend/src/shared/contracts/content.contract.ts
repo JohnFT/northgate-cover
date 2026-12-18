@@ -27,6 +27,7 @@ export const PAGE_PERMISSIONS = {
     policies: ['POLICY_READ'],
     riskReview: ['QUOTE_READ'],
     createUser: ['USER_CREATE', 'CREDENTIALS_CREATE', 'ROLE_ASSIGN'],
+    markets: ['MARKET_MANAGE'],
   },
   overview: {
     readQuotes: ['QUOTE_READ'],
@@ -48,6 +49,7 @@ export const PAGE_PERMISSIONS = {
     withdrawCancellation: ['POLICY_WITHDRAW_CANCELLATION'],
   },
   createUser: {},
+  markets: {},
 } as const satisfies Record<string, Record<string, readonly string[]>>;
 
 export type PageId = keyof typeof PAGE_PERMISSIONS;

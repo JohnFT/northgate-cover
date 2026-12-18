@@ -58,6 +58,13 @@ const LINKS: readonly {
     icon: 'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M19 8v8m-4-4h8',
     permission: 'createUser',
   },
+  {
+    key: 'markets',
+    group: 'administration',
+    path: '/admin/markets',
+    icon: 'M3 3v18h18M7 15l4-4 3 3 5-6',
+    permission: 'markets',
+  },
 ];
 
 @Component({

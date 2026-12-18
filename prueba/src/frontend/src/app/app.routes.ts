@@ -97,6 +97,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/internal/create-user/create-user').then((m) => m.CreateUser),
       },
+      {
+        path: 'admin/markets',
+        canMatch: [permissionGuard],
+        data: { breadcrumb: ['markets'], permissions: ['MARKET_MANAGE'] },
+        loadComponent: () => import('./pages/internal/markets/markets').then((m) => m.Markets),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

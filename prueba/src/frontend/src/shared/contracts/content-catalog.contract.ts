@@ -2,6 +2,7 @@ import type { BusinessType } from './common.contract';
 import type { Locale } from './content.contract';
 import type { PolicyStatus, PremiumMovementType } from './policy.contract';
 import type { QuoteReviewStatus, QuoteStatus } from './quote.contract';
+import type { MarketPeriodStatus } from './market.contract';
 import type { DocumentType, Role } from './user.contract';
 
 /** The side panel of the sign-in pages. */
@@ -138,12 +139,14 @@ export interface Catalog {
         readonly policies: string;
         readonly riskReview: string;
         readonly createUser: string;
+        readonly markets: string;
       };
       readonly breadcrumbs: {
         readonly endorse: string;
         readonly cancel: string;
 
         readonly users: string;
+        readonly markets: string;
         readonly all: string;
         readonly newQuote: string;
         readonly quote: string;
@@ -695,6 +698,94 @@ export interface Catalog {
         readonly expired: string;
         readonly another: string;
         readonly home: string;
+      };
+    };
+    readonly markets: {
+      readonly title: string;
+      readonly heading: string;
+      readonly intro: string;
+      readonly retry: string;
+      readonly newMarket: string;
+      readonly currency: {
+        readonly inForce: string;
+        readonly none: string;
+        readonly period: string;
+        readonly openEnded: string;
+        readonly next: string;
+      };
+      readonly fields: {
+        readonly marketId: string;
+        readonly currency: string;
+        readonly minimumInsuredValue: string;
+        readonly maximumInsuredValue: string;
+        readonly minimumPremium: string;
+        readonly riskLoadingThreshold: string;
+        readonly riskLoadingFactor: string;
+        readonly manualReviewThreshold: string;
+        readonly rates: string;
+      };
+      readonly versions: {
+        readonly heading: string;
+        readonly version: string;
+        readonly created: string;
+        readonly initial: string;
+        readonly copy: string;
+        readonly enable: string;
+      };
+      readonly periods: {
+        readonly heading: string;
+        readonly version: string;
+        readonly from: string;
+        readonly to: string;
+        readonly status: string;
+        readonly statuses: Record<MarketPeriodStatus, string>;
+        readonly empty: string;
+        readonly end: string;
+        readonly cancel: string;
+        readonly confirmCancel: string;
+      };
+      readonly versionForm: {
+        readonly heading: string;
+        readonly newHeading: string;
+        readonly intro: string;
+        readonly marketIdHint: string;
+        readonly factorHint: string;
+        readonly ratesHint: string;
+        readonly submit: string;
+        readonly submitting: string;
+      };
+      readonly enableForm: {
+        readonly heading: string;
+        readonly intro: string;
+        readonly from: string;
+        readonly fromHint: string;
+        readonly to: string;
+        readonly toHint: string;
+        readonly replace: string;
+        readonly submit: string;
+        readonly submitting: string;
+      };
+      readonly endForm: {
+        readonly heading: string;
+        readonly at: string;
+        readonly atHint: string;
+        readonly submit: string;
+        readonly submitting: string;
+      };
+      readonly done: {
+        readonly created: string;
+        readonly enabled: string;
+        readonly ended: string;
+        readonly cancelled: string;
+      };
+      readonly errors: {
+        readonly required: string;
+        readonly invalid: string;
+        readonly overlap: string;
+        readonly notChangeable: string;
+        readonly notFound: string;
+        readonly permissions: string;
+        readonly unconfirmed: string;
       };
     };
   };
