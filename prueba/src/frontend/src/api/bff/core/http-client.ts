@@ -1,3 +1,4 @@
+import { API_VERSION, type ApiVersion } from '@shared/contracts/common.contract';
 import type { Caller } from '../shared/caller';
 import { HEADERS } from '../shared/constants';
 import { BffError } from '../shared/errors';
@@ -10,6 +11,8 @@ export interface HttpRequest {
   readonly body?: unknown;
   /** Overrides the service timeout, for calls known to be slow. */
   readonly timeoutMs?: number;
+  /** Version of the backend API (/api/{version}/...); v1 when omitted. */
+  readonly apiVersion?: ApiVersion;
 }
 
 /**
@@ -36,7 +39,7 @@ export class HttpClient {
 
     let response: Response;
     try {
-      response = await fetch(this.baseUrl + request.path, {
+      response = await fetch(this.baseUrl + versioned(request.path, request.apiVersion), {
         method: request.method ?? 'GET',
         headers,
         body: request.body === undefined ? undefined : JSON.stringify(request.body),
@@ -62,6 +65,7 @@ export class HttpClient {
       path,
       correlationId: caller.correlationId,
       headers: { Authorization: `Bearer ${caller.accessToken}` },
+      apiVersion: caller.apiVersion,
     });
     return response.json() as Promise<T>;
   }
@@ -88,6 +92,7 @@ export class HttpClient {
       body,
       headers,
       timeoutMs: options.timeoutMs,
+      apiVersion: caller.apiVersion,
     });
     return response.json() as Promise<T>;
   }
@@ -114,4 +119,9 @@ export function setCookieValue(response: Response, name: string): string {
     }
   }
   throw BffError.backendUnavailable(`The service did not set the ${name} cookie`);
+}
+
+/** Repositories write /api/...; the backend serves /api/{version}/... */
+function versioned(path: string, version: ApiVersion = API_VERSION): string {
+  return path.replace(/^\/api\//, `/api/${version}/`);
 }

@@ -6,6 +6,13 @@ import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 
+import {
+  API_VERSION,
+  API_VERSION_HEADER,
+  API_VERSIONS,
+  type ApiVersion,
+} from '@shared/contracts/common.contract';
+
 import { HEADERS } from '../shared/constants';
 import { BffError, type FieldError } from '../shared/errors';
 
@@ -17,6 +24,25 @@ export const correlationId: RequestHandler = (req, res, next) => {
   const id = header && UUID.test(header) ? header.toLowerCase() : randomUUID();
   res.locals['correlationId'] = id;
   res.set(HEADERS.correlationId, id);
+  next();
+};
+
+/** The X-API-Version the app asked for (v1 when absent); another value is a 400. */
+export const apiVersion: RequestHandler = (req, res, next) => {
+  const header = req.get(API_VERSION_HEADER)?.toLowerCase() ?? API_VERSION;
+  if (!(API_VERSIONS as readonly string[]).includes(header)) {
+    next(
+      BffError.validation(`Unsupported API version ${header}`, [
+        {
+          field: API_VERSION_HEADER,
+          code: 'UNSUPPORTED_API_VERSION',
+          message: `must be one of ${API_VERSIONS.join(', ')}`,
+        },
+      ]),
+    );
+    return;
+  }
+  res.locals['apiVersion'] = header as ApiVersion;
   next();
 };
 

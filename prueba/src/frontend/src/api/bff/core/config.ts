@@ -35,7 +35,11 @@ export interface BffConfig {
     readonly currency: string;
   };
   readonly services: {
-    /** Spring backend (BFF_BACKEND_URL), on the private network. */
+    /**
+     * The Spring backend the BFF calls, on the private network. BFF_BACKEND
+     * picks it: current (BFF_BACKEND_URL) or simple (BFF_SIMPLE_BACKEND_URL);
+     * both serve the same API under /api/{version}.
+     */
     readonly northgate: { readonly baseUrl: string; readonly timeoutMs: number };
     /** Redis (BFF_REDIS_URL) for sessions and the refresh lock. Unset: in memory, one instance only. */
     readonly redis: { readonly url?: string };
@@ -78,7 +82,7 @@ export function loadBffConfig(): BffConfig {
     },
     services: {
       northgate: {
-        baseUrl: (env('BFF_BACKEND_URL') ?? 'http://127.0.0.1:8080').replace(/\/$/, ''),
+        baseUrl: backendUrl(),
         timeoutMs: 10_000,
       },
       redis: { url: env('BFF_REDIS_URL') },
@@ -88,6 +92,15 @@ export function loadBffConfig(): BffConfig {
       },
     },
   };
+}
+
+/** URL of the backend BFF_BACKEND picks (current by default). */
+function backendUrl(): string {
+  const url =
+    envChoice('BFF_BACKEND', ['current', 'simple'] as const, 'current') === 'simple'
+      ? (env('BFF_SIMPLE_BACKEND_URL') ?? 'http://127.0.0.1:8081')
+      : (env('BFF_BACKEND_URL') ?? 'http://127.0.0.1:8080');
+  return url.replace(/\/$/, '');
 }
 
 /** An environment variable; empty counts as unset. */

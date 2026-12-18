@@ -155,7 +155,9 @@ The built server loads `swagger-ui-express` and `swagger-ui-dist` from
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `BFF_BACKEND_URL` | `http://127.0.0.1:8080` | Spring backend (private network) |
+| `BFF_BACKEND` | `current` | Backend the BFF calls: `current` or `simple` (both serve the same API) |
+| `BFF_BACKEND_URL` | `http://127.0.0.1:8080` | Main Spring backend (private network) |
+| `BFF_SIMPLE_BACKEND_URL` | `http://127.0.0.1:8081` | Simple Spring backend (`prueba/src/simple-backend`) |
 | `BFF_PUBLIC_ORIGINS` | `http://localhost:4200,http://localhost:4000` | Origins the site is served from: allowed `Origin` for mutations and allowed SSR hosts |
 | `BFF_COOKIE_SECURE` | `true` | `Secure` cookies and the `__Host-` prefix. `false` only for plain-HTTP local development |
 | `BFF_SESSION_SECRET` | ephemeral (required when `NODE_ENV=production`) | Base64, at least 32 bytes. Encrypts sessions in Redis and signs CSRF tokens |
@@ -168,6 +170,12 @@ The built server loads `swagger-ui-express` and `swagger-ui-dist` from
 | `BFF_DEFAULT_LOCALE` | `es` | Page language when the browser asks for none served (`es`, `en`) |
 | `BFF_CURRENCY` | `EUR` | Currency of new quotations; must match the backend market |
 | `PORT` | `4000` | Port of the built server |
+
+### API version
+
+Angular sends `X-API-Version: v1` on every call to the BFF (an interceptor). The
+BFF calls the backend's `/api/{version}/...` with it (`v1` when the header is
+absent, as in server renders) and answers 400 to a version it does not serve.
 
 ## BFF endpoints (`/api`)
 
