@@ -1,0 +1,97 @@
+@if (content(); as c) {
+  @let t = c.texts;
+  @let w = t.wizard;
+
+  @let f = c.format;
+  <div class="mx-auto max-w-[1320px] [overflow-wrap:anywhere]">
+    @let u = t.screen;
+    <a class="link" [routerLink]="['/policies', store.id]">← {{ t.headings.policy }}</a>
+    <app-policy-load-status [content]="c" />
+    @if (store.details(); as d) {
+      @let s = d.summary;
+      @let o = t.operations;
+      @let name = s.businessName;
+
+      <page-header [title]="u.movement" [lead]="u.movementLead | fill: { name: name }" />
+      @if (store.entry(); as m) {
+        @let v = store.version(m.policyVersionNumber);
+        @let prev = store.version(v?.previousVersionNumber);
+        @let amount = (m.amount.amount > 0 ? '+' : '') + (m.amount | money: f);
+        @let effective = m.effectiveDate | day: f;
+        @let span = store.period(m.policyVersionNumber);
+        @let days = span ? (u.span | fill: { n: span.remainingDays, total: span.termDays }) : '';
+
+        <policy-strip [policy]="s" [labels]="u" [status]="false" />
+        <div class="grid gap-5 lg:grid-cols-[5fr_3fr]">
+          <summary-card [heading]="u.movementInfo">
+            <dl>
+              @for (
+                row of [
+                  [o.movements.type, o.movements.types[m.type]],
+                  [o.effectiveDate, effective],
+                  [u.utc, m.createdAt | day: f : 'time'],
+                  [u.policyVersion, m.policyVersionNumber ?? c.common.none],
+                  [t.form.reason, m.reason],
+                  [u.reference, 'MOV-' + m.movementId.slice(0, 8).toUpperCase()],
+                ];
+                track $index
+              ) {
+                <dt class="font-semibold mt-2">{{ row[0] }}</dt>
+                <dd class="border border-line rounded-lg px-4 py-2 font-bold">
+                  {{ row[1] }}
+                </dd>
+              }
+            </dl>
+            <details class="mt-4">
+              <summary>{{ o.movementId }}</summary>
+              @for (
+                row of [
+                  [o.movementId, m.movementId],
+                  [o.aggregate, m.aggregateVersion],
+                  [o.actor, m.performedBy],
+                  [o.cancelId, m.cancellationId],
+                  [o.related, m.relatedMovementId],
+                ];
+                track $index
+              ) {
+                <p>{{ row[0] }} · {{ row[1] ?? c.common.none }}</p>
+              }
+            </details>
+          </summary-card>
+          <summary-card [heading]="u.amounts" [rows]="[[w.currency, m.amount.currency]]">
+            <strong top class="block my-4 rounded-lg bg-soft p-5 text-center text-4xl">{{
+              amount
+            }}</strong>
+            @if (m.type === 'ENDORSEMENT' && prev && v) {
+              @for (
+                row of [
+                  [u.period, days],
+                  [u.previous, prev.annualPremium | money: f],
+                  [u.newPremium, v.annualPremium | money: f],
+                ];
+                track $index
+              ) {
+                @if (row[1]) {
+                  <div class="flex justify-between gap-3 py-3 border-t border-line">
+                    {{ row[0] }}<b>{{ row[1] }}</b>
+                  </div>
+                }
+              }
+            }
+            <info-note
+              ><b>{{ u.immutable }}</b
+              ><br />{{ u.corrections }}</info-note
+            >
+          </summary-card>
+        </div>
+        <footer class="mt-6 border-t border-line pt-5 text-right">
+          <a class="btn border-ink px-6 py-3" [routerLink]="['/policies', store.id]">{{
+            u.backPolicy
+          }}</a>
+        </footer>
+      } @else if (!store.ledgerFailed()) {
+        <div class="skeleton"></div>
+      }
+    }
+  </div>
+}

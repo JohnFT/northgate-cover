@@ -1,6 +1,6 @@
 @if (content(); as c) {
   @let t = c.texts;
-  @let w = t.wizard;
+
   @let x = t.detail;
   @let can = c.permissions;
   @let f = c.format;
@@ -55,467 +55,87 @@
       }
     </div>
   </ng-template>
-
   <div class="mx-auto max-w-[1320px] [overflow-wrap:anywhere]">
     @let u = t.screen;
-    @if (operation || detail) {
-      <a class="link" [routerLink]="['/policies', id]">← {{ t.headings.policy }}</a>
+    @if (store.details()?.summary?.status === 'CANCELLATION_SCHEDULED') {
+      <a class="link" routerLink="/policies">← {{ t.headings.policy }}</a>
     } @else {
-      @if (details()?.summary?.status === 'CANCELLATION_SCHEDULED') {
-        <a class="link" routerLink="/policies">← {{ t.headings.policy }}</a>
-      } @else {
-        <a class="link" routerLink="/">{{ t.back }}</a>
-      }
+      <a class="link" routerLink="/">{{ t.back }}</a>
     }
-    @if (loading()) {
-      <h1 class="mt-2 text-3xl font-bold tracking-tight">{{ t.headings.policy }}</h1>
-      <div class="skeleton mt-6"></div>
-    } @else if (failed()) {
-      <h1 class="mt-2 text-3xl font-bold tracking-tight">{{ t.headings.policy }}</h1>
-      <p role="alert" class="alert mt-6 flex items-center gap-3">
-        {{ t.failed }}
-        <button class="btn px-2.5 py-1" (click)="load()">{{ c.common.actions.retry }}</button>
-      </p>
-    } @else {
-      @if (details(); as d) {
-        @let s = d.summary;
-        <!-- Before the start date no version is in force yet: show the latest one -->
-        @let latest = d.versions[d.versions.length - 1];
+    <app-policy-load-status [content]="c" />
+    @if (store.details(); as d) {
+      @let s = d.summary;
 
-        @let o = t.operations;
-        @let name = s.businessName;
-        @let date = s.scheduledCancellationDate | day: f;
-        @if (ledgerFailed()) {
-          <p role="alert" class="alert">
-            {{ o.movements.failed }}
-            <button class="btn" (click)="loadEntry()">{{ c.common.actions.retry }}</button>
-          </p>
-        }
-        @if (detail) {
-          @let endorsement = detail === 'endorsement';
-          <policy-heading
-            [title]="u[detail]"
-            [lead]="(endorsement ? u.endorsementLead : u.movementLead) | fill: { name: name }"
-          />
-          @if (entry(); as m) {
-            @let v = version(m.policyVersionNumber);
-            @let prev = version(v?.previousVersionNumber);
-            @let amount = (m.amount.amount > 0 ? '+' : '') + (m.amount | money: f);
-            @let effective = m.effectiveDate | day: f;
-            @let span = period(m.policyVersionNumber);
-            @let days =
-              span ? (u.span | fill: { n: span.remainingDays, total: span.termDays }) : '';
-            @if (endorsement && v && prev) {
-              <result-banner
-                [heading]="u.detailsFor | fill: { name: name }"
-                [message]="u.policy + ' · ' + s.policyNumber"
-                ><span class="chip">{{ u.applied }}</span></result-banner
+      @let name = s.businessName;
+      @let date = s.scheduledCancellationDate | day: f;
+
+      @let scheduled =
+        s.status === 'CANCELLATION_SCHEDULED' && d.latestCancellation?.status === 'SCHEDULED';
+      @if (scheduled) {
+        <page-header
+          [title]="u.scheduled"
+          [lead]="u.scheduledLead | fill: { name: name, date: date }"
+        />
+        <policy-strip [policy]="s" [labels]="u" />
+      } @else {
+        <header class="mt-3 mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 class="text-3xl font-bold tracking-tight">{{ s.businessName }}</h1>
+            <p class="mt-2 text-base text-muted">
+              {{ x.policySubtitle | fill: { number: s.policyNumber } }} ·
+              {{ c.common.businessType[s.businessType] }}
+              <span
+                class="chip ml-2 data-[state=ACTIVE]:bg-green-50 data-[state=ACTIVE]:text-green-800"
+                [attr.data-state]="s.status"
+                >{{ c.common.policyStatus[s.status] }}</span
               >
-              <div class="grid gap-5 lg:grid-cols-[3fr_2fr] items-start">
-                <div class="grid gap-5 min-w-0">
-                  <summary-card [heading]="u.comparison" [hint]="u.compareHint">
-                    <div class="overflow-auto">
-                      <table class="w-full text-right">
-                        <thead>
-                          <tr>
-                            <th class="text-left">{{ u.field }}</th>
-                            <th>{{ u.before }}</th>
-                            <th>{{ u.after }}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          @for (
-                            row of [
-                              [
-                                t.quote.insuredValue,
-                                prev.insuredValue | money: f,
-                                v.insuredValue | money: f,
-                              ],
-                              [
-                                t.policy.annualPremium,
-                                prev.annualPremium | money: f,
-                                v.annualPremium | money: f,
-                              ],
-                            ];
-                            track $index
-                          ) {
-                            <tr class="border-t border-line">
-                              <th class="text-left py-3">{{ row[0] }}</th>
-                              <td>{{ row[1] }}</td>
-                              <td>{{ row[2] }}</td>
-                            </tr>
-                          }
-                        </tbody>
-                      </table>
-                    </div></summary-card
-                  >
-                  <summary-card
-                    [heading]="u.endorseInfo"
-                    [hint]="u.infoHint"
-                    [left]="true"
-                    [rows]="[
-                      [t.form.reason, v.reason],
-                      [u.version, v.versionNumber],
-                    ]"
-                  />
-                </div>
-                <summary-card
-                  [heading]="u.adjustment"
-                  [hint]="u.adjustHint"
-                  [rows]="
-                    days
-                      ? [
-                          [o.effectiveDate, effective],
-                          [u.remainingDays, days],
-                        ]
-                      : [[o.effectiveDate, effective]]
-                  "
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            @if (s.status === 'ACTIVE' && !s.scheduledCancellationDate) {
+              @if (can.endorsePolicy) {
+                <a
+                  class="btn btn-primary px-5 py-3"
+                  [routerLink]="['/policies', s.policyId, 'endorse']"
+                  ><ng-container
+                    [ngTemplateOutlet]="icon"
+                    [ngTemplateOutletContext]="{ $implicit: icons.plus }"
+                  />{{ u.endorse }}</a
                 >
-                  <div
-                    class="flex justify-between items-center gap-2 border-t border-line pt-4 font-bold"
-                  >
-                    {{ u.adjustment
-                    }}<strong class="bg-soft p-3 rounded-lg text-2xl">{{ amount }}</strong>
-                  </div></summary-card
-                >
-              </div>
-            } @else if (!endorsement) {
-              <policy-strip [policy]="s" [labels]="u" [status]="false" />
-              <div class="grid gap-5 lg:grid-cols-[5fr_3fr]">
-                <summary-card [heading]="u.movementInfo">
-                  <dl>
-                    @for (
-                      row of [
-                        [o.movements.type, o.movements.types[m.type]],
-                        [o.effectiveDate, effective],
-                        [u.utc, m.createdAt | day: f : 'time'],
-                        [u.policyVersion, m.policyVersionNumber ?? c.common.none],
-                        [t.form.reason, m.reason],
-                        [u.reference, 'MOV-' + m.movementId.slice(0, 8).toUpperCase()],
-                      ];
-                      track $index
-                    ) {
-                      <dt class="font-semibold mt-2">{{ row[0] }}</dt>
-                      <dd class="border border-line rounded-lg px-4 py-2 font-bold">
-                        {{ row[1] }}
-                      </dd>
-                    }
-                  </dl>
-                  <details class="mt-4">
-                    <summary>{{ o.movementId }}</summary>
-                    @for (
-                      row of [
-                        [o.movementId, m.movementId],
-                        [o.aggregate, m.aggregateVersion],
-                        [o.actor, m.performedBy],
-                        [o.cancelId, m.cancellationId],
-                        [o.related, m.relatedMovementId],
-                      ];
-                      track $index
-                    ) {
-                      <p>{{ row[0] }} · {{ row[1] ?? c.common.none }}</p>
-                    }
-                  </details>
-                </summary-card>
-                <summary-card [heading]="u.amounts" [rows]="[[w.currency, m.amount.currency]]">
-                  <strong top class="block my-4 rounded-lg bg-soft p-5 text-center text-4xl">{{
-                    amount
-                  }}</strong>
-                  @if (m.type === 'ENDORSEMENT' && prev && v) {
-                    @for (
-                      row of [
-                        [u.period, days],
-                        [u.previous, prev.annualPremium | money: f],
-                        [u.newPremium, v.annualPremium | money: f],
-                      ];
-                      track $index
-                    ) {
-                      @if (row[1]) {
-                        <div class="flex justify-between gap-3 py-3 border-t border-line">
-                          {{ row[0] }}<b>{{ row[1] }}</b>
-                        </div>
-                      }
-                    }
-                  }
-                  <policy-note
-                    ><b>{{ u.immutable }}</b
-                    ><br />{{ u.corrections }}</policy-note
-                  >
-                </summary-card>
-              </div>
-            } @else {
-              <p role="alert">{{ t.failed }}</p>
-            }
-            <footer class="mt-6 border-t border-line pt-5 text-right">
-              <a
-                class="btn border-ink px-6 py-3"
-                [class.btn-primary]="endorsement"
-                [routerLink]="['/policies', id]"
-                >{{ u.backPolicy }}</a
-              >
-            </footer>
-          } @else if (!ledgerFailed()) {
-            <div class="skeleton"></div>
-          }
-        } @else if (operation) {
-          <app-policy-operations
-            [operation]="operation"
-            [details]="d"
-            [content]="c"
-            [refund]="refund()"
-          />
-        } @else {
-          @let scheduled =
-            s.status === 'CANCELLATION_SCHEDULED' && d.latestCancellation?.status === 'SCHEDULED';
-          @if (scheduled) {
-            <policy-heading
-              [title]="u.scheduled"
-              [lead]="u.scheduledLead | fill: { name: name, date: date }"
-            />
-            <policy-strip [policy]="s" [labels]="u" />
-          } @else {
-            <header class="mt-3 mb-8 flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h1 class="text-3xl font-bold tracking-tight">{{ s.businessName }}</h1>
-                <p class="mt-2 text-base text-muted">
-                  {{ x.policySubtitle | fill: { number: s.policyNumber } }} ·
-                  {{ c.common.businessType[s.businessType] }}
-                  <span
-                    class="chip ml-2 data-[state=ACTIVE]:bg-green-50 data-[state=ACTIVE]:text-green-800"
-                    [attr.data-state]="s.status"
-                    >{{ c.common.policyStatus[s.status] }}</span
-                  >
-                </p>
-              </div>
-              <div class="flex flex-wrap gap-3">
-                @if (s.status === 'ACTIVE' && !s.scheduledCancellationDate) {
-                  @if (can.endorsePolicy) {
-                    <a
-                      class="btn btn-primary px-5 py-3"
-                      [routerLink]="['/policies', s.policyId, 'endorse']"
-                      ><ng-container
-                        [ngTemplateOutlet]="icon"
-                        [ngTemplateOutletContext]="{ $implicit: icons.plus }"
-                      />{{ u.endorse }}</a
-                    >
-                  }
-                  @if (can.cancelPolicy) {
-                    <a
-                      class="btn border-ink px-5 py-3"
-                      [routerLink]="['/policies', s.policyId, 'cancel']"
-                      ><ng-container
-                        [ngTemplateOutlet]="icon"
-                        [ngTemplateOutletContext]="{ $implicit: icons.reset }"
-                      />{{ u.cancelPolicy }}</a
-                    >
-                  }
-                }
-              </div>
-            </header>
-          }
-          <div class="grid gap-5 lg:grid-cols-[minmax(0,1.75fr)_minmax(345px,1fr)]">
-            @if (scheduled) {
-              <div class="grid gap-4 xl:grid-cols-2">
-                <summary-card
-                  [heading]="x.policyOverview"
-                  [rows]="[
-                    [
-                      t.quote.insuredValue,
-                      s.currentInsuredValue ?? latest?.insuredValue | money: f,
-                    ],
-                    [
-                      t.policy.annualPremium,
-                      s.currentAnnualPremium ?? latest?.annualPremium | money: f,
-                    ],
-                    [
-                      u.cover,
-                      (s.coverageStartDate | day: f) + ' – ' + (s.coverageEndDate | day: f),
-                    ],
-                  ]"
-                />
-                <summary-card
-                  [heading]="u.scheduled"
-                  [hint]="u.scheduledHint | fill: { name: name }"
-                  [rows]="[
-                    [o.effectiveDate, date],
-                    [u.refund, refund() ? (refund() | money: f) : '—'],
-                  ]"
-                >
-                  @if (can.withdrawCancellation) {
-                    <a
-                      class="btn btn-primary w-full mt-2"
-                      [routerLink]="['/policies', id, 'withdraw']"
-                      >{{ u.withdraw }}</a
-                    >
-                  }
-                  <policy-note>{{ u.limit | fill: { date: date } }} </policy-note></summary-card
-                >
-              </div>
-              <div class="lg:row-span-2">
-                <summary-card
-                  [heading]="x.policyInformation"
-                  [rows]="[
-                    [u.insured, name],
-                    [u.product, u.property],
-                    [u.term, u.annual],
-                    [w.currency, s.currency],
-                  ]"
-                />
-                <summary-card class="mt-5" [heading]="x.versions" [hint]="x.versionsHint"
-                  ><button
-                    class="btn border-ink w-full"
-                    (click)="tab = 'history'; panel.scrollIntoView()"
-                  >
-                    {{ u.versions }}
-                  </button></summary-card
-                >
-              </div>
-            } @else {
-              <section class="card grid gap-5 p-5">
-                <div>
-                  <h2 class="text-xl font-semibold tracking-tight">{{ x.policyOverview }}</h2>
-                  <p class="text-muted">{{ u.overviewHint }}</p>
-                </div>
-                <ng-container
-                  [ngTemplateOutlet]="tiles"
-                  [ngTemplateOutletContext]="{
-                    $implicit: [
-                      [
-                        icons.shield,
-                        t.quote.insuredValue,
-                        s.currentInsuredValue ?? latest?.insuredValue | money: f,
-                      ],
-                      [
-                        icons.coins,
-                        t.policy.annualPremium,
-                        s.currentAnnualPremium ?? latest?.annualPremium | money: f,
-                      ],
-                      [icons.calendar, t.quote.start, s.coverageStartDate | day: f],
-                      [icons.calendar, w.end, s.coverageEndDate | day: f],
-                    ],
-                  }"
-                />
-              </section>
-              <section class="card p-5">
-                <h2 class="text-xl font-semibold tracking-tight">{{ x.policyInformation }}</h2>
-                <p class="mb-3 text-muted">{{ x.policyHint }}</p>
-                <ng-container
-                  [ngTemplateOutlet]="rows"
-                  [ngTemplateOutletContext]="{
-                    $implicit: [
-                      [
-                        icons[s.businessType],
-                        t.quote.businessType,
-                        c.common.businessType[s.businessType],
-                      ],
-                      [icons.coins, w.currency, s.currency],
-                      [icons.id, x.market, d.marketId + ' v' + d.marketVersion],
-                      [icons.file, t.policy.issued, s.issuedAt | day: f : 'time'],
-                    ],
-                  }"
-                />
-              </section>
-            }
-            <div #panel class="min-w-0" id="movements">
-              <div class="mb-5 flex overflow-auto border-b border-line">
-                @for (k of tabs; track k) {
-                  <button
-                    class="cursor-pointer border-b-[3px] px-4 py-3 text-base sm:px-6"
-                    [class.border-transparent]="tab !== k"
-                    [class.font-semibold]="tab === k"
-                    [class.text-muted]="tab !== k"
-                    [attr.aria-pressed]="tab === k"
-                    (click)="tab = k"
-                  >
-                    {{ u[k] }}
-                  </button>
-                }
-              </div>
-              @if (tab === 'movements') {
-                <app-policy-movements [policy]="s" [content]="c" />
-              } @else {
-                <section class="card p-5">
-                  <h2 class="mb-3 text-xl font-semibold">{{ u[tab] }}</h2>
-                  @if (tab === 'overview') {
-                    <ng-container
-                      [ngTemplateOutlet]="rows"
-                      [ngTemplateOutletContext]="{
-                        $implicit: [
-                          [icons.hash, t.policy.number, s.policyNumber],
-                          [icons.coins, x.netPremium, s.netPremium | money: f],
-                          [icons.file, t.form.reason, d.issueReason],
-                        ],
-                      }"
-                    />
-                    @if (can.readQuotes) {
-                      <a class="btn" [routerLink]="['/quotes', s.quoteId]">{{ t.policy.quote }}</a>
-                    }
-                  } @else {
-                    @for (v of d.versions; track v.versionNumber) {
-                      @if (tab === 'history' || v.versionNumber > 1) {
-                        <p class="border-t border-line py-3">
-                          @if (v.previousVersionNumber) {
-                            <a
-                              class="link"
-                              [routerLink]="['/policies', id, 'endorsements', v.versionNumber]"
-                              >{{ u.view }}</a
-                            >
-                            ·
-                          }
-                          <strong>{{ x.version | fill: { n: v.versionNumber } }}</strong> ·
-                          {{ v.effectiveDate | day: f }} · {{ v.reason }}
-                          @if (tab === 'endorsements' && d.versions[$index - 1]; as prev) {
-                            <br />{{ t.quote.insuredValue }} · {{ prev.insuredValue | money: f }} →
-                            {{ v.insuredValue | money: f }} <br />{{ t.policy.annualPremium }} ·
-                            {{ prev.annualPremium | money: f }} → {{ v.annualPremium | money: f }}
-                          } @else {
-                            <br />{{ v.insuredValue | money: f }} · {{ v.annualPremium | money: f }}
-                          }
-                        </p>
-                      }
-                    }
-                    @if (tab === 'endorsements' && d.versions.length < 2) {
-                      <p>{{ u.empty }}</p>
-                    }
-                    @if (tab === 'history' && d.latestCancellation; as cancel) {
-                      <p>
-                        {{ t.policy.cancellation }} · {{ cancel.effectiveDate | day: f }} ·
-                        {{ cancel.reason }}
-                      </p>
-                      @if (cancel.withdrawnAt) {
-                        <p>
-                          {{ t.operations.done.withdraw }}
-                          {{ cancel.withdrawnAt | day: f : 'time' }} · {{ cancel.withdrawalReason }}
-                        </p>
-                      }
-                    }
-                  }
-                </section>
               }
-            </div>
-            @if (!scheduled) {
-              <aside class="card p-5">
-                <h2 class="text-xl font-semibold tracking-tight">{{ x.versions }}</h2>
-                <p class="mb-4 text-muted">{{ x.versionsHint }}</p>
-                @for (v of d.versions; track v.versionNumber) {
-                  <div class="mt-3 rounded-lg border border-line px-4 py-3">
-                    <div class="flex flex-wrap justify-between gap-1">
-                      <strong>{{ x.version | fill: { n: v.versionNumber } }}</strong><span
-                        class="text-sm text-muted"
-                        >{{ x.effective | fill: { date: (v.effectiveDate | day: f) } }}</span
-                      >
-                    </div>
-                    <p class="my-1">
-                      {{ v.insuredValue | money: f }} · {{ v.annualPremium | money: f }}
-                    </p>
-                    <span class="text-sm text-muted">{{ u[versionStatus(s, v)] }}</span>
-                  </div>
-                }
-              </aside>
+              @if (can.cancelPolicy) {
+                <a
+                  class="btn border-ink px-5 py-3"
+                  [routerLink]="['/policies', s.policyId, 'cancel']"
+                  ><ng-container
+                    [ngTemplateOutlet]="icon"
+                    [ngTemplateOutletContext]="{ $implicit: icons.reset }"
+                  />{{ u.cancelPolicy }}</a
+                >
+              }
             }
           </div>
-        }
+        </header>
       }
+      <div class="grid gap-5 lg:grid-cols-[minmax(0,1.75fr)_minmax(345px,1fr)]">
+        @if (scheduled) {
+          <app-scheduled-cancellation-card
+            [content]="c"
+            [details]="d"
+            [refund]="store.refund()"
+            (history)="history.tab = 'history'; panel.scrollIntoView()"
+          />
+        } @else {
+          <app-policy-overview-card [content]="c" [details]="d" [tiles]="tiles" />
+          <app-policy-info-card [content]="c" [details]="d" [rows]="rows" />
+        }
+        <div #panel class="min-w-0" id="movements">
+          <app-policy-history-tabs [content]="c" [details]="d" [rows]="rows" #history />
+        </div>
+        @if (!scheduled) {
+          <app-policy-versions-card [content]="c" [details]="d" />
+        }
+      </div>
     }
   </div>
 }

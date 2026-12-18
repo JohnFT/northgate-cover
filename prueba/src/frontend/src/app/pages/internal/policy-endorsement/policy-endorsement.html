@@ -1,0 +1,109 @@
+@if (content(); as c) {
+  @let t = c.texts;
+
+  @let f = c.format;
+  <div class="mx-auto max-w-[1320px] [overflow-wrap:anywhere]">
+    @let u = t.screen;
+    <a class="link" [routerLink]="['/policies', store.id]">← {{ t.headings.policy }}</a>
+    <app-policy-load-status [content]="c" />
+    @if (store.details(); as d) {
+      @let s = d.summary;
+      @let o = t.operations;
+      @let name = s.businessName;
+
+      <page-header [title]="u.endorsement" [lead]="u.endorsementLead | fill: { name: name }" />
+      @if (store.entry(); as m) {
+        @let v = store.version(m.policyVersionNumber);
+        @let prev = store.version(v?.previousVersionNumber);
+        @let amount = (m.amount.amount > 0 ? '+' : '') + (m.amount | money: f);
+        @let effective = m.effectiveDate | day: f;
+        @let span = store.period(m.policyVersionNumber);
+        @let days = span ? (u.span | fill: { n: span.remainingDays, total: span.termDays }) : '';
+        @if (v && prev) {
+          <result-banner
+            [heading]="u.detailsFor | fill: { name: name }"
+            [message]="u.policy + ' · ' + s.policyNumber"
+            ><status-chip [label]="u.applied"
+          /></result-banner>
+          <div class="grid gap-5 lg:grid-cols-[3fr_2fr] items-start">
+            <div class="grid gap-5 min-w-0">
+              <summary-card [heading]="u.comparison" [hint]="u.compareHint">
+                <div class="overflow-auto">
+                  <table class="w-full text-right">
+                    <thead>
+                      <tr>
+                        <th class="text-left">{{ u.field }}</th>
+                        <th>{{ u.before }}</th>
+                        <th>{{ u.after }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (
+                        row of [
+                          [
+                            t.quote.insuredValue,
+                            prev.insuredValue | money: f,
+                            v.insuredValue | money: f,
+                          ],
+                          [
+                            t.policy.annualPremium,
+                            prev.annualPremium | money: f,
+                            v.annualPremium | money: f,
+                          ],
+                        ];
+                        track $index
+                      ) {
+                        <tr class="border-t border-line">
+                          <th class="text-left py-3">{{ row[0] }}</th>
+                          <td>{{ row[1] }}</td>
+                          <td>{{ row[2] }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div></summary-card
+              >
+              <summary-card
+                [heading]="u.endorseInfo"
+                [hint]="u.infoHint"
+                [left]="true"
+                [rows]="[
+                  [t.form.reason, v.reason],
+                  [u.version, v.versionNumber],
+                ]"
+              />
+            </div>
+            <summary-card
+              [heading]="u.adjustment"
+              [hint]="u.adjustHint"
+              [rows]="
+                days
+                  ? [
+                      [o.effectiveDate, effective],
+                      [u.remainingDays, days],
+                    ]
+                  : [[o.effectiveDate, effective]]
+              "
+            >
+              <div
+                class="flex justify-between items-center gap-2 border-t border-line pt-4 font-bold"
+              >
+                {{ u.adjustment
+                }}<strong class="bg-soft p-3 rounded-lg text-2xl">{{ amount }}</strong>
+              </div></summary-card
+            >
+          </div>
+        } @else {
+          <p role="alert">{{ t.failed }}</p>
+        }
+        <footer class="mt-6 border-t border-line pt-5 text-right">
+          <a class="btn btn-primary border-ink px-6 py-3" [routerLink]="['/policies', store.id]">{{
+            u.backPolicy
+          }}</a>
+        </footer>
+      } @else if (!store.ledgerFailed()) {
+        <div class="skeleton"></div>
+      }
+    }
+  </div>
+}

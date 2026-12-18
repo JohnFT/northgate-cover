@@ -1,0 +1,22 @@
+@let c = content();
+@let t = c.texts;
+@let w = t.wizard;
+@let x = t.detail;
+@let f = c.format;
+@let d = details();
+@let s = d.summary;
+<section class="card p-5">
+  <h2 class="text-xl font-semibold tracking-tight">{{ x.policyInformation }}</h2>
+  <p class="mb-3 text-muted">{{ x.policyHint }}</p>
+  <ng-container
+    [ngTemplateOutlet]="rows()"
+    [ngTemplateOutletContext]="{
+      $implicit: [
+        [icons[s.businessType], t.quote.businessType, c.common.businessType[s.businessType]],
+        [icons.coins, w.currency, s.currency],
+        [icons.id, x.market, d.marketId + ' v' + d.marketVersion],
+        [icons.file, t.policy.issued, s.issuedAt | day: f : 'time'],
+      ],
+    }"
+  />
+</section>

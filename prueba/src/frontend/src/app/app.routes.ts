@@ -67,9 +67,9 @@ export const routes: Routes = [
         data: {
           breadcrumb: ['policies', 'policy', 'endorse'],
           permissions: ['POLICY_READ', 'POLICY_ENDORSE'],
-          operation: 'endorse',
         },
-        loadComponent: () => import('./pages/internal/policy/policy').then((m) => m.Policy),
+        loadComponent: () =>
+          import('./pages/internal/policy-endorse/policy-endorse').then((m) => m.PolicyEndorse),
       },
       {
         path: 'policies/:id/cancel',
@@ -77,9 +77,9 @@ export const routes: Routes = [
         data: {
           breadcrumb: ['policies', 'policy', 'cancel'],
           permissions: ['POLICY_READ', 'POLICY_CANCEL'],
-          operation: 'cancel',
         },
-        loadComponent: () => import('./pages/internal/policy/policy').then((m) => m.Policy),
+        loadComponent: () =>
+          import('./pages/internal/policy-cancel/policy-cancel').then((m) => m.PolicyCancel),
       },
       {
         path: 'policies/:id/withdraw',
@@ -87,9 +87,9 @@ export const routes: Routes = [
         data: {
           breadcrumb: ['policies', 'policy', 'withdraw'],
           permissions: ['POLICY_READ', 'POLICY_WITHDRAW_CANCELLATION'],
-          operation: 'withdraw',
         },
-        loadComponent: () => import('./pages/internal/policy/policy').then((m) => m.Policy),
+        loadComponent: () =>
+          import('./pages/internal/policy-withdraw/policy-withdraw').then((m) => m.PolicyWithdraw),
       },
       {
         path: 'policies/:id/endorsements/:version',
@@ -97,9 +97,11 @@ export const routes: Routes = [
         data: {
           breadcrumb: ['policies', 'policy', 'endorsement'],
           permissions: ['POLICY_READ'],
-          detail: 'endorsement',
         },
-        loadComponent: () => import('./pages/internal/policy/policy').then((m) => m.Policy),
+        loadComponent: () =>
+          import('./pages/internal/policy-endorsement/policy-endorsement').then(
+            (m) => m.PolicyEndorsement,
+          ),
       },
       {
         path: 'policies/:id/movements/:movementId',
@@ -107,9 +109,9 @@ export const routes: Routes = [
         data: {
           breadcrumb: ['policies', 'policy', 'movement'],
           permissions: ['POLICY_READ'],
-          detail: 'movement',
         },
-        loadComponent: () => import('./pages/internal/policy/policy').then((m) => m.Policy),
+        loadComponent: () =>
+          import('./pages/internal/policy-movement/policy-movement').then((m) => m.PolicyMovement),
       },
       {
         path: 'policies/:id',

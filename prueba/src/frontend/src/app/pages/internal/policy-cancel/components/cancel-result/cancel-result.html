@@ -1,0 +1,50 @@
+@let c = content();
+@let t = c.texts;
+@let o = t.operations;
+@let f = c.format;
+@let d = details();
+@let s = d.summary;
+
+@if (cmd().done(); as accepted) {
+  @let r = accepted.result;
+  @let fresh = cmd().refreshed();
+  @if ('refund' in r) {
+    <section class="card my-5 grid gap-4 p-6" role="status">
+      <h2 class="text-2xl font-bold">
+        {{
+          o.done.cancel
+            | fill
+              : {
+                  date: ('effectiveDate' in r ? r.effectiveDate : null) | day: f,
+                }
+        }}
+      </h2>
+      <p>
+        {{ o.refund }} ·
+        <strong>{{ { amount: r.refund, currency: r.currency } | money: f }}</strong>
+      </p>
+      <div class="flex flex-wrap gap-3">
+        @if (!fresh) {
+          <button class="btn" disabled>{{ o.updating }}</button>
+          @if (!cmd().syncing()) {
+            <button class="btn" (click)="retry.emit(r.aggregateVersion)">
+              {{ c.common.actions.retry }}
+            </button>
+          }
+        } @else {
+          <a class="btn btn-primary" [routerLink]="['/policies', s.policyId]">{{ o.viewPolicy }}</a>
+          <a class="btn" [routerLink]="['/policies', s.policyId]" fragment="movements">{{
+            o.viewMovements
+          }}</a>
+          @if (
+            c.permissions.withdrawCancellation && fresh.summary.status === 'CANCELLATION_SCHEDULED'
+          ) {
+            <a class="btn" [routerLink]="['/policies', s.policyId, 'withdraw']">{{
+              o.tabs.withdraw
+            }}</a>
+          }
+        }
+      </div>
+    </section>
+  }
+}

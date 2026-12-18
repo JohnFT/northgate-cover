@@ -1,0 +1,69 @@
+@let c = content();
+@let t = c.texts;
+@let u = t.screen;
+@let o = t.operations;
+@let f = c.format;
+@let d = details();
+@let s = d.summary;
+@let name = s.businessName;
+@if (cmd().done(); as accepted) {
+  @let r = accepted.result;
+  @let fresh = cmd().refreshed();
+  <page-header [title]="u.result" [lead]="u.resultLead | fill: { name: name }" />
+  <result-banner [heading]="u.created" [message]="u.success | fill: { name: name }" />
+  <div class="grid gap-5 lg:grid-cols-[3fr_2fr]">
+    @if ('policyVersionNumber' in r && accepted.comparison; as v) {
+      <summary-card
+        [heading]="u.summary"
+        [hint]="u.summaryHint"
+        [left]="true"
+        [rows]="[
+          [u.policy, s.policyNumber],
+          [o.effectiveDate, r.effectiveDate | day: f],
+          [t.form.reason, accepted.reason],
+          [u.version, r.policyVersionNumber],
+        ]"
+      />
+      <summary-card
+        [heading]="u.adjustment"
+        [hint]="u.adjustHint"
+        [rows]="[
+          [u.previous, { amount: v.currentAnnualPremium, currency: r.currency } | money: f],
+          [u.newPremium, { amount: r.annualPremium, currency: r.currency } | money: f],
+          [u.remainingDays, u.span | fill: { n: v.remainingDays, total: v.termDays }],
+        ]"
+      >
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-soft p-4 text-xl font-bold"
+        >
+          {{ u.netAdjustment
+          }}<strong class="text-2xl"
+            >{{ r.financialImpact > 0 ? '+' : ''
+            }}{{ { amount: r.financialImpact, currency: r.currency } | money: f }}</strong
+          >
+        </div></summary-card
+      >
+    }
+  </div>
+  <footer class="flex flex-wrap justify-end gap-4 mt-8 border-t border-line pt-6">
+    @if (!fresh) {
+      <button disabled class="btn">{{ o.updating }}</button>
+      @if (!cmd().syncing()) {
+        <button class="btn" (click)="retry.emit(r.aggregateVersion)">
+          {{ c.common.actions.retry }}
+        </button>
+      }
+    } @else {
+      @if ('policyVersionNumber' in r) {
+        <a
+          class="btn border-ink px-6 py-3"
+          [routerLink]="['/policies', s.policyId, 'endorsements', r.policyVersionNumber]"
+          >{{ u.view }}</a
+        >
+      }
+      <a class="btn btn-primary px-6 py-3" [routerLink]="['/policies', s.policyId]">{{
+        u.backPolicy
+      }}</a>
+    }
+  </footer>
+}

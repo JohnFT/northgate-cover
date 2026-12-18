@@ -1,0 +1,82 @@
+@let c = content();
+@let t = c.texts;
+@let x = t.detail;
+@let u = t.screen;
+@let can = c.permissions;
+@let f = c.format;
+@let d = details();
+@let s = d.summary;
+@let id = s.policyId;
+<div class="mb-5 flex overflow-auto border-b border-line">
+  @for (k of tabs; track k) {
+    <button
+      class="cursor-pointer border-b-[3px] px-4 py-3 text-base sm:px-6"
+      [class.border-transparent]="tab !== k"
+      [class.font-semibold]="tab === k"
+      [class.text-muted]="tab !== k"
+      [attr.aria-pressed]="tab === k"
+      (click)="tab = k"
+    >
+      {{ u[k] }}
+    </button>
+  }
+</div>
+@if (tab === 'movements') {
+  <app-policy-movements [policy]="s" [content]="c" />
+} @else {
+  <section class="card p-5">
+    <h2 class="mb-3 text-xl font-semibold">{{ u[tab] }}</h2>
+    @if (tab === 'overview') {
+      <ng-container
+        [ngTemplateOutlet]="rows()"
+        [ngTemplateOutletContext]="{
+          $implicit: [
+            [icons.hash, t.policy.number, s.policyNumber],
+            [icons.coins, x.netPremium, s.netPremium | money: f],
+            [icons.file, t.form.reason, d.issueReason],
+          ],
+        }"
+      />
+      @if (can.readQuotes) {
+        <a class="btn" [routerLink]="['/quotes', s.quoteId]">{{ t.policy.quote }}</a>
+      }
+    } @else {
+      @for (v of d.versions; track v.versionNumber) {
+        @if (tab === 'history' || v.versionNumber > 1) {
+          <p class="border-t border-line py-3">
+            @if (v.previousVersionNumber) {
+              <a class="link" [routerLink]="['/policies', id, 'endorsements', v.versionNumber]">{{
+                u.view
+              }}</a>
+              ·
+            }
+            <strong>{{ x.version | fill: { n: v.versionNumber } }}</strong> ·
+            {{ v.effectiveDate | day: f }} · {{ v.reason }}
+            @if (tab === 'endorsements' && d.versions[$index - 1]; as prev) {
+              <br />{{ t.quote.insuredValue }} · {{ prev.insuredValue | money: f }} →
+              {{ v.insuredValue | money: f }} <br />{{ t.policy.annualPremium }} ·
+              {{ prev.annualPremium | money: f }} → {{ v.annualPremium | money: f }}
+            } @else {
+              <br />{{ v.insuredValue | money: f }} · {{ v.annualPremium | money: f }}
+            }
+          </p>
+        }
+      }
+      @if (tab === 'endorsements' && d.versions.length < 2) {
+        <p>{{ u.empty }}</p>
+      }
+      @if (tab === 'history' && d.latestCancellation; as cancel) {
+        <p>
+          {{ t.policy.cancellation }} · {{ cancel.effectiveDate | day: f }} ·
+          {{ cancel.reason }}
+        </p>
+        @if (cancel.withdrawnAt) {
+          <p>
+            {{ t.operations.done.withdraw }}
+            {{ cancel.withdrawnAt | day: f : 'time' }} · {{ cancel.withdrawalReason }}
+          </p>
+        }
+      }
+    }
+  </section>
+}
