@@ -86,9 +86,23 @@ export const sharedComponents = {
         title: { type: 'string' },
         status: { type: 'integer' },
         detail: { type: 'string' },
+        instance: { type: 'string' },
         code: { type: 'string', example: 'AUTHENTICATION_FAILED' },
         correlationId: { type: 'string', format: 'uuid' },
         timestamp: { type: 'string', format: 'date-time' },
+        errors: {
+          type: 'array',
+          description: 'Invalid fields (VALIDATION_ERROR only).',
+          items: {
+            type: 'object',
+            required: ['field', 'code', 'message'],
+            properties: {
+              field: { type: 'string', example: 'insuredValue' },
+              code: { type: 'string' },
+              message: { type: 'string' },
+            },
+          },
+        },
       },
     },
   },

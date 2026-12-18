@@ -153,6 +153,26 @@ describe('BFF quotes (/api/quotes)', () => {
     expect(backend.requests).toHaveLength(0);
   });
 
+  it('reports invalid fields in the backend Problem Details shape (errors[])', async () => {
+    const browser = await signedIn();
+    const response = await command(browser, '/api/quotes', { ...newQuote, businessType: 'CASINO' });
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get('content-type')).toContain('application/problem+json');
+    const problem = await response.json();
+    expect(problem).toMatchObject({
+      type: 'urn:northgate:error:validation-error',
+      title: 'Bad Request',
+      status: 400,
+      instance: '/api/quotes',
+      code: 'VALIDATION_ERROR',
+    });
+    expect(problem.detail).toContain('businessType');
+    expect(problem.errors).toEqual([
+      expect.objectContaining({ field: 'businessType', code: expect.any(String) }),
+    ]);
+  });
+
   it('gets a quote, and passes the backend 404 Problem Details through', async () => {
     const quote = backend.addQuote();
     const browser = await signedIn();
