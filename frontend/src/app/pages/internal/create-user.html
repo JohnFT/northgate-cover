@@ -35,10 +35,13 @@
         <section class="card p-5">
           <h2 class="text-base font-semibold tracking-tight">{{ t.details.heading }}</h2>
           <p class="mt-1 mb-4 text-[13px] text-muted">{{ t.details.intro }}</p>
+          <p class="text-xs text-muted mb-3">{{ c.common.requiredFields }}</p>
           <div class="grid gap-4 sm:grid-cols-2">
             <label class="field"
-              >{{ t.details.firstName
-              }}<input
+              ><span
+                >{{ t.details.firstName }}
+                <span aria-hidden="true" class="text-destructive">*</span></span
+              ><input
                 class="input"
                 name="firstName"
                 required
@@ -48,8 +51,10 @@
                 (input)="set('firstName', $event)"
             /></label>
             <label class="field"
-              >{{ t.details.lastName
-              }}<input
+              ><span
+                >{{ t.details.lastName }}
+                <span aria-hidden="true" class="text-destructive">*</span></span
+              ><input
                 class="input"
                 name="lastName"
                 required
@@ -59,8 +64,10 @@
                 (input)="set('lastName', $event)"
             /></label>
             <label class="field"
-              >{{ t.details.username
-              }}<input
+              ><span
+                >{{ t.details.username }}
+                <span aria-hidden="true" class="text-destructive">*</span></span
+              ><input
                 class="input"
                 name="username"
                 required
@@ -75,8 +82,10 @@
               }}</small></label
             >
             <label class="field"
-              >{{ t.details.email
-              }}<input
+              ><span
+                >{{ t.details.email }}
+                <span aria-hidden="true" class="text-destructive">*</span></span
+              ><input
                 class="input"
                 name="email"
                 type="email"
@@ -91,8 +100,10 @@
               }}</small></label
             >
             <label class="field"
-              >{{ t.details.idType
-              }}<select class="input" name="idType" (change)="chooseType($event)">
+              ><span
+                >{{ t.details.idType }}
+                <span aria-hidden="true" class="text-destructive">*</span></span
+              ><select required class="input" name="idType" (change)="chooseType($event)">
                 @for (type of documentTypes; track type) {
                   <option [value]="type" [selected]="idType() === type">
                     {{ t.details.idTypes[type] }}
@@ -101,8 +112,10 @@
               </select></label
             >
             <label class="field"
-              >{{ t.details.idNumber
-              }}<input
+              ><span
+                >{{ t.details.idNumber }}
+                <span aria-hidden="true" class="text-destructive">*</span></span
+              ><input
                 class="input"
                 name="idNumber"
                 required
@@ -120,7 +133,9 @@
           <span class="chip float-right">{{
             t.roles.effective | fill: { count: effective().size, total: total }
           }}</span>
-          <h2 class="text-base font-semibold tracking-tight">{{ t.roles.heading }}</h2>
+          <h2 id="role-heading" class="text-base font-semibold tracking-tight">
+            {{ t.roles.heading }} <span aria-hidden="true" class="text-destructive">*</span>
+          </h2>
           <p class="mt-1 mb-4 text-[13px] text-muted">{{ t.roles.intro }}</p>
           @if (catalog.isError()) {
             <p role="alert" class="alert mb-4 flex items-center gap-3">
@@ -130,13 +145,19 @@
               </button>
             </p>
           } @else if (catalog.data(); as catalogRoles) {
-            <div class="mb-5 grid gap-3 sm:grid-cols-3">
+            <div
+              role="radiogroup"
+              aria-labelledby="role-heading"
+              aria-required="true"
+              class="mb-5 grid gap-3 sm:grid-cols-3"
+            >
               @for (item of catalogRoles; track item.role) {
                 <label
                   class="flex cursor-pointer flex-col gap-1 rounded-lg border border-line p-3 text-[13px] font-medium has-checked:border-ink has-checked:bg-soft"
                   ><span class="flex items-center gap-2"
                     ><input
                       type="radio"
+                      required
                       name="role"
                       class="accent-ink"
                       [value]="item.role"

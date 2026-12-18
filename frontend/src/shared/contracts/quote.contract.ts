@@ -17,6 +17,8 @@ export type QuoteReviewStatus = (typeof QUOTE_REVIEW_STATUSES)[number];
  * projectedAggregateVersion with the aggregateVersion the command returned.
  */
 export interface QuoteView {
+  readonly businessIdType: BusinessIdType | null;
+  readonly businessIdNumber: string | null;
   readonly quoteId: string;
   readonly businessName: string;
   readonly businessType: BusinessType;
@@ -40,6 +42,7 @@ export interface QuoteView {
 
 /** Query of GET /api/quotes. Every field is optional. */
 export interface QuoteSearchQuery {
+  readonly businessIdNumber?: string;
   readonly readyToIssue?: boolean;
   readonly status?: QuoteStatus;
   readonly reviewStatus?: QuoteReviewStatus;
@@ -53,6 +56,9 @@ export interface QuoteSearchQuery {
 
 /** Body of POST /api/quotes. */
 export interface CreateQuoteRequest {
+  readonly businessIdType: BusinessIdType;
+  readonly businessIdNumber: string;
+  readonly currency?: string;
   readonly businessName: string;
   readonly businessType: BusinessType;
   readonly insuredValue: number;
@@ -78,4 +84,68 @@ export interface QuoteCommandResult {
 export interface PolicyIssuedResult {
   readonly policyId: string;
   readonly aggregateVersion: number;
+}
+
+export const BUSINESS_ID_TYPES = ['NIT', 'VAT', 'EIN', 'OTHER'] as const;
+export type BusinessIdType = (typeof BUSINESS_ID_TYPES)[number];
+
+export interface QuoteMarket extends Omit<QuoteSimulation, 'options'> {
+  readonly rates: Record<BusinessType, number>;
+}
+export interface QuoteMarkets {
+  readonly defaultCurrency: string;
+  readonly markets: QuoteMarket[];
+}
+
+export function normalizedBusinessId(type: BusinessIdType, number: string): string | null {
+  switch (type) {
+    case 'NIT': {
+      if (!/^[0-9]{8,10}-?[0-9]$/.test(number)) return null;
+      const digits = number.replace('-', '');
+      const base = digits.slice(0, -1);
+      const weights = [3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71];
+      const r = [...base].reverse().reduce((sum, n, i) => sum + Number(n) * weights[i], 0) % 11;
+      const check = r > 1 ? 11 - r : r;
+      return Number(digits.at(-1)) === check ? base + '-' + check : null;
+    }
+    case 'VAT':
+      return /^[A-Za-z]{2}[A-Za-z0-9]{2,13}$/.test(number) ? number.toUpperCase() : null;
+    case 'EIN':
+      return /^[0-9]{2}-?[0-9]{7}$/.test(number)
+        ? number.slice(0, 2) + '-' + number.replace('-', '').slice(2)
+        : null;
+    case 'OTHER':
+      return /^[A-Za-z0-9-]{3,20}$/.test(number) ? number : null;
+  }
+}
+
+export interface QuoteSimulationRequest {
+  readonly currency?: string;
+  readonly businessType: BusinessType;
+  readonly insuredValues: number[];
+}
+
+export interface QuoteSimulationOption {
+  readonly insuredValue: number;
+  readonly basePremium: number;
+  readonly riskLoading: number;
+  readonly minimumPremiumAdjustment: number;
+  readonly annualPremium: number;
+  readonly riskLoadingApplied: boolean;
+  readonly manualReviewRequired: boolean;
+}
+
+export interface QuoteSimulation {
+  readonly marketId: string;
+  readonly marketVersion: number;
+  readonly currency: string;
+  readonly minimumInsuredValue: number;
+  readonly maximumInsuredValue: number;
+  readonly minimumPremium: number;
+  readonly riskLoadingThreshold: number;
+  readonly riskLoadingFactor: number;
+  readonly manualReviewThreshold: number;
+  readonly startDateWindowDays: number;
+  readonly coverageMonths: number;
+  readonly options: QuoteSimulationOption[];
 }

@@ -12,6 +12,8 @@ import java.util.UUID;
 public record QuoteSummaryEntity(
         UUID quoteId,
         String businessName,
+        String businessIdType,
+        String businessIdNumber,
         String businessType,
         BigDecimal insuredValue,
         BigDecimal annualPremium,

@@ -30,14 +30,14 @@ public class QuoteReadModelRepositoryAdapter
         implements QuoteProjectionRepositoryInterface, QuoteQueryRepositoryInterface {
 
     private static final String COLUMNS = """
-            quote_id, business_name, business_type, insured_value, annual_premium,
+            quote_id, business_name, business_id_type, business_id_number, business_type, insured_value, annual_premium,
             currency, start_date, created_at, expires_at, lifecycle_status,
             review_status, reviewed_at, market_id, market_version, policy_id,
             issued_at, aggregate_version, last_event_id, projected_at
             """;
 
     private static final String INSERT = "INSERT INTO read_model.quote_summary (" + COLUMNS + """
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (quote_id) DO NOTHING
             """;
 
@@ -89,6 +89,7 @@ public class QuoteReadModelRepositoryAdapter
                 INSERT,
                 entity.quoteId(),
                 entity.businessName(),
+                entity.businessIdType(), entity.businessIdNumber(),
                 entity.businessType(),
                 entity.insuredValue(),
                 entity.annualPremium(),
@@ -195,6 +196,10 @@ public class QuoteReadModelRepositoryAdapter
             parameters.addValue("businessType", criteria.businessType());
         }
 
+        if (criteria.businessIdNumber() != null) {
+            where.append(" AND business_id_number = :businessIdNumber");
+            parameters.addValue("businessIdNumber", criteria.businessIdNumber());
+        }
         if (criteria.businessNamePrefix() != null) {
             where.append(" AND LOWER(business_name) LIKE LOWER(:namePrefix) ESCAPE '\\'");
             parameters.addValue("namePrefix", likePrefix(criteria.businessNamePrefix()));

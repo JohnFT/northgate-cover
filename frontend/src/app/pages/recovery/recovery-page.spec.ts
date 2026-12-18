@@ -20,6 +20,7 @@ describe('Forgot password page', () => {
     const harness = await RouterTestingHarness.create('/forgot-password');
     await settle(harness);
     const page = harness.routeNativeElement!;
+    expect(page.querySelector('label .text-destructive')?.textContent).toBe('*');
     const form = page.querySelector('form')!;
     const submit = () => form.dispatchEvent(new Event('submit', { cancelable: true }));
     const fill = (value: string) => {

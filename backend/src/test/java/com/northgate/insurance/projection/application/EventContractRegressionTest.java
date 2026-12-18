@@ -7,6 +7,9 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+
+import com.northgate.insurance.projection.internal.application.models.payloads.QuoteCreatedPayload;
 
 import com.northgate.insurance.projection.support.IntegrationEventFixtures.PolicyStream;
 import com.northgate.insurance.projection.support.IntegrationEventFixtures.QuoteStream;
@@ -32,6 +35,16 @@ class EventContractRegressionTest {
         assertThat(created.aggregateType()).isEqualTo("QUOTE");
         assertThat(created.schemaVersion()).isEqualTo(2);
         assertThat(created.versionEventCount()).isEqualTo(1);
+    }
+
+    @Test
+    void readsLegacyQuoteCreatedWithoutIdentification() {
+        var legacy = new QuoteStream().created(AT, AT.plusSeconds(86_400), ReviewStatus.PENDING, "Legacy Cafe");
+        assertThat(legacy.payload()).doesNotContain("businessIdType", "businessIdNumber");
+        var payload = JsonMapper.builder().build().readValue(legacy.payload(), QuoteCreatedPayload.class);
+        assertThat(payload.businessName()).isEqualTo("Legacy Cafe");
+        assertThat(payload.businessIdType()).isNull();
+        assertThat(payload.businessIdNumber()).isNull();
     }
 
     @Test

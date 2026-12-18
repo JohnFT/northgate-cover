@@ -73,6 +73,7 @@ describe('Change password page', () => {
     const harness = await RouterTestingHarness.create('/change-password');
     await settle(harness);
     const page = harness.routeNativeElement!;
+    expect(page.querySelector('label .text-destructive')?.textContent).toBe('*');
     const fill = (field: string, value: string) => {
       const input = page.querySelector<HTMLInputElement>(`[formControlName="${field}"]`)!;
       input.value = value;

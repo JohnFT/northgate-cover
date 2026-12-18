@@ -5,6 +5,7 @@ import java.util.Objects;
 
 import com.northgate.insurance.quotation.internal.adapter.out.persistence.entities.QuoteEntity;
 import com.northgate.insurance.quotation.internal.domain.aggregates.Quote;
+import com.northgate.insurance.quotation.internal.domain.valueobject.BusinessIdentification;
 import com.northgate.insurance.quotation.internal.domain.valueobject.BusinessInformation;
 import com.northgate.insurance.quotation.internal.domain.valueobject.QuoteId;
 import com.northgate.insurance.quotation.internal.domain.valueobject.QuoteValidity;
@@ -34,7 +35,7 @@ public class QuoteMapper {
             throw new IllegalArgumentException("Quote currency does not match market configuration.");
         }
 
-        var businessInfomation = new BusinessInformation(entity.getBusinessName(), entity.getBusinessType());
+        var businessInfomation = new BusinessInformation(entity.getBusinessName(), entity.getBusinessType(), entity.identification());
 
         var insuredValue = InsuredValue.of(entity.getInsuredValue(), currency);
 
@@ -57,7 +58,7 @@ public class QuoteMapper {
 
         return new QuoteEntity(
                 quote.getId().value(),
-                businessInformation.name(),
+                businessInformation.name(), businessInformation.identification(),
                 businessInformation.businessType(),
                 quote.getInsuredValue().amount(),
                 quote.getAnnualPremium().amount(),

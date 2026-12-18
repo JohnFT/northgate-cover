@@ -17,6 +17,8 @@ const ALL_PERMISSIONS = [
 
 const newQuote = {
   businessName: 'Trattoria Roma',
+  businessIdType: 'VAT',
+  businessIdNumber: 'ES1234',
   businessType: 'RESTAURANT',
   insuredValue: 250000,
   startDate: '2027-01-01',
@@ -45,6 +47,28 @@ describe('BFF quotes (/api/quotes)', () => {
     expect((await browser.login()).status).toBe(200);
     return browser;
   }
+
+  it('reads markets with create permission', async () => {
+    const browser = await signedIn();
+    const response = await browser.request('GET', '/api/quotes/markets');
+    expect(response.status).toBe(200);
+    expect(backend.requests.at(-1)?.path).toBe('/api/quotes/markets');
+  });
+  it('validates and forwards simulations without a command key', async () => {
+    const browser = await signedIn();
+    const path = '/api/quotes/simulations';
+    const body = { businessType: 'OFFICE', insuredValues: [10000] };
+    for (const insuredValues of [[], [0], [-1], ['10000'], Array(21).fill(10000)]) {
+      expect((await browser.request('POST', path, { ...body, insuredValues })).status).toBe(400);
+    }
+    expect(backend.requests).toHaveLength(0);
+    const response = await browser.request('POST', path, body);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ...body, marketId: 'TEST' });
+    expect(backend.requests[0].headers.idempotencyKey).toBeUndefined();
+    backend.permissions = ['QUOTE_READ'];
+    expect((await (await signedIn()).request('POST', path, body)).status).toBe(403);
+  });
 
   it('preloads only authorized quotations for SSR without serializing session secrets', async () => {
     backend.addQuote();

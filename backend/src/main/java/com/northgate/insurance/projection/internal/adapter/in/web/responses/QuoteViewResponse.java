@@ -13,6 +13,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record QuoteViewResponse(
         @Schema(example = "3f1d8f9c-6a51-4f7e-9a0b-2c5e1d7a9b10") UUID quoteId,
         @Schema(example = "Trattoria Roma") String businessName,
+        @Schema(nullable = true, allowableValues = { "NIT", "VAT", "EIN", "OTHER" }) String businessIdType,
+        @Schema(nullable = true, maxLength = 20) String businessIdNumber,
         @Schema(example = "RESTAURANT", allowableValues = { "OFFICE", "RETAIL_SHOP", "RESTAURANT", "WORKSHOP" })
         String businessType,
         MoneyResponse insuredValue,
@@ -39,6 +41,7 @@ public record QuoteViewResponse(
         return new QuoteViewResponse(
                 view.quoteId(),
                 view.businessName(),
+                view.businessIdType(), view.businessIdNumber(),
                 view.businessType(),
                 MoneyResponse.of(view.insuredValue()),
                 MoneyResponse.of(view.annualPremium()),

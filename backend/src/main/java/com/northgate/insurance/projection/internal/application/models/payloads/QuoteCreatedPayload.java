@@ -12,6 +12,8 @@ import com.northgate.insurance.projection.internal.application.models.quote.Quot
 /** {@code quote.quote.created}, schema version 1. */
 public record QuoteCreatedPayload(
         String businessName,
+        String businessIdType,
+        String businessIdNumber,
         String businessType,
         BigDecimal insuredValue,
         BigDecimal annualPremium,

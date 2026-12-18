@@ -297,6 +297,7 @@ class OutboxPublicationIntegrationTest extends ApplicationIntegrationTest {
         String agent = api.login(TestUsers.create(context, Role.AGENT)).accessToken();
 
         var created = api.command(agent, "/api/quotes", Map.of(
+                "businessIdType", "VAT", "businessIdNumber", "ES1234",
                 "businessName", "Outbox Bakery",
                 "businessType", "RETAIL_SHOP",
                 "insuredValue", new BigDecimal("50000"),

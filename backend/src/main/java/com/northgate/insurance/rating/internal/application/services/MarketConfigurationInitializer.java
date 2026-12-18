@@ -5,6 +5,7 @@ import java.util.Objects;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.northgate.insurance.rating.api.interfaces.MarketConfigurationProviderInterface;
+import com.northgate.insurance.rating.api.models.MarketConfiguration;
 import com.northgate.insurance.rating.internal.application.exceptions.MarketConfigurationConflictException;
 import com.northgate.insurance.rating.internal.application.ports.MarketConfigurationRepositoryInterface;
 import com.northgate.insurance.rating.internal.domain.services.MarketConfigurationComparator;
@@ -12,23 +13,26 @@ import com.northgate.insurance.rating.internal.domain.services.MarketConfigurati
 public class MarketConfigurationInitializer {
 
     private final MarketConfigurationProviderInterface provider;
-    private final MarketConfigurationRepositoryInterface repostory;
+    private final MarketConfigurationRepositoryInterface repository;
     private final MarketConfigurationComparator comparator;
 
     public MarketConfigurationInitializer(MarketConfigurationProviderInterface provider,
-            MarketConfigurationRepositoryInterface repostory, MarketConfigurationComparator comparator) {
+            MarketConfigurationRepositoryInterface repository, MarketConfigurationComparator comparator) {
         this.provider = Objects.requireNonNull(provider);
-        this.repostory = Objects.requireNonNull(repostory);
+        this.repository = Objects.requireNonNull(repository);
         this.comparator = Objects.requireNonNull(comparator);
     }
 
     @Transactional
     public void initialize() {
-        var currentConfiguration = provider.getConfiguration();
-        var existingConfiguration = repostory.findById(currentConfiguration.id());
+        provider.availableConfigurations().forEach(this::register);
+    }
+
+    private void register(MarketConfiguration currentConfiguration) {
+        var existingConfiguration = repository.findById(currentConfiguration.id());
 
         if (existingConfiguration.isEmpty()) {
-            repostory.append(currentConfiguration);
+            repository.append(currentConfiguration);
             return;
         }
 

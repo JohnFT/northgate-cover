@@ -1,24 +1,25 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../core/auth/auth.service';
-import { BUSINESS_TYPES, type BusinessType } from '@shared/contracts/common.contract';
 import type { PolicyDetails } from '@shared/contracts/policy.contract';
 import type {
+  QuoteCommandResult,
   QuoteView,
   PolicyIssuedResult,
-  QuoteCommandResult,
 } from '@shared/contracts/quote.contract';
 import { FORMAT_PIPES } from '../../core/content/format.pipes';
+import { ICONS } from './icons';
 import { injectPageContent } from '../../core/content/page-content';
 import { initialData } from './render-data';
 import { ProjectionTracker } from './projection-tracker';
 
 @Component({
   selector: 'app-record',
-  imports: [FormsModule, RouterLink, ...FORMAT_PIPES],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, ...FORMAT_PIPES],
   templateUrl: './record.html',
 })
 export class RecordPage {
@@ -28,11 +29,9 @@ export class RecordPage {
   private readonly router = inject(Router);
   private readonly tracker = inject(ProjectionTracker);
   private readonly destroy = inject(DestroyRef);
-  protected readonly create = this.route.data['create'] === true;
   protected readonly policy = this.route.data['policy'] === true;
-  protected readonly kind = this.create ? 'create' : this.policy ? 'policy' : 'quote';
+  protected readonly kind = this.policy ? 'policy' : 'quote';
   protected readonly content = injectPageContent('record', (t) => t.titles[this.kind]);
-  protected readonly types = BUSINESS_TYPES;
   protected readonly quote = signal<QuoteView | null>(null);
   protected readonly details = signal<PolicyDetails | null>(null);
   protected readonly loading = signal(false);
@@ -41,16 +40,11 @@ export class RecordPage {
   protected readonly error = signal<'required' | 'permissions' | 'invalid' | 'unconfirmed' | null>(
     null,
   );
-  protected name = '';
-  protected type: BusinessType = 'OFFICE';
-  protected amount: number | null = null;
-  protected start = '';
-  protected days: number | null = null;
+  protected readonly icons = ICONS;
+  /** A decision was accepted; the quote is refreshed once the projection catches up. */
+  protected readonly decided = signal(false);
   protected reason = '';
-  private readonly id =
-    this.route.params['id'] ||
-    // Decided before the page content arrives, so from the session
-    (this.create && this.auth.hasPermission('QUOTE_READ') ? this.route.queryParams['from'] : null);
+  private readonly id = this.route.params['id'];
   private previous = '';
   private key = '';
   constructor() {
@@ -62,14 +56,7 @@ export class RecordPage {
   }
   private show(value: QuoteView | PolicyDetails) {
     if ('summary' in value) this.details.set(value);
-    else {
-      this.quote.set(value);
-      if (this.create) {
-        this.name = value.businessName;
-        this.type = value.businessType;
-        this.amount = value.insuredValue.amount;
-      }
-    }
+    else this.quote.set(value);
   }
   protected load() {
     if (!/^[a-f0-9-]{36}$/i.test(this.id)) {
@@ -99,27 +86,45 @@ export class RecordPage {
       q.startDate >= q.evaluatedAt.slice(0, 10)
     );
   }
-  protected submit() {
+  /** Days until the quotation expires (0 once past). */
+  protected remaining(expires: string) {
+    return Math.max(0, Math.ceil((Date.parse(expires) - Date.now()) / 86400000));
+  }
+  /** Coverage end as the backend's PolicyTerm: start + 1 year − 1 day. */
+  protected end(start: string) {
+    const date = new Date(start + 'T00:00:00Z');
+    const day = date.getUTCDate();
+    date.setUTCFullYear(date.getUTCFullYear() + 1);
+    if (date.getUTCDate() !== day) date.setUTCDate(0);
+    date.setUTCDate(date.getUTCDate() - 1);
+    return date.toISOString().slice(0, 10);
+  }
+  protected pastStart(q: QuoteView) {
+    return q.startDate < q.evaluatedAt.slice(0, 10);
+  }
+  /** The decisions the user may take on this quote now. */
+  protected actions(q: QuoteView): readonly Action[] {
+    const can = this.content()?.permissions;
+    if (!can || q.status !== 'OPEN') return [];
+    if (q.reviewStatus === 'PENDING')
+      return [
+        ...(can.approveQuote ? ['approve' as const] : []),
+        ...(can.rejectQuote ? ['reject' as const] : []),
+      ];
+    return this.eligible(q) && can.issuePolicy ? ['issue'] : [];
+  }
+  protected submit(action: Action) {
     if (this.busy()) return;
     const q = this.quote();
-    if (!this.create && (!q || !this.eligible(q) || !this.content()?.permissions.issuePolicy))
-      return;
+    if (!q || !this.actions(q).includes(action)) return;
     const reason = this.reason.trim();
-    if (!reason || (this.create && !this.name.trim())) {
+    if (!reason) {
       this.error.set('required');
       return;
     }
-    const body = this.create
-      ? {
-          businessName: this.name.trim(),
-          businessType: this.type,
-          insuredValue: this.amount,
-          startDate: this.start,
-          validityDays: this.days,
-          reason,
-        }
-      : { reason };
-    const signature = JSON.stringify(body);
+    const body = { reason };
+    // Same action and reason → same key: a retry after an unknown outcome is safe.
+    const signature = action + JSON.stringify(body);
     if (this.previous !== signature) {
       this.previous = signature;
       this.key = crypto.randomUUID();
@@ -127,17 +132,28 @@ export class RecordPage {
     this.busy.set(true);
     this.error.set(null);
     this.http
-      .post<QuoteCommandResult | PolicyIssuedResult>(
-        this.create ? '/api/quotes' : '/api/quotes/' + this.id + '/issue',
+      .post<PolicyIssuedResult | QuoteCommandResult>(
+        '/api/quotes/' + this.id + '/' + action,
         body,
         { headers: { 'Idempotency-Key': this.key } },
       )
       .subscribe({
         next: (result) => {
-          if ('policyId' in result)
+          if ('policyId' in result) {
             this.tracker.track(this.id, result.aggregateVersion, result.policyId);
-          else this.tracker.track(result.quoteId, result.aggregateVersion);
-          if (!this.destroy.destroyed) void this.router.navigateByUrl('/');
+            if (!this.destroy.destroyed) void this.router.navigateByUrl('/');
+            return;
+          }
+          this.busy.set(false);
+          this.decided.set(true);
+          this.reason = '';
+          this.tracker
+            .watchQuote(this.id, result.aggregateVersion)
+            .pipe(takeUntilDestroyed(this.destroy))
+            .subscribe({
+              next: (value) => this.quote.set(value),
+              complete: () => this.decided.set(false),
+            });
         },
         error: (e: HttpErrorResponse) => {
           this.busy.set(false);
@@ -152,3 +168,5 @@ export class RecordPage {
       });
   }
 }
+
+type Action = 'issue' | 'approve' | 'reject';

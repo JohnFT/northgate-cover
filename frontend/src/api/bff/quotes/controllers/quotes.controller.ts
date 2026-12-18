@@ -2,7 +2,11 @@ import type { Request, Response } from 'express';
 
 import { callerOf } from '../../auth';
 import { HEADERS } from '../../shared/constants';
-import type { CreateQuoteRequest, QuoteDecisionRequest } from '@shared/contracts/quote.contract';
+import type {
+  QuoteSimulationRequest,
+  CreateQuoteRequest,
+  QuoteDecisionRequest,
+} from '@shared/contracts/quote.contract';
 import type { QuotesService } from '../services/quotes.service';
 import { parse } from '../../core/middlewares';
 import { idempotencyKeyHeader } from '../../core/schemas';
@@ -22,6 +26,14 @@ export class QuotesController {
 
   readonly findById = async (req: Request, res: Response) => {
     res.json(await this.quotes.findById(callerOf(res), idOf(req)));
+  };
+
+  readonly markets = async (_req: Request, res: Response) => {
+    res.json(await this.quotes.markets(callerOf(res)));
+  };
+
+  readonly simulate = async (req: Request, res: Response) => {
+    res.json(await this.quotes.simulate(callerOf(res), req.body as QuoteSimulationRequest));
   };
 
   readonly create = async (req: Request, res: Response) => {

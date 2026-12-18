@@ -77,6 +77,7 @@ public final class QuoteSummaryProjector implements AggregateVersionProjectorInt
         repository.insertCreated(new QuoteSummary(
                 event.aggregateId(),
                 payload.businessName(),
+                payload.businessIdType(), payload.businessIdNumber(),
                 payload.businessType(),
                 new Money(payload.insuredValue(), currency),
                 new Money(payload.annualPremium(), currency),

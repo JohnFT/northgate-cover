@@ -1,3 +1,4 @@
+import type { NewQuote } from './pages/internal/new-quote';
 import { Routes } from '@angular/router';
 
 import { authGuard, guestGuard, passwordChangedGuard, permissionGuard } from './core/auth/guards';
@@ -32,43 +33,47 @@ export const routes: Routes = [
       {
         path: 'quotes',
         canMatch: [permissionGuard],
-        data: { permissions: ['QUOTE_READ'] },
+        data: { breadcrumb: ['quotes'], permissions: ['QUOTE_READ'] },
         loadComponent: () => import('./pages/internal/quotes').then((m) => m.Quotes),
       },
       {
         path: 'risk-review',
         canMatch: [permissionGuard],
-        data: { permissions: ['QUOTE_READ'], review: true },
+        data: { breadcrumb: ['riskReview'], permissions: ['QUOTE_READ'], review: true },
         loadComponent: () => import('./pages/internal/quotes').then((m) => m.Quotes),
       },
       {
         path: 'quotes/new',
         canMatch: [permissionGuard],
-        data: { permissions: ['QUOTE_CREATE'], create: true },
-        loadComponent: () => import('./pages/internal/record').then((m) => m.RecordPage),
+        data: { breadcrumb: ['quotes', 'newQuote'], permissions: ['QUOTE_CREATE'] },
+        canDeactivate: [(page: NewQuote) => page.canLeave()],
+        loadComponent: () => import('./pages/internal/new-quote').then((m) => m.NewQuote),
       },
       {
         path: 'quotes/:id',
         canMatch: [permissionGuard],
-        data: { permissions: ['QUOTE_READ'] },
+        data: { breadcrumb: ['quotes', 'quote'], permissions: ['QUOTE_READ'] },
         loadComponent: () => import('./pages/internal/record').then((m) => m.RecordPage),
       },
       {
         path: 'policies',
         canMatch: [permissionGuard],
-        data: { permissions: ['POLICY_READ'] },
+        data: { breadcrumb: ['policies'], permissions: ['POLICY_READ'] },
         loadComponent: () => import('./pages/internal/policies').then((m) => m.Policies),
       },
       {
         path: 'policies/:id',
         canMatch: [permissionGuard],
-        data: { permissions: ['POLICY_READ'], policy: true },
+        data: { breadcrumb: ['policies', 'policy'], permissions: ['POLICY_READ'], policy: true },
         loadComponent: () => import('./pages/internal/record').then((m) => m.RecordPage),
       },
       {
         path: 'admin/users/new',
         canMatch: [permissionGuard],
-        data: { permissions: ['USER_CREATE', 'CREDENTIALS_CREATE', 'ROLE_ASSIGN'] },
+        data: {
+          breadcrumb: ['users', 'createUser'],
+          permissions: ['USER_CREATE', 'CREDENTIALS_CREATE', 'ROLE_ASSIGN'],
+        },
         loadComponent: () => import('./pages/internal/create-user').then((m) => m.CreateUser),
       },
     ],

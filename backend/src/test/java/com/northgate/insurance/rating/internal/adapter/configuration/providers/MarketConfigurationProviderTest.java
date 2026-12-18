@@ -2,6 +2,16 @@ package com.northgate.insurance.rating.internal.adapter.configuration.providers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
+import org.springframework.core.io.ClassPathResource;
+import com.northgate.insurance.rating.internal.adapter.configuration.MarketProperties;
+import com.northgate.insurance.rating.internal.domain.services.RatingService;
+import com.northgate.insurance.rating.api.models.InsuredValue;
+import com.northgate.insurance.shared.exceptions.BusinessException;
 
 import java.math.BigDecimal;
 import java.util.Currency;
@@ -70,6 +80,31 @@ class MarketConfigurationProviderTest {
         public void append(MarketConfiguration configuration) {
             throw new UnsupportedOperationException();
         }
+    }
+
+    @Test
+    void bindsActiveMarketsAndRatesTheirLimits() {
+        var yaml = new YamlPropertiesFactoryBean();
+        yaml.setResources(new ClassPathResource("application.yml"));
+        var properties = new Binder(new MapConfigurationPropertySource(yaml.getObject()))
+                .bind("northgate.market", MarketProperties.class).get();
+        var active = new MarketConfigurationProvider(properties.defaultCurrency(),
+                properties.markets().stream().map(MarketProperties.Market::toDomain).toList(),
+                new UnusedMarketConfigurationRepository());
+        assertEquals(3, active.availableConfigurations().size());
+        assertEquals(configuration.currency(), active.forCurrency(null).currency());
+        assertThrows(BusinessException.class, () -> active.forCurrency("GBP"));
+        assertThrows(BusinessException.class, () -> active.forCurrency("INVALID"));
+        var rating = new RatingService(active);
+        var usd = active.forCurrency("USD");
+        var cop = active.forCurrency("COP");
+        assertEquals(new BigDecimal("2150000"), usd.maximumInsuredValue());
+        assertThrows(BusinessException.class, () -> usd.validateInsuredValue(new BigDecimal("10999")));
+        assertThrows(BusinessException.class, () -> cop.validateInsuredValue(new BigDecimal("37999999")));
+        assertEquals(new BigDecimal("160.00"), rating.calculatePremium(BusinessType.OFFICE,
+                InsuredValue.of(new BigDecimal("11000"), usd.currency()), usd).amount());
+        assertEquals(new BigDecimal("9900000.00"), rating.calculatePremium(BusinessType.OFFICE,
+                InsuredValue.of(new BigDecimal("7500000000"), cop.currency()), cop).amount());
     }
 
     @Test

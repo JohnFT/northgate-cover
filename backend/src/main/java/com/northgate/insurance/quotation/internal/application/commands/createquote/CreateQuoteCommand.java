@@ -5,11 +5,15 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Objects;
 
+import com.northgate.insurance.quotation.internal.domain.valueobject.BusinessIdentification;
 import com.northgate.insurance.rating.api.models.BusinessType;
 import com.northgate.insurance.user.api.models.UserId;
 
 public record CreateQuoteCommand(
         String businessName,
+        BusinessIdentification.Type businessIdType,
+        String businessIdNumber,
+        String currency,
         BusinessType businessType,
         BigDecimal insuredValue,
         LocalDate startDate,

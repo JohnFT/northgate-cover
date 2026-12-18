@@ -1,5 +1,6 @@
 package com.northgate.insurance.quotation.internal.domain.aggregates;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -76,11 +77,7 @@ public class QuoteIntegrationEventMapper implements IntegrationEventMapperInterf
     private IntegrationEvent mapCreated(
             QuoteCreated event,
             EventContext context) {
-        return buildEvent(
-                event,
-                context,
-                "quote.quote.created",
-                Map.ofEntries(
+        var payload = new HashMap<String, Object>(Map.ofEntries(
                         Map.entry("businessName", event.businessInformation().name()),
                         Map.entry("businessType", event.businessInformation().businessType().name()),
                         Map.entry("insuredValue", event.insuredValue().amount()),
@@ -92,6 +89,16 @@ public class QuoteIntegrationEventMapper implements IntegrationEventMapperInterf
                         Map.entry("reviewStatus", event.reviewStatus().name()),
                         Map.entry("marketId", event.marketId()),
                         Map.entry("marketVersion", event.marketVersion())));
+        var identification = event.businessInformation().identification();
+        if (identification != null) {
+            payload.put("businessIdType", identification.type().name());
+            payload.put("businessIdNumber", identification.number());
+        }
+        return buildEvent(
+                event,
+                context,
+                "quote.quote.created",
+                payload);
     }
 
     private IntegrationEvent mapApproved(

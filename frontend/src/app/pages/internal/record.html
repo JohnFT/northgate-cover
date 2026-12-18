@@ -1,187 +1,405 @@
 @if (content(); as c) {
   @let t = c.texts;
+  @let w = t.wizard;
+  @let x = t.detail;
   @let can = c.permissions;
   @let f = c.format;
-  <a class="link text-[13px]" routerLink="/">{{ t.back }}</a>
-  <h1 class="mt-2 mb-5 text-[26px] font-semibold tracking-tight">{{ t.headings[kind] }}</h1>
-  @if (loading()) {
-    <div class="skeleton"></div>
-  } @else if (failed()) {
-    <p role="alert" class="alert flex items-center gap-3">
-      {{ t.failed }}
-      <button class="btn px-2.5 py-1" (click)="load()">{{ c.common.actions.retry }}</button>
-    </p>
-  } @else {
-    @if (details(); as d) {
-      <section class="card mb-5">
-        <header
-          class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4"
-        >
-          <h2 class="text-base font-semibold tracking-tight">{{ d.summary.businessName }}</h2>
-          <span class="chip">{{ c.common.policyStatus[d.summary.status] }}</span>
-        </header>
-        <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 p-5 text-[13px]">
-          <dt class="text-muted">{{ t.policy.number }}</dt>
-          <dd>{{ d.summary.policyNumber }}</dd>
-          <dt class="text-muted">{{ t.policy.coverage }}</dt>
-          <dd>
-            {{ d.summary.coverageStartDate | day: f }} – {{ d.summary.coverageEndDate | day: f }}
+  <ng-template #icon let-path
+    ><svg
+      class="shrink-0"
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      fill="none"
+      stroke-width="1.7"
+      stroke-linejoin="round"
+      stroke-linecap="round"
+    >
+      <path [attr.d]="path" /></svg
+  ></ng-template>
+  <ng-template #rows let-items>
+    <dl class="divide-y divide-line">
+      @for (row of items; track $index) {
+        <div class="flex items-center gap-4 py-3">
+          <span class="rounded-full bg-soft p-2.5 text-muted"
+            ><ng-container
+              [ngTemplateOutlet]="icon"
+              [ngTemplateOutletContext]="{ $implicit: row[0] }"
+          /></span>
+          <dt class="w-32 shrink-0 text-muted sm:w-48">{{ row[1] }}</dt>
+          <dd class="min-w-0 font-semibold" [class.font-mono]="row[3]" [class.text-xs]="row[3]">
+            {{ row[2] || '—' }}
           </dd>
-          <dt class="text-muted">{{ t.policy.annualPremium }}</dt>
-          <dd>
-            {{
-              d.summary.currentAnnualPremium
-                ? (d.summary.currentAnnualPremium | money: f)
-                : c.common.unavailable
-            }}
-          </dd>
-          <dt class="text-muted">{{ t.policy.issued }}</dt>
-          <dd>{{ d.summary.issuedAt | day: f : 'time' }}</dd>
-          @if (d.summary.scheduledCancellationDate) {
-            <dt class="text-muted">{{ t.policy.cancellation }}</dt>
-            <dd>{{ d.summary.scheduledCancellationDate | day: f }}</dd>
-          }
-          @if (can.readQuotes) {
-            <dt class="text-muted">{{ t.policy.quote }}</dt>
-            <dd>
-              <a class="link" [routerLink]="['/quotes', d.summary.quoteId]">{{
-                d.summary.quoteId
-              }}</a>
-            </dd>
-          }
-        </dl>
-      </section>
+        </div>
+      }
+    </dl>
+  </ng-template>
+  <ng-template #tiles let-items>
+    <div class="grid gap-4 sm:grid-cols-2">
+      @for (tile of items; track $index) {
+        <div class="flex items-center gap-4 rounded-lg border border-line bg-soft p-4">
+          <span class="rounded-xl bg-surface p-3 shadow-xs"
+            ><ng-container
+              [ngTemplateOutlet]="icon"
+              [ngTemplateOutletContext]="{ $implicit: tile[0] }"
+          /></span>
+          <div>
+            <span class="text-muted">{{ tile[1] }}</span
+            ><strong class="block text-2xl">{{ tile[2] }}</strong>
+          </div>
+        </div>
+      }
+    </div>
+  </ng-template>
+
+  <div class="mx-auto max-w-[1320px] [overflow-wrap:anywhere]">
+    @if (policy) {
+      <a class="link text-[13px]" routerLink="/">{{ t.back }}</a>
+    } @else {
+      <a class="link text-[13px]" routerLink="/quotes">← {{ w.list }}</a>
     }
-    @if (!create && quote(); as q) {
-      <section class="card mb-5">
-        <header
-          class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4"
-        >
-          <h2 class="text-base font-semibold tracking-tight">{{ q.businessName }}</h2>
-          <span class="chip">{{ c.common.quoteStatus[q.status] }}</span>
-        </header>
-        <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 p-5 text-[13px]">
-          <dt class="text-muted">{{ t.quote.businessType }}</dt>
-          <dd>{{ c.common.businessType[q.businessType] }}</dd>
-          <dt class="text-muted">{{ t.quote.review }}</dt>
-          <dd>
-            <span class="chip" [attr.data-state]="q.reviewStatus">{{
-              c.common.reviewStatus[q.reviewStatus]
+    @if (loading()) {
+      <h1 class="mt-2 text-3xl font-bold tracking-tight">{{ t.headings[kind] }}</h1>
+      <div class="skeleton mt-6"></div>
+    } @else if (failed()) {
+      <h1 class="mt-2 text-3xl font-bold tracking-tight">{{ t.headings[kind] }}</h1>
+      <p role="alert" class="alert mt-6 flex items-center gap-3">
+        {{ t.failed }}
+        <button class="btn px-2.5 py-1" (click)="load()">{{ c.common.actions.retry }}</button>
+      </p>
+    } @else {
+      @if (quote(); as q) {
+        @let ready = eligible(q);
+        @let acts = actions(q);
+        @let closed = q.status === 'EXPIRED' || q.reviewStatus === 'REJECTED' || pastStart(q);
+        <header class="mt-2 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 class="text-3xl font-bold tracking-tight">{{ q.businessName }}</h1>
+            <p class="mt-1 text-base text-muted">
+              {{ t.headings.quote }} · {{ c.common.businessType[q.businessType] }}
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <span class="chip">{{ c.common.quoteStatus[q.status] }}</span>
+            <span class="chip" [attr.data-state]="ready ? 'APPROVED' : q.reviewStatus">{{
+              ready && q.reviewStatus === 'NOT_REQUIRED'
+                ? w.ready
+                : c.common.reviewStatus[q.reviewStatus]
             }}</span>
-          </dd>
-          @if (q.reviewStatus === 'REJECTED') {
-            <dt class="text-muted">{{ t.quote.rejectionReason }}</dt>
-            <dd>{{ t.quote.rejectionUnavailable }}</dd>
-          }
-          <dt class="text-muted">{{ t.quote.insuredValue }}</dt>
-          <dd>{{ q.insuredValue | money: f }}</dd>
-          <dt class="text-muted">{{ t.quote.annualPremium }}</dt>
-          <dd>{{ q.annualPremium | money: f }}</dd>
-          <dt class="text-muted">{{ t.quote.start }}</dt>
-          <dd>{{ q.startDate | day: f }}</dd>
-          <dt class="text-muted">{{ t.quote.created }}</dt>
-          <dd>{{ q.createdAt | day: f : 'time' }}</dd>
-          <dt class="text-muted">{{ t.quote.expires }}</dt>
-          <dd>{{ q.expiresAt | day: f : 'time' }}</dd>
+          </div>
+        </header>
+
+        <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+          <section class="card grid gap-5 p-6">
+            <div>
+              <h2 class="text-xl font-semibold tracking-tight">{{ x.information }}</h2>
+              <p class="text-muted">{{ x.informationHint }}</p>
+            </div>
+            <ng-container
+              [ngTemplateOutlet]="tiles"
+              [ngTemplateOutletContext]="{
+                $implicit: [
+                  [icons.shield, t.quote.insuredValue, q.insuredValue | money: f],
+                  [icons.coins, t.quote.annualPremium, q.annualPremium | money: f],
+                ],
+              }"
+            />
+            @let days = remaining(q.expiresAt);
+            @let validity =
+              (q.expiresAt | day: f) +
+              (q.status === 'OPEN'
+                ? ' (' + (days === 1 ? w.day : (w.days | fill: { days })) + ')'
+                : '');
+            @let companyId =
+              q.businessIdNumber
+                ? (q.businessIdType ? w.idLabels[q.businessIdType] + ' ' : '') + q.businessIdNumber
+                : '';
+            <ng-container
+              [ngTemplateOutlet]="rows"
+              [ngTemplateOutletContext]="{
+                $implicit: [
+                  [icons[q.businessType], x.business, q.businessName],
+                  [icons[q.businessType], t.quote.businessType, c.common.businessType[q.businessType]],
+                  [icons.id, x.companyId, companyId],
+                  [icons.coins, w.currency, q.insuredValue.currency],
+                  [icons.calendar, w.start, q.startDate | day: f],
+                  [icons.calendar, w.end, end(q.startDate) | day: f],
+                  [icons.clock, w.validity, validity],
+                  [icons.file, x.created, q.createdAt | day: f : 'time'],
+                  [icons.file, x.reviewed, q.reviewedAt ? (q.reviewedAt | day: f : 'time') : ''],
+                  [icons.hash, w.id, q.quoteId, true],
+                ],
+              }"
+            />
+          </section>
+
+          <div class="grid gap-6">
+            <section class="card grid gap-4 p-6">
+              <div>
+                <h2 class="text-xl font-semibold tracking-tight">{{ x.state }}</h2>
+                <p class="text-muted">{{ x.stateHint }}</p>
+              </div>
+              @if (q.status === 'ISSUED') {
+                <div
+                  class="flex gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-green-950 dark:border-green-800 dark:bg-green-950 dark:text-green-100"
+                >
+                  <ng-container
+                    [ngTemplateOutlet]="icon"
+                    [ngTemplateOutletContext]="{ $implicit: icons.check }"
+                  />
+                  <div>
+                    <strong>{{ x.issued }}</strong>
+                    <p>{{ x.issuedText }}</p>
+                  </div>
+                </div>
+              } @else if (closed) {
+                <div
+                  class="flex gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-950 dark:border-red-800 dark:bg-red-950 dark:text-red-100"
+                >
+                  <ng-container
+                    [ngTemplateOutlet]="icon"
+                    [ngTemplateOutletContext]="{ $implicit: icons.alert }"
+                  />
+                  <div>
+                    @if (q.status === 'EXPIRED') {
+                      <strong>{{ x.expired }}</strong>
+                      <p>{{ x.expiredText }}</p>
+                    } @else if (q.reviewStatus === 'REJECTED') {
+                      <strong>{{ x.rejected }}</strong>
+                      <p>{{ x.rejectedText }}</p>
+                      <p class="mt-1 text-xs">{{ t.quote.rejectionUnavailable }}</p>
+                    } @else {
+                      <strong>{{ x.pastStart }}</strong>
+                      <p>{{ x.pastStartText }}</p>
+                    }
+                  </div>
+                </div>
+              } @else if (q.reviewStatus === 'PENDING') {
+                <div
+                  class="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+                >
+                  <ng-container
+                    [ngTemplateOutlet]="icon"
+                    [ngTemplateOutletContext]="{ $implicit: icons.alert }"
+                  />
+                  <div>
+                    <strong>{{ w.manual }}</strong>
+                    <p>{{ w.explain }}</p>
+                  </div>
+                </div>
+              } @else if (ready) {
+                <div
+                  class="flex gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-green-950 dark:border-green-800 dark:bg-green-950 dark:text-green-100"
+                >
+                  <ng-container
+                    [ngTemplateOutlet]="icon"
+                    [ngTemplateOutletContext]="{ $implicit: icons.check }"
+                  />
+                  <div>
+                    <strong>{{ w.ready }}</strong>
+                    <p>{{ x.readyText }}</p>
+                  </div>
+                </div>
+              }
+              @if (decided()) {
+                <p role="status" class="text-muted">{{ x.approved }}</p>
+              }
+            </section>
+
+            @if (acts.length) {
+              <section class="card">
+                <header class="border-b border-line px-6 py-4">
+                  <h2 class="text-xl font-semibold tracking-tight">
+                    {{ acts[0] === 'issue' ? t.form.issueHeading : x.decision }}
+                  </h2>
+                  <p class="text-muted">
+                    {{ acts[0] === 'issue' ? x.issueHint : x.decisionHint }}
+                  </p>
+                </header>
+                <form #form="ngForm" (submit)="$event.preventDefault()" class="grid gap-4 p-6">
+                  <p class="text-xs text-muted">{{ c.common.requiredFields }}</p>
+                  <fieldset class="grid gap-4" [disabled]="busy()">
+                    <label class="field"
+                      ><span
+                        >{{ t.form.reason }}
+                        <span aria-hidden="true" class="text-destructive">*</span></span
+                      ><textarea
+                        class="input min-h-24"
+                        name="reason"
+                        maxlength="500"
+                        required
+                        aria-required="true"
+                        [(ngModel)]="reason"
+                      ></textarea>
+                      <span class="text-right text-xs text-muted">{{ reason.length }}/500</span>
+                    </label>
+                    @if (error(); as e) {
+                      <p role="alert" class="alert">
+                        {{ e === 'required' ? t.form.required : t.errors[e] }}
+                      </p>
+                    }
+                    <div class="flex flex-wrap justify-end gap-3 border-t border-line pt-4">
+                      @for (a of acts; track a) {
+                        <button
+                          type="button"
+                          class="btn px-5"
+                          [class.btn-primary]="a !== 'reject'"
+                          [disabled]="busy() || form.invalid"
+                          (click)="submit(a)"
+                        >
+                          <ng-container
+                            [ngTemplateOutlet]="icon"
+                            [ngTemplateOutletContext]="{
+                              $implicit: a === 'reject' ? icons.x : icons.check,
+                            }"
+                          />
+                          {{
+                            busy()
+                              ? t.form.saving
+                              : a === 'issue'
+                                ? t.form.issue
+                                : a === 'approve'
+                                  ? x.approve
+                                  : x.reject
+                          }}
+                        </button>
+                      }
+                    </div>
+                  </fieldset>
+                </form>
+              </section>
+            }
+          </div>
+        </div>
+
+        <div class="mt-6 flex flex-wrap gap-3 border-t border-line pt-4">
+          <a class="btn" routerLink="/quotes"
+            ><ng-container
+              [ngTemplateOutlet]="icon"
+              [ngTemplateOutletContext]="{ $implicit: icons.list }"
+            />{{ w.list }}</a
+          >
           @if (q.policyId && can.readPolicies) {
-            <dt class="text-muted">{{ t.quote.policy }}</dt>
-            <dd>
-              <a class="link" [routerLink]="['/policies', q.policyId]">{{ t.quote.viewPolicy }}</a>
-            </dd>
+            <a class="btn btn-primary" [routerLink]="['/policies', q.policyId]"
+              ><ng-container
+                [ngTemplateOutlet]="icon"
+                [ngTemplateOutletContext]="{ $implicit: icons.external }"
+              />{{ t.quote.policy }}</a
+            >
           }
-        </dl>
-      </section>
-      @if (
-        can.createQuote &&
-        (q.status === 'EXPIRED' ||
-          q.reviewStatus === 'REJECTED' ||
-          q.startDate < q.evaluatedAt.slice(0, 10))
-      ) {
-        <a
-          class="btn btn-primary mb-5"
-          routerLink="/quotes/new"
-          [queryParams]="{ from: q.quoteId }"
-          >{{ t.replacement }}</a
-        >
+          @if (can.createQuote) {
+            <a class="btn sm:ml-auto" routerLink="/quotes/new" [queryParams]="{ from: q.quoteId }"
+              ><ng-container
+                [ngTemplateOutlet]="icon"
+                [ngTemplateOutletContext]="{ $implicit: icons.plus }"
+              />{{ closed ? t.replacement : x.fromThis }}</a
+            >
+          }
+        </div>
+      }
+
+      @if (details(); as d) {
+        @let s = d.summary;
+        <header class="mt-2 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 class="text-3xl font-bold tracking-tight">{{ s.businessName }}</h1>
+            <p class="mt-1 text-base text-muted">
+              {{ x.policySubtitle | fill: { number: s.policyNumber } }} ·
+              {{ c.common.businessType[s.businessType] }}
+            </p>
+          </div>
+          <span class="chip">{{ c.common.policyStatus[s.status] }}</span>
+        </header>
+
+        <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+          <section class="card grid gap-5 p-6">
+            <div>
+              <h2 class="text-xl font-semibold tracking-tight">{{ x.policyInformation }}</h2>
+              <p class="text-muted">{{ x.policyHint }}</p>
+            </div>
+            <ng-container
+              [ngTemplateOutlet]="tiles"
+              [ngTemplateOutletContext]="{
+                $implicit: [
+                  [
+                    icons.shield,
+                    t.quote.insuredValue,
+                    s.currentInsuredValue ? (s.currentInsuredValue | money: f) : x.noCoverage,
+                  ],
+                  [
+                    icons.coins,
+                    t.policy.annualPremium,
+                    s.currentAnnualPremium ? (s.currentAnnualPremium | money: f) : x.noCoverage,
+                  ],
+                ],
+              }"
+            />
+            @let cancellation =
+              s.scheduledCancellationDate ? (s.scheduledCancellationDate | day: f) : '';
+            <ng-container
+              [ngTemplateOutlet]="rows"
+              [ngTemplateOutletContext]="{
+                $implicit: [
+                  [icons.hash, t.policy.number, s.policyNumber],
+                  [icons[s.businessType], t.quote.businessType, c.common.businessType[s.businessType]],
+                  [icons.coins, w.currency, s.currency],
+                  [icons.calendar, w.start, s.coverageStartDate | day: f],
+                  [icons.calendar, w.end, s.coverageEndDate | day: f],
+                  [icons.alert, t.policy.cancellation, cancellation],
+                  [icons.coins, x.netPremium, s.netPremium | money: f],
+                  [icons.file, t.policy.issued, s.issuedAt | day: f : 'time'],
+                  [icons.id, x.market, d.marketId + ' v' + d.marketVersion],
+                ],
+              }"
+            />
+          </section>
+
+          <section class="card grid gap-4 p-6">
+            <div>
+              <h2 class="text-xl font-semibold tracking-tight">{{ x.versions }}</h2>
+              <p class="text-muted">{{ x.versionsHint }}</p>
+            </div>
+            <ol class="grid gap-3">
+              @for (v of d.versions; track v.versionNumber) {
+                <li
+                  class="rounded-lg border border-line p-4"
+                  [class.bg-soft]="v.versionNumber === s.currentVersionNumber"
+                >
+                  <div class="flex items-center justify-between gap-3">
+                    <strong>{{ x.version | fill: { n: v.versionNumber } }}</strong>
+                    <span class="text-xs text-muted">{{
+                      x.effective | fill: { date: (v.effectiveDate | day: f) }
+                    }}</span>
+                  </div>
+                  <p class="mt-1">
+                    {{ v.insuredValue | money: f }} · {{ v.annualPremium | money: f }}
+                  </p>
+                  <p class="text-xs text-muted">{{ v.reason }}</p>
+                </li>
+              }
+            </ol>
+          </section>
+        </div>
+
+        <div class="mt-6 flex flex-wrap gap-3 border-t border-line pt-4">
+          <a class="btn" routerLink="/policies"
+            ><ng-container
+              [ngTemplateOutlet]="icon"
+              [ngTemplateOutletContext]="{ $implicit: icons.list }"
+            />{{ t.headings.policy }}</a
+          >
+          @if (can.readQuotes) {
+            <a class="btn" [routerLink]="['/quotes', s.quoteId]"
+              ><ng-container
+                [ngTemplateOutlet]="icon"
+                [ngTemplateOutletContext]="{ $implicit: icons.external }"
+              />{{ t.policy.quote }}</a
+            >
+          }
+        </div>
       }
     }
-    @if (create || (quote() && eligible(quote()!) && can.issuePolicy)) {
-      <section class="card">
-        <header class="border-b border-line px-5 py-4">
-          <h2 class="text-base font-semibold tracking-tight">
-            {{ create ? t.form.createHeading : t.form.issueHeading }}
-          </h2>
-        </header>
-        <form #form="ngForm" (ngSubmit)="form.valid && submit()" class="p-5">
-          <fieldset class="grid gap-4 sm:grid-cols-2" [disabled]="busy()">
-            @if (create) {
-              <label class="field"
-                >{{ t.form.businessName
-                }}<input
-                  class="input"
-                  name="businessName"
-                  required
-                  maxlength="255"
-                  [(ngModel)]="name"
-              /></label>
-              <label class="field"
-                >{{ t.form.businessType
-                }}<select class="input" name="businessType" [(ngModel)]="type">
-                  @for (type of types; track type) {
-                    <option [value]="type">{{ c.common.businessType[type] }}</option>
-                  }
-                </select></label
-              >
-              <label class="field"
-                >{{ t.form.insuredValue | fill: { currency: f.currency }
-                }}<input
-                  class="input"
-                  name="amount"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  required
-                  [(ngModel)]="amount"
-              /></label>
-              <label class="field"
-                >{{ t.form.start
-                }}<input class="input" name="start" type="date" [(ngModel)]="start" required
-              /></label>
-              <label class="field"
-                >{{ t.form.validity
-                }}<input
-                  class="input"
-                  name="days"
-                  type="number"
-                  min="1"
-                  max="30"
-                  step="1"
-                  [(ngModel)]="days"
-              /></label>
-            }
-            <label class="field sm:col-span-2"
-              >{{ t.form.reason
-              }}<textarea
-                class="input min-h-24"
-                name="reason"
-                maxlength="500"
-                required
-                [(ngModel)]="reason"
-              ></textarea>
-            </label>
-            @if (error(); as e) {
-              <p role="alert" class="alert sm:col-span-2">
-                {{ e === 'required' ? t.form.required : t.errors[e] }}
-              </p>
-            }
-            <div class="sm:col-span-2">
-              <button class="btn btn-primary px-6" [disabled]="busy() || form.invalid">
-                {{ busy() ? t.form.saving : create ? t.form.create : t.form.issue }}
-              </button>
-            </div>
-          </fieldset>
-        </form>
-      </section>
-    }
-  }
+  </div>
 }

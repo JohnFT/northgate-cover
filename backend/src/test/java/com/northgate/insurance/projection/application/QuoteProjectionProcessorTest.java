@@ -58,6 +58,8 @@ class QuoteProjectionProcessorTest {
         processor.process(QUOTE, quote.created(CREATED, EXPIRES, ReviewStatus.PENDING, "Trattoria Roma"));
 
         var pending = queries.findById(quote.quoteId(), CREATED).orElseThrow();
+        assertThat(pending.businessIdType()).isNull();
+        assertThat(pending.businessIdNumber()).isNull();
         assertThat(pending.status()).isEqualTo(QuoteStatus.OPEN);
         assertThat(pending.reviewStatus()).isEqualTo(QuoteReviewStatus.PENDING);
         assertThat(pending.manualReviewRequired()).isTrue();
@@ -67,7 +69,7 @@ class QuoteProjectionProcessorTest {
         assertThat(pending.expiresAt()).isEqualTo(EXPIRES);
         assertThat(pending.marketId()).isEqualTo("EXERCISE_EUR");
 
-        var ready = new QuoteSearchCriteria(null, null, null, null, true);
+        var ready = new QuoteSearchCriteria(null, null, null, null, null, true);
         var first = new PageQuery(0, 1);
         assertThat(queries.search(ready, first, CREATED).totalElements()).isZero();
         processor.process(QUOTE, quote.approved(2, approvedAt));

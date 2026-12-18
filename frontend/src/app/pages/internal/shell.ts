@@ -1,5 +1,11 @@
 import { Component, DOCUMENT, REQUEST, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import {
+  ActivatedRoute,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 
 import type { PageContent } from '@shared/contracts/content.contract';
 import { AuthService } from '../../core/auth/auth.service';
@@ -96,13 +102,13 @@ export class Shell {
     }));
   });
 
-  protected section(): LinkKey | 'users' | null {
-    const url = this.router.url;
-    if (url.startsWith('/admin')) return 'users';
-    if (url.startsWith('/quotes')) return 'quotes';
-    if (url.startsWith('/policies')) return 'policies';
-    if (url.startsWith('/risk-review')) return 'riskReview';
-    return null;
+  private readonly route = inject(ActivatedRoute);
+  protected breadcrumbs(t: ShellContent['texts']) {
+    const labels = { ...t.links, ...t.breadcrumbs };
+    const keys: (keyof typeof labels)[] = this.route.firstChild?.snapshot.data['breadcrumb'] ?? [
+      'dashboard',
+    ];
+    return keys.map((key) => labels[key]);
   }
 
   protected toggleTheme() {

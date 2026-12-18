@@ -10,6 +10,7 @@ import org.hibernate.type.SqlTypes;
 
 import com.northgate.insurance.quotation.internal.domain.enums.QuoteStatus;
 import com.northgate.insurance.quotation.internal.domain.enums.ReviewStatus;
+import com.northgate.insurance.quotation.internal.domain.valueobject.BusinessIdentification;
 import com.northgate.insurance.rating.api.models.BusinessType;
 
 import jakarta.persistence.Column;
@@ -30,6 +31,17 @@ public class QuoteEntity {
 
     @Column(name = "business_name", nullable = false, updatable = false, length = 255)
     private String businessName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "business_id_type", updatable = false, length = 10)
+    private BusinessIdentification.Type businessIdType;
+
+    @Column(name = "business_id_number", updatable = false, length = 20)
+    private String businessIdNumber;
+
+    public BusinessIdentification identification() {
+        return businessIdType == null ? null : new BusinessIdentification(businessIdType, businessIdNumber);
+    }
 
     @Column(name = "insured_value", nullable = false, updatable = false, precision = 19, scale = 2)
     private BigDecimal insuredValue;
@@ -80,12 +92,16 @@ public class QuoteEntity {
     protected QuoteEntity() {
     }
 
-    public QuoteEntity(UUID id, String businessName, BusinessType businessType, BigDecimal insuredValue,
+    public QuoteEntity(UUID id, String businessName, BusinessIdentification identification, BusinessType businessType, BigDecimal insuredValue,
             BigDecimal annualPremium, String currency, LocalDate startDate, Instant createdAt,
             Instant expiredAt, QuoteStatus status, ReviewStatus reviewStatus, String marketId, int marketVersion,
             UUID policyId, long version) {
         this.id = id;
         this.businessName = businessName;
+        if (identification != null) {
+            businessIdType = identification.type();
+            businessIdNumber = identification.number();
+        }
         this.businessType = businessType;
         this.insuredValue = insuredValue;
         this.currency = currency;

@@ -8,13 +8,14 @@
       <p>{{ t.intro }}</p>
     </div>
     <form [formGroup]="form" (ngSubmit)="submit()" method="post" class="flex flex-col gap-5">
+      <p class="text-xs text-muted mb-3">{{ c.common.requiredFields }}</p>
       @if (error(); as e) {
         <p role="alert" class="alert">{{ t.errors[e] }}</p>
       } @else if (passwordChanged) {
         <p role="status" class="notice">{{ t.passwordChanged }}</p>
       }
       <label class="field"
-        >{{ t.username }}
+        ><span>{{ t.username }} <span aria-hidden="true" class="text-destructive">*</span></span>
         <input
           class="input px-3.5 py-2.5"
           formControlName="username"
@@ -26,7 +27,11 @@
       </label>
       <div class="field">
         <div class="flex items-center justify-between gap-2.5">
-          <label for="password">{{ t.password }}</label>
+          <label for="password"
+            ><span
+              >{{ t.password }} <span aria-hidden="true" class="text-destructive">*</span></span
+            ></label
+          >
           <a routerLink="/forgot-password" class="link text-xs text-zinc-600">{{ t.forgot }}</a>
         </div>
         <div class="relative">

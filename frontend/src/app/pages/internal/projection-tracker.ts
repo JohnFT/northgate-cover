@@ -1,9 +1,23 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Subject, firstValueFrom } from 'rxjs';
+import {
+  Subject,
+  firstValueFrom,
+  from,
+  concatMap,
+  timer,
+  switchMap,
+  catchError,
+  EMPTY,
+  filter,
+  take,
+  takeUntil,
+} from 'rxjs';
 import type { QuoteView } from '@shared/contracts/quote.contract';
 import type { PolicyDetails } from '@shared/contracts/policy.contract';
 import { AuthService } from '../../core/auth/auth.service';
+
+const BACKOFF = [250, 500, 1000, 2000, 3000, 3000];
 
 @Injectable({ providedIn: 'root' })
 export class ProjectionTracker {
@@ -14,6 +28,19 @@ export class ProjectionTracker {
   readonly synced = new Subject<void>();
   private pending = new Map<string, () => Promise<boolean>>();
   private running = false;
+  watchQuote(id: string, version: number) {
+    return from([0, ...BACKOFF]).pipe(
+      concatMap((delay) =>
+        timer(delay).pipe(
+          switchMap(() => this.http.get<QuoteView>('/api/quotes/' + id, { timeout: 2500 })),
+          catchError(() => EMPTY),
+        ),
+      ),
+      filter((q) => q.projectedAggregateVersion >= version),
+      take(1),
+      takeUntil(timer(10000)),
+    );
+  }
   track(quoteId: string, version: number, policyId?: string) {
     const user = this.auth.user();
     const readQuote = this.auth.hasPermission('QUOTE_READ');
@@ -41,7 +68,7 @@ export class ProjectionTracker {
     this.running = true;
     this.state.set('updating');
     const deadline = Date.now() + 10000;
-    for (const ms of [250, 500, 1000, 2000, 3000, 3000]) {
+    for (const ms of BACKOFF) {
       if (Date.now() >= deadline) break;
       await new Promise((resolve) => setTimeout(resolve, ms));
       await Promise.all(
