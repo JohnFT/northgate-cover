@@ -1,5 +1,7 @@
 # Despliegue en AWS (ECS Fargate)
 
+> **Opción económica (~USD 30 al mes):** toda la pila en una sola EC2. Ver [../ec2/README.md](../ec2/README.md). Esta guía describe la opción de producción con ECS Fargate (~USD 150-200 al mes).
+
 Cada servicio tiene su `Dockerfile` multi-etapa junto a su código; la cabecera de cada uno lista las variables que necesita. Son las mismas imágenes que usa `./preview.sh`.
 
 | Imagen | Código | Puerto | ¿Público? |

@@ -1,0 +1,148 @@
+# Whole stack on one EC2 instance (see deploy/ec2/README.md).
+# Same services as the local preview, but the images come from ECR and only
+# the frontend is published, on port 80. Values come from ~/northgate/.env,
+# created on the server by make-env.sh.
+name: northgate
+
+# Every container: restart after a crash or a reboot, and cap its logs so they
+# cannot fill the disk.
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  postgres:
+    <<: *defaults
+    image: postgres:17-alpine
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: northgate
+      POSTGRES_DB: northgate
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "northgate"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  rabbitmq:
+    <<: *defaults
+    image: rabbitmq:4.2-management-alpine
+    hostname: northgate-broker
+    mem_limit: 512m
+    environment:
+      RABBITMQ_DEFAULT_USER: northgate
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?}
+      RABBITMQ_DEFAULT_VHOST: northgate
+    volumes:
+      - broker:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    <<: *defaults
+    image: redis:8-alpine
+    mem_limit: 128m
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no']
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Catches the emails (forgotten passwords). Only reachable through an SSH
+  # tunnel: ssh -L 8025:127.0.0.1:8025 ...
+  mailpit:
+    <<: *defaults
+    image: axllent/mailpit:v1.35.1
+    mem_limit: 64m
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  backend:
+    <<: *defaults
+    image: ${REGISTRY:?}/northgate-backend:${TAG:?}
+    mem_limit: 1g
+    environment:
+      # Secrets (from .env)
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      BFF_SERVICE_KEY: ${BFF_SERVICE_KEY:?}
+      ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_PASSWORD:?}
+      # Fixed settings
+      DB_URL: jdbc:postgresql://postgres:5432/northgate?sslmode=disable
+      RABBITMQ_HOST: rabbitmq
+      AUTH_COOKIE_SECURE: "false" # plain HTTP: no domain or certificate yet
+      OUTBOX_PUBLISHER_ENABLED: "true"
+      PROJECTION_CONSUMERS_ENABLED: "true"
+      SIMPLE_SYNC_ENABLED: "true"
+      # Creates the admin only when the database has no users
+      ADMIN_BOOTSTRAP_ENABLED: "true"
+      ADMIN_BOOTSTRAP_USERNAME: admin
+      ADMIN_BOOTSTRAP_EMAIL: admin@northgate.test
+      ADMIN_BOOTSTRAP_FIRST_NAME: Northgate
+      ADMIN_BOOTSTRAP_LAST_NAME: Admin
+      ADMIN_BOOTSTRAP_ID_NUMBER: "1000000001"
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  simple-backend:
+    <<: *defaults
+    image: ${REGISTRY:?}/northgate-simple-backend:${TAG:?}
+    mem_limit: 768m
+    environment:
+      # Secrets (from .env)
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+      SIMPLE_JWT_SECRET: ${SIMPLE_JWT_SECRET:?}
+      BFF_SERVICE_KEY: ${BFF_SERVICE_KEY:?}
+      # Fixed settings
+      SIMPLE_DB_URL: jdbc:postgresql://postgres:5432/northgate?sslmode=disable
+      RABBITMQ_HOST: rabbitmq
+      AUTH_COOKIE_SECURE: "false"
+      SIMPLE_SYNC_ENABLED: "true"
+    depends_on:
+      # The main backend migrates the shared schema first.
+      backend: { condition: service_healthy }
+
+  frontend:
+    <<: *defaults
+    image: ${REGISTRY:?}/northgate-frontend:${TAG:?}
+    mem_limit: 512m
+    environment:
+      # Secrets (from .env)
+      BFF_SESSION_SECRET: ${BFF_SESSION_SECRET:?}
+      BFF_SERVICE_KEY: ${BFF_SERVICE_KEY:?}
+      BFF_REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
+      # Fixed settings
+      BFF_PUBLIC_ORIGINS: ${PUBLIC_URL:?}
+      BFF_COOKIE_SECURE: "false" # plain HTTP
+      BFF_BACKEND: current
+      BFF_BACKEND_URL: http://backend:8080
+      BFF_SIMPLE_BACKEND_URL: http://simple-backend:8081
+      BFF_SMTP_URL: smtp://mailpit:1025
+      BFF_MAIL_FROM: Northgate Cover <no-reply@northgate.test>
+      BFF_DEFAULT_LOCALE: es
+      BFF_CURRENCY: EUR
+    ports:
+      - "80:4000"
+    depends_on:
+      redis: { condition: service_healthy }
+      mailpit: { condition: service_started }
+      backend: { condition: service_healthy }
+      simple-backend: { condition: service_healthy }
+
+volumes:
+  database:
+  broker:
