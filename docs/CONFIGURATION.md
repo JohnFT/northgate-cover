@@ -5,7 +5,7 @@
   The root `docker-compose.yml` reads the database and RabbitMQ settings (`DB_*`, `RABBITMQ_*`) listed under infrastructure, plus `REDIS_PASSWORD`.
 - **Docker preview.** `preview.sh` generates `secrets/preview/.env` for `preview/compose.yaml`. Never edit it by hand.
 - **EC2.** `deploy/ec2/make-env.sh` creates `~/northgate/.env` on the server.
-  [Steps 16–18](../deploy/ec2/README.md) add `COMPOSE_PROFILES` and `GRAFANA_CLOUD_*`, update `PUBLIC_URL` and set `SITE_ADDRESS` and `COOKIE_SECURE`, then add `ANALYTICS_*`.
+  [Steps 16–20](../deploy/ec2/README.md) add `COMPOSE_PROFILES` and `GRAFANA_CLOUD_*`, update `PUBLIC_URL` and set `SITE_ADDRESS` and `COOKIE_SECURE`, and add `ANALYTICS_*`. Step 19 schedules disk backups in AWS. Step 20 sets `SMTP_URL` and `MAIL_FROM` for real email.
 
 [`deploy/ec2/compose.yaml`](../deploy/ec2/compose.yaml) maps `ADMIN_PASSWORD` to `ADMIN_BOOTSTRAP_PASSWORD`,
 `COOKIE_SECURE` to both `AUTH_COOKIE_SECURE` and `BFF_COOKIE_SECURE`, and `PUBLIC_URL` to `BFF_PUBLIC_ORIGINS`.
@@ -128,6 +128,8 @@ Leave analytics unset locally or development visits are counted.
 | `PUBLIC_URL` | Unset | Yes | Public origin for the BFF and HTTP redirects |
 | `SITE_ADDRESS` | `:80` | No | Caddy listen address or domain |
 | `COOKIE_SECURE` | `false` | No | Set to `true` with HTTPS for both backends and the BFF |
+| `SMTP_URL` | `smtp://mailpit:1025` | No | **Secret.** Maps to `BFF_SMTP_URL` for email delivery |
+| `MAIL_FROM` | `Northgate Cover <no-reply@northgate.test>` | No | Sender name and address, mapped to `BFF_MAIL_FROM` |
 | `COMPOSE_PROFILES` | Unset | No | `grafana-cloud` starts Alloy |
 | `GRAFANA_CLOUD_LOGS_URL` | Empty | Grafana Cloud | Loki push endpoint |
 | `GRAFANA_CLOUD_LOGS_USER` | Empty | Grafana Cloud | Loki user ID |
