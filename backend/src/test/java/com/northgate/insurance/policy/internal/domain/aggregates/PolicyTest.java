@@ -225,6 +225,21 @@ class PolicyTest {
         }
     }
 
+    @Test
+    void previewUsesCommandTimelineWithoutChangingPolicy() {
+        policy.pullDomainEvents();
+        var date = TODAY.plusDays(30);
+        var preview = policy.previewEndorsement(insured("200000"), new Money(new BigDecimal("500"), EUR),
+                date, ACTOR, TODAY, NOW);
+        assertEquals(1, policy.getVersion());
+        assertEquals(0, preview.pullDomainEvents().size());
+        assertEquals(0, policy.pullDomainEvents().size());
+        endorse(policy, "200000", date, TODAY);
+        var timeline = new com.northgate.insurance.policy.internal.domain.services.PremiumTimelineService(
+                new com.northgate.insurance.policy.internal.domain.services.ProrationService());
+        assertEquals(timeline.calculateExpectedEndorsements(policy), timeline.calculateExpectedEndorsements(preview));
+    }
+
     private static Policy issue(LocalDate startDate) {
         return Policy.issue(
                 PolicyNumber.generate(2026, 1),

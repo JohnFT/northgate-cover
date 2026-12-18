@@ -199,3 +199,26 @@ export interface WithdrawCancellationResult {
   readonly currency: string;
   readonly aggregateVersion: number;
 }
+
+interface SimulationTerm {
+  readonly policyId: string;
+  readonly effectiveDate: string;
+  readonly termStart: string;
+  readonly termEnd: string;
+  readonly termDays: number;
+  readonly remainingDays: number;
+  readonly currency: string;
+}
+export interface EndorseSimulation extends SimulationTerm {
+  readonly currentInsuredValue: number;
+  readonly newInsuredValue: number;
+  readonly currentAnnualPremium: number;
+  readonly newAnnualPremium: number;
+  readonly financialImpact: number;
+}
+export interface CancelSimulation extends SimulationTerm {
+  readonly annualPremium: number;
+  readonly refund: number;
+}
+export type EndorseSimulationRequest = Omit<EndorsePolicyRequest, 'reason'>;
+export type CancelSimulationRequest = Omit<CancelPolicyRequest, 'reason'>;

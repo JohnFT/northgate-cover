@@ -3,6 +3,10 @@ import { withQuery, type HttpClient } from '../../core/http-client';
 import type { Caller } from '../../shared/caller';
 import type { BusinessType, Money, Page } from '@shared/contracts/common.contract';
 import type {
+  CancelSimulationRequest,
+  CancelSimulation,
+  EndorseSimulationRequest,
+  EndorseSimulation,
   CancelPolicyRequest,
   CancelPolicyResult,
   EndorsePolicyRequest,
@@ -55,6 +59,28 @@ export class PoliciesRepository {
     return PolicyMapper.toPage(page, PolicyMapper.toMovement);
   }
 
+  simulateEndorse(
+    caller: Caller,
+    policyId: string,
+    request: EndorseSimulationRequest,
+  ): Promise<EndorseSimulation> {
+    return this.backend.post<EndorseSimulation>(
+      caller,
+      `${policyPath(policyId)}/endorsements/simulation`,
+      request,
+    );
+  }
+  simulateCancel(
+    caller: Caller,
+    policyId: string,
+    request: CancelSimulationRequest,
+  ): Promise<CancelSimulation> {
+    return this.backend.post<CancelSimulation>(
+      caller,
+      `${policyPath(policyId)}/cancel/simulation`,
+      request,
+    );
+  }
   async endorse(
     caller: Caller,
     policyId: string,

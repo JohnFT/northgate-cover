@@ -3,6 +3,10 @@ package com.northgate.insurance.policy.internal.adapter.in.web.controllers;
 import java.net.URI;
 import java.util.Map;
 import java.util.UUID;
+import java.time.LocalDate;
+import java.math.BigDecimal;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Isolation;
@@ -276,5 +280,37 @@ public class PolicyCommandController {
                 () -> authorizationService.requirePermission(
                         performedBy,
                         permission));
+    }
+
+    public record EndorsePreview(@NotNull @Positive BigDecimal insuredValue, @NotNull LocalDate effectiveDate) {}
+
+    @Operation(summary = "Simulate endorsements", description = "Read-only calculation. Requires POLICY_ENDORSE.")
+    @ApiResponse(responseCode = "200", description = "Calculated premium impact")
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
+    @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
+    @ApiResponse(responseCode = "409", ref = "#/components/responses/Conflict")
+    @PostMapping("/{id}/endorsements/simulation")
+    public EndorsePolicyCommandHandler.Simulation simulateEndorse(@PathVariable("id") UUID id,
+            @Valid @RequestBody EndorsePreview request) {
+        return endorsePolicyCommandHandler.simulate(new EndorsePolicyCommand(id,
+                request.insuredValue(), request.effectiveDate(), currentActorProvider.requireCurrentActor(), "Simulation"));
+    }
+
+    public record CancelPreview(@NotNull LocalDate effectiveDate) {}
+
+    @Operation(summary = "Simulate cancel", description = "Read-only calculation. Requires POLICY_CANCEL.")
+    @ApiResponse(responseCode = "200", description = "Calculated premium impact")
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
+    @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
+    @ApiResponse(responseCode = "409", ref = "#/components/responses/Conflict")
+    @PostMapping("/{id}/cancel/simulation")
+    public CancelPolicyCommandHandler.CancellationSimulation simulateCancel(@PathVariable("id") UUID id,
+            @Valid @RequestBody CancelPreview request) {
+        return cancelPolicyCommandHandler.simulate(new CancelPolicyCommand(id,
+                request.effectiveDate(), currentActorProvider.requireCurrentActor(), "Simulation"));
     }
 }

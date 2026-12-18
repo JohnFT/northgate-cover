@@ -82,7 +82,7 @@ export async function workspace(
           policies.search(caller, { ...policySearchQuery.parse(req.query), page: 0, size: 10 }),
         ),
       };
-    const id = policyIdParam.safeParse(path.match(/^\/policies\/([^/]+)$/)?.[1]);
+    const id = policyIdParam.safeParse(path.match(/^\/policies\/([^/]+)(?:\/(?:endorse|cancel))?$/)?.[1]);
     if (id.success)
       return { user, policy: await optional(() => policies.findById(caller, id.data, {})) };
   }

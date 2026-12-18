@@ -3,9 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { routes } from '../../app.routes';
-import { AuthService } from '../../core/auth/auth.service';
-import { provideTestContent, settle } from '../../core/content/content.testing';
+import { routes } from '../../../app.routes';
+import { AuthService } from '../../../core/auth/auth.service';
+import { provideTestContent, settle } from '../../../core/content/content.testing';
 
 async function workspace(permissions: string[]) {
   const user = { firstName: 'Ada', fullName: 'Ada Test', roles: ['AGENT'] };

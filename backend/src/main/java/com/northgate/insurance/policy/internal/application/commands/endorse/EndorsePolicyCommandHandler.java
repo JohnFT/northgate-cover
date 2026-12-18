@@ -2,6 +2,10 @@ package com.northgate.insurance.policy.internal.application.commands.endorse;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
+import com.northgate.insurance.policy.internal.domain.aggregates.Policy;
+import com.northgate.insurance.shared.Money;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -77,11 +81,9 @@ public class EndorsePolicyCommandHandler {
         this.clock = clock;
     }
 
-    @Transactional(isolation = Isolation.REPEATABLE_READ)
-    public EndorsePolicyResult handle(
-            EndorsePolicyCommand command,
-            EventProcessingContext context) {
+    private record Prepared(Policy policy, Instant now, LocalDate today, InsuredValue insuredValue, Money annualPremium) {}
 
+    private Prepared prepare(EndorsePolicyCommand command) {
         // 1. Authorize operation
 
         authorizationService.requirePermission(
@@ -144,6 +146,46 @@ public class EndorsePolicyCommandHandler {
                 insuredValue,
                 marketConfiguration);
 
+        return new Prepared(policy, now, today, insuredValue, annualPremium);
+    }
+
+    public record Simulation(UUID policyId, BigDecimal currentInsuredValue, BigDecimal newInsuredValue,
+            BigDecimal currentAnnualPremium, BigDecimal newAnnualPremium,
+            LocalDate effectiveDate, LocalDate termStart, LocalDate termEnd, long termDays,
+            long remainingDays, BigDecimal financialImpact, String currency) {}
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Simulation simulate(EndorsePolicyCommand command) {
+        var input = prepare(command);
+        var policy = input.policy();
+        var term = policy.getPolicyTerm();
+        var date = command.effectiveDate();
+        var current = policy.getVersionAt(date).orElseThrow();
+        var proposed = policy.previewEndorsement(input.insuredValue(), input.annualPremium(), date,
+                command.performedBy(), input.today(), input.now());
+        long version = proposed.getLatestVersion().versionNumber();
+        var primary = premiumMovementService.findExpectedEndorsement(proposed, version);
+        var impact = premiumReconciliationService.reconcile(proposed, command.performedBy(),
+                command.reason(), input.now(), version).stream()
+                .map(request -> request.amount().amount())
+                .reduce(primary.expectedAmount().amount(), BigDecimal::add);
+        return new Simulation(command.policyId(), current.insuredValue().amount(), input.insuredValue().amount(),
+                current.annualPremium().amount(), input.annualPremium().amount(),
+                date, term.startDate(), term.endDate(), term.totalDays(), term.remainingDays(date),
+                impact, policy.getMarketConfiguration().currency().getCurrencyCode());
+    }
+
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
+    public EndorsePolicyResult handle(
+            EndorsePolicyCommand command,
+            EventProcessingContext context) {
+
+        var input = prepare(command);
+        var policy = input.policy();
+        var now = input.now();
+        var today = input.today();
+        var insuredValue = input.insuredValue();
+        var annualPremium = input.annualPremium();
         // 9. Apply endorsement
 
         var policyVersion = policy.endorse(

@@ -4,9 +4,9 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { QuoteView } from '@shared/contracts/quote.contract';
-import { routes } from '../../app.routes';
-import { AuthService } from '../../core/auth/auth.service';
-import { provideTestContent, settle } from '../../core/content/content.testing';
+import { routes } from '../../../app.routes';
+import { AuthService } from '../../../core/auth/auth.service';
+import { provideTestContent, settle } from '../../../core/content/content.testing';
 
 const ID = '655f7f74-19ab-459b-889e-72cdbb189538';
 const today = new Date().toISOString().slice(0, 10);

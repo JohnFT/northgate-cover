@@ -56,7 +56,7 @@ public class PremiumMovementService {
         return ledgerService.register(request);
     }
 
-    private ExpectedEndorsementPremium findExpectedEndorsement(
+    public ExpectedEndorsementPremium findExpectedEndorsement(
             Policy policy,
             long versionNumber) {
 
@@ -106,6 +106,14 @@ public class PremiumMovementService {
         return ledgerService.register(request);
     }
 
+    public Money cancellationPremium(Policy policy, java.time.LocalDate date) {
+        return timelineService.getAnnualPremiumBeforeCancellation(policy, date);
+    }
+
+    public Money cancellationRefund(Policy policy, java.time.LocalDate date) {
+        return timelineService.calculateExpectedCancellationRefund(policy, date);
+    }
+
     public MovementInformation registerCancellation(
             Policy policy,
             CancellationRequest cancellation,
@@ -113,7 +121,7 @@ public class PremiumMovementService {
             String reason,
             Instant now) {
 
-        Money refund = timelineService.calculateExpectedCancellationRefund(
+        Money refund = cancellationRefund(
                 policy,
                 cancellation.getEffectiveDate());
 

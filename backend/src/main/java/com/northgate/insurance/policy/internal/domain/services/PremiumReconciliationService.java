@@ -96,6 +96,12 @@ public class PremiumReconciliationService {
             String reason,
             Instant now) {
 
+        return reconcile(policy, performedBy, reason, now, 0);
+    }
+
+    // The proposed version has no ledger entry yet. Its primary amount is counted separately.
+    public List<RegisterMovementRequest> reconcile(
+            Policy policy, UserId performedBy, String reason, Instant now, long proposedVersion) {
         Objects.requireNonNull(policy);
         Objects.requireNonNull(performedBy);
         Objects.requireNonNull(reason);
@@ -119,6 +125,7 @@ public class PremiumReconciliationService {
 
         for (ExpectedEndorsementPremium expected : expectedEndorsements) {
 
+            if (expected.policyVersionNumber() == proposedVersion) continue;
             MovementInformation originalMovement = originalEndorsements.get(
                     expected.policyVersionNumber());
 

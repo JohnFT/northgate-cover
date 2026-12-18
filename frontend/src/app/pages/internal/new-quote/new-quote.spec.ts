@@ -2,8 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute } from '@angular/router';
-import { AuthService } from '../../core/auth/auth.service';
-import { provideTestContent, settle } from '../../core/content/content.testing';
+import { AuthService } from '../../../core/auth/auth.service';
+import { provideTestContent, settle } from '../../../core/content/content.testing';
 import { NewQuote } from './new-quote';
 
 const path = '/api/quotes';

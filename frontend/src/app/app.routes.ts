@@ -23,6 +23,7 @@ export const routes: Routes = [
   {
     path: '',
     canMatch: [authGuard, passwordChangedGuard],
+    loadComponent: () => import('./pages/internal/shell/shell').then((m) => m.Shell),
     children: [
       {
         path: '',
@@ -61,9 +62,29 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/internal/policies/policies').then((m) => m.Policies),
       },
       {
+        path: 'policies/:id/endorse',
+        canMatch: [permissionGuard],
+        data: {
+          breadcrumb: ['policies', 'policy', 'endorse'],
+          permissions: ['POLICY_READ', 'POLICY_ENDORSE'],
+          operation: 'endorse',
+        },
+        loadComponent: () => import('./pages/internal/policy/policy').then((m) => m.Policy),
+      },
+      {
+        path: 'policies/:id/cancel',
+        canMatch: [permissionGuard],
+        data: {
+          breadcrumb: ['policies', 'policy', 'cancel'],
+          permissions: ['POLICY_READ', 'POLICY_CANCEL'],
+          operation: 'cancel',
+        },
+        loadComponent: () => import('./pages/internal/policy/policy').then((m) => m.Policy),
+      },
+      {
         path: 'policies/:id',
         canMatch: [permissionGuard],
-        data: { breadcrumb: ['policies', 'policy'], permissions: ['POLICY_READ'], policy: true },
+        data: { breadcrumb: ['policies', 'policy'], permissions: ['POLICY_READ'] },
         loadComponent: () => import('./pages/internal/policy/policy').then((m) => m.Policy),
       },
       {

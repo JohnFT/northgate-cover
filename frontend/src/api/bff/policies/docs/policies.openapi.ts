@@ -43,13 +43,21 @@ const command = (
   request: string,
   status: '200' | '201',
   result: string,
+  simulation = false,
 ) => ({
   post: {
     tags,
     summary,
-    description: `Requires **${permission}**. Retry with the same Idempotency-Key and body.`,
+    description: simulation
+      ? `Requires **${permission}**. Read only.`
+      : `Requires **${permission}**. Retry with the same Idempotency-Key and body.`,
     security,
-    parameters: [policyId, idempotencyHeader, csrfHeader, correlationHeader],
+    parameters: [
+      policyId,
+      ...(simulation ? [] : [idempotencyHeader]),
+      csrfHeader,
+      correlationHeader,
+    ],
     requestBody: jsonBody(request),
     responses: {
       [status]: jsonResponse('Done', result),
@@ -58,7 +66,9 @@ const command = (
       '403': problemResponse('CSRF_REJECTED or ACCESS_DENIED'),
       '404': problemResponse('Policy not found'),
       '409': problemResponse(
-        'Backend conflict: policy state, or Idempotency-Key reused with another body',
+        simulation
+          ? 'Policy state conflict'
+          : 'Backend conflict: policy state, or Idempotency-Key reused with another body',
       ),
       '503': problemResponse('BACKEND_UNAVAILABLE or SESSION_STORE_UNAVAILABLE'),
     },
@@ -137,6 +147,22 @@ export const policiesOpenApi: OpenApiModuleDocs = {
         },
       },
     },
+    '/api/policies/{id}/endorsements/simulation': command(
+      'Simulate endorsements',
+      'POLICY_ENDORSE',
+      'EndorseSimulationRequest',
+      '200',
+      'EndorseSimulation',
+      true,
+    ),
+    '/api/policies/{id}/cancel/simulation': command(
+      'Simulate cancel',
+      'POLICY_CANCEL',
+      'CancelSimulationRequest',
+      '200',
+      'CancelSimulation',
+      true,
+    ),
     '/api/policies/{id}/endorsements': command(
       'Endorse a policy (new insured value)',
       'POLICY_ENDORSE',
@@ -232,6 +258,38 @@ export const policiesOpenApi: OpenApiModuleDocs = {
     }),
     PolicyPage: pageOf('PolicySummary'),
     PremiumMovementPage: pageOf('PremiumMovement'),
+    EndorseSimulationRequest: object({
+      effectiveDate: date,
+      insuredValue: { type: 'number', exclusiveMinimum: 0 },
+    }),
+    EndorseSimulation: object({
+      policyId: uuid,
+      effectiveDate: date,
+      termStart: date,
+      termEnd: date,
+      termDays: integer,
+      remainingDays: integer,
+      currency: { type: 'string' },
+      currentInsuredValue: { type: 'number' },
+      newInsuredValue: { type: 'number' },
+      currentAnnualPremium: { type: 'number' },
+      newAnnualPremium: { type: 'number' },
+      financialImpact: { type: 'number' },
+    }),
+    CancelSimulationRequest: object({
+      effectiveDate: date,
+    }),
+    CancelSimulation: object({
+      policyId: uuid,
+      effectiveDate: date,
+      termStart: date,
+      termEnd: date,
+      termDays: integer,
+      remainingDays: integer,
+      currency: { type: 'string' },
+      annualPremium: { type: 'number' },
+      refund: { type: 'number' },
+    }),
     EndorsePolicyRequest: object({
       insuredValue: { type: 'number', exclusiveMinimum: 0, example: 300000 },
       effectiveDate: date,
