@@ -1,0 +1,256 @@
+<div class="bar">
+  <div>
+    <h1>Welcome, {{ auth.user()?.firstName || auth.user()?.fullName }}</h1>
+    <p>Manage your quotations, follow risk reviews and check policy coverage.</p>
+  </div>
+  <div class="actions">
+    <button (click)="refresh()" [disabled]="loading()">↻ Refresh</button>
+    @if (create) {
+      <a class="primary" routerLink="/quotes/new">＋ New quotation</a>
+    }
+  </div>
+</div>
+@if (tracker.message()) {
+  <p role="status">
+    {{ tracker.message() }}
+    @if (tracker.delayed()) {
+      <button (click)="tracker.retry()">Check again</button>
+    }
+  </p>
+}
+@if (!cards.length) {
+  <p>Account permissions do not include quotation or policy listings.</p>
+}
+<div class="metrics">
+  @for (c of cards; track c.key) {
+    <div class="metric">
+      <a [routerLink]="c.key === 'active' ? '/policies' : '/quotes'" [queryParams]="filters[c.key]">
+        <svg
+          viewBox="0 0 24 24"
+          width="19"
+          height="19"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path [attr.d]="c.icon" />
+        </svg>
+        {{ c.label }}
+        @if (data()[c.key]; as page) {
+          <strong>{{ page.totalElements | number }}</strong>
+        } @else if (data()[c.key] === undefined) {
+          <div class="skeleton" aria-label="Loading"></div>
+        } @else {
+          <small>Unavailable</small>
+        }
+      </a>
+      @if (data()[c.key] === null) {
+        <button (click)="retry(c.key)">Retry</button>
+      }
+    </div>
+  }
+</div>
+<div class="columns">
+  @if (groups.length) {
+    <section>
+      <header><h2>Requires attention</h2></header>
+      @if (clear()) {
+        <p class="empty">Nothing needs your attention right now.</p>
+      }
+      @for (g of groups; track g.key) {
+        @if (data()[g.key]; as page) {
+          @if (page.totalElements) {
+            <div class="group">
+              <a
+                [routerLink]="g.key === 'scheduled' ? '/policies' : '/quotes'"
+                [queryParams]="filters[g.key]"
+                >{{ g.label }} · {{ page.totalElements }} →</a
+              >
+            </div>
+            @for (item of page.content; track $index) {
+              <div class="task">
+                @if ('policyId' in item && 'policyNumber' in item) {
+                  <div>
+                    <b>{{ item.businessName }}</b><small
+                      >Cancellation scheduled · Effective
+                      {{ item.scheduledCancellationDate || 'date unavailable' }}</small
+                    >
+                  </div>
+                  <a [routerLink]="['/policies', item.policyId]">View policy →</a>
+                } @else if ('reviewStatus' in item) {
+                  <div>
+                    <a [routerLink]="['/quotes', item.quoteId]">{{ item.businessName }}</a>
+                    <small
+                      >{{ item.status | titlecase }} ·
+                      {{ item.reviewStatus.replaceAll('_', ' ') | titlecase }} ·
+                      @if (g.key === 'rejected' && item.reviewedAt) {
+                        Reviewed {{ item.reviewedAt | date: 'mediumDate' : 'UTC' }}
+                      } @else {
+                        {{ item.status === 'EXPIRED' ? 'Expired' : 'Expires' }}
+                        {{ item.expiresAt | date: 'mediumDate' : 'UTC' }}
+                      }
+                    </small>
+                  </div>
+                  <div class="actions">
+                    <a [routerLink]="['/quotes', item.quoteId]"
+                      >{{ g.key === 'ready' && issue ? 'Review & issue' : 'View quotation' }} →</a
+                    >
+                    @if (create && (g.key === 'rejected' || g.key === 'expired')) {
+                      <a [routerLink]="['/quotes/new']" [queryParams]="{ from: item.quoteId }"
+                        >New quotation →</a
+                      >
+                    }
+                  </div>
+                }
+              </div>
+            }
+          }
+        } @else if (data()[g.key] === null) {
+          <p class="empty" role="alert">
+            {{ g.label }} unavailable. <button (click)="retry(g.key)">Retry</button>
+          </p>
+        } @else {
+          <div class="skeleton"></div>
+        }
+      }
+    </section>
+  }
+  @if (create || canPolicy || (canQuote && issue)) {
+    <section class="quick">
+      <header><h2>Quick actions</h2></header>
+      @if (create) {
+        <a routerLink="/quotes/new">New quotation</a>
+      }
+      @if (canQuote && issue) {
+        <a routerLink="/quotes" [queryParams]="filters['ready']">Ready to issue</a>
+      }
+      @if (canPolicy) {
+        <a routerLink="/policies">Search policies</a
+        ><a routerLink="/policies" [queryParams]="filters['scheduled']">Scheduled cancellations</a>
+      }
+    </section>
+  }
+</div>
+@if (canQuote) {
+  <section>
+    <header>
+      <h2>Recent quotations</h2>
+      <a routerLink="/quotes">View all quotations →</a>
+    </header>
+    @if (data().recentQuotes; as quotes) {
+      @if (quotes.content.length) {
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Business name</th>
+                <th>Business type</th>
+                <th>Insured value</th>
+                <th>Annual premium</th>
+                <th>Status</th>
+                <th>Risk review</th>
+                <th>Created (UTC)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (q of quotes.content; track q.quoteId) {
+                <tr (click)="router.navigate(['/quotes', q.quoteId])">
+                  <td>
+                    <a [routerLink]="['/quotes', q.quoteId]" (click)="$event.stopPropagation()">{{
+                      q.businessName
+                    }}</a>
+                  </td>
+                  <td>{{ q.businessType.replaceAll('_', ' ') | titlecase }}</td>
+                  <td>{{ q.insuredValue.amount | currency: q.insuredValue.currency : 'code' }}</td>
+                  <td>
+                    {{ q.annualPremium.amount | currency: q.annualPremium.currency : 'code' }}
+                  </td>
+                  <td>
+                    <span>{{ q.status | titlecase }}</span>
+                  </td>
+                  <td>
+                    <span [attr.data-state]="q.reviewStatus">{{
+                      q.reviewStatus.replaceAll('_', ' ') | titlecase
+                    }}</span>
+                  </td>
+                  <td>{{ q.createdAt | date: 'mediumDate' : 'UTC' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="empty">No quotations have been created yet.</p>
+      }
+    } @else if (data().recentQuotes === null) {
+      <p class="empty" role="alert">
+        Quotations unavailable. <button (click)="retry('recentQuotes')">Retry</button>
+      </p>
+    } @else {
+      <div class="skeleton"></div>
+    }
+  </section>
+}
+@if (canPolicy) {
+  <section>
+    <header>
+      <h2>Recent policies</h2>
+      <a routerLink="/policies">View all policies →</a>
+    </header>
+    @if (data().recentPolicies; as policies) {
+      @if (policies.content.length) {
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Policy number</th>
+                <th>Business name</th>
+                <th>Annual premium</th>
+                <th>Coverage start</th>
+                <th>Coverage end</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of policies.content; track p.policyId) {
+                <tr (click)="router.navigate(['/policies', p.policyId])">
+                  <td>
+                    <a
+                      [routerLink]="['/policies', p.policyId]"
+                      (click)="$event.stopPropagation()"
+                      >{{ p.policyNumber }}</a
+                    >
+                  </td>
+                  <td>{{ p.businessName }}</td>
+                  <td>
+                    @if (p.currentAnnualPremium; as m) {
+                      {{ m.amount | currency: m.currency : 'code' }}
+                    } @else {
+                      Unavailable
+                    }
+                  </td>
+                  <td>{{ p.coverageStartDate }}</td>
+                  <td>{{ p.coverageEndDate }}</td>
+                  <td>
+                    <span>{{ p.status.replaceAll('_', ' ') | titlecase }}</span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="empty">No policies have been issued yet.</p>
+      }
+    } @else if (data().recentPolicies === null) {
+      <p class="empty" role="alert">
+        Policies unavailable. <button (click)="retry('recentPolicies')">Retry</button>
+      </p>
+    } @else {
+      <div class="skeleton"></div>
+    }
+  </section>
+}

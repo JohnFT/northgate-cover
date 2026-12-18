@@ -1,0 +1,113 @@
+@if (auth.user(); as user) {
+  <div
+    class="frame"
+    [attr.data-theme]="theme()"
+    [class.compact]="collapsed()"
+    [class.open]="open()"
+  >
+    @if (open()) {
+      <button class="shade" aria-label="Close navigation" (click)="open.set(false)"></button>
+    }
+    <aside>
+      <a class="home-link" routerLink="/" aria-label="Northgate Cover" (click)="open.set(false)">
+        <app-brand />
+      </a>
+      <input
+        type="search"
+        aria-label="Filter navigation"
+        placeholder="Quick jump…"
+        [value]="query()"
+        (input)="query.set($any($event.target).value.trimStart().toLowerCase())"
+      />
+      <nav>
+        @for (link of links; track link.path) {
+          @if (link.label.toLowerCase().includes(query()) && allowed(link.permissions)) {
+            @if (!$index || links[$index - 1].group !== link.group || query()) {
+              <h2>{{ link.group }}</h2>
+            }
+            <a
+              [routerLink]="link.path"
+              routerLinkActive="active"
+              [routerLinkActiveOptions]="{ exact: true }"
+              ariaCurrentWhenActive="page"
+              [attr.aria-label]="link.label"
+              [title]="link.label"
+              (click)="open.set(false)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="17"
+                height="17"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+              >
+                <path [attr.d]="link.icon" /></svg
+              ><span>{{ link.label }}</span></a
+            >
+          }
+        }
+      </nav>
+      <strong
+        ><b>{{ user.fullName.slice(0, 1) }}</b
+        ><span
+          >{{ user.fullName }}<small>{{ user.roles.join(', ') }}</small></span
+        ></strong
+      >
+      <button (click)="logout()" aria-label="Sign out">↪ <span>Sign out</span></button>
+    </aside>
+    <div class="content">
+      <header>
+        <button
+          class="desktop"
+          aria-label="Toggle sidebar"
+          (click)="collapsed.set(!collapsed()); query.set('')"
+        >
+          ☰
+        </button>
+        <button class="mobile" aria-label="Open navigation" (click)="open.set(true)">☰</button>
+        <a class="home-link mobile" routerLink="/"><app-brand /></a>
+        <a class="desktop" routerLink="/">Workspace</a>
+        <span class="desktop">
+          @if (router.url.startsWith('/admin')) {
+            / Administration / Users
+          } @else if (router.url.startsWith('/quotes')) {
+            / Quotations
+          } @else if (router.url.startsWith('/policies')) {
+            / Policies
+          } @else if (router.url.startsWith('/risk-review')) {
+            / Risk review
+          }
+        </span>
+        <button
+          class="theme-toggle"
+          type="button"
+          aria-label="Switch between light and dark themes"
+          title="Switch theme"
+          (click)="toggleTheme()"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path class="moon" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z" />
+            <g class="sun">
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+              />
+            </g>
+          </svg>
+        </button>
+      </header>
+      <main><router-outlet /></main>
+    </div>
+  </div>
+}

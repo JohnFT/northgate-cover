@@ -40,6 +40,7 @@ export interface QuoteView {
 
 /** Query of GET /api/quotes. Every field is optional. */
 export interface QuoteSearchQuery {
+  readonly readyToIssue?: boolean;
   readonly status?: QuoteStatus;
   readonly reviewStatus?: QuoteReviewStatus;
   readonly businessType?: BusinessType;

@@ -11,7 +11,8 @@ import { RedisConnection } from './core/redis';
 import { createOperationsModule } from './operations';
 import { createPoliciesModule } from './policies';
 import { createQuotesModule } from './quotes';
-import type { CurrentUser } from '@shared/contracts/session.contract';
+import { workspace } from './workspace';
+import type { SsrRequestContext } from '../../app/core/auth/ssr-request-context';
 
 export { loadBffConfig, type BffConfig };
 
@@ -19,7 +20,7 @@ export interface Bff {
   /** The /api router (src/api/index.ts mounts it). */
   readonly router: Router;
   /** For SSR page loads: the signed-in user, or null. Needs parsed cookies. */
-  currentUser(req: Request): Promise<CurrentUser | null>;
+  pageContext(req: Request): Promise<SsrRequestContext>;
   /** For SSR page loads: issues the CSRF cookie when missing or stale. */
   ensureCsrfCookie(req: Request, res: Response): void;
   /** Closes connections (Redis) on shutdown. */
@@ -71,7 +72,11 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
 
   return {
     router,
-    currentUser: (req) => auth.controller.currentUser(req),
+    async pageContext(req) {
+      const session = await auth.controller.sessionForRender(req);
+      if (!session) return { user: null };
+      return workspace(req, session, quotes.service, policies.service);
+    },
     ensureCsrfCookie: (req, res) => auth.controller.ensureCsrfCookie(req, res),
     close: async () => {
       await redis?.close();

@@ -72,6 +72,7 @@ export const quotesOpenApi: OpenApiModuleDocs = {
         security,
         parameters: [
           { name: 'status', in: 'query', schema: status },
+          { name: 'readyToIssue', in: 'query', schema: { type: 'boolean' } },
           { name: 'reviewStatus', in: 'query', schema: reviewStatus },
           { name: 'businessType', in: 'query', schema: businessType },
           { name: 'businessName', in: 'query', schema: { type: 'string', maxLength: 255 } },

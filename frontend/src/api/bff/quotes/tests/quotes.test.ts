@@ -46,6 +46,26 @@ describe('BFF quotes (/api/quotes)', () => {
     return browser;
   }
 
+  it('preloads only authorized quotations for SSR without serializing session secrets', async () => {
+    backend.addQuote();
+    const browser = await signedIn();
+    const text = await (await browser.request('GET', '/quotes')).text();
+    expect(JSON.parse(text).quotes.content[0].businessName).toBe('Trattoria Roma');
+    expect(text).not.toContain('eyJ');
+    expect(text).not.toContain('internalNote');
+    await browser.request('GET', '/risk-review');
+    expect(backend.requests[1].path).toContain('reviewStatus=PENDING');
+    expect(backend.requests[1].path).toContain('status=OPEN');
+  });
+
+  it('skips SSR quote requests without read permission', async () => {
+    backend.permissions = [];
+    const browser = await signedIn();
+    const context = await (await browser.request('GET', '/quotes')).json();
+    expect(context.quotes).toBeUndefined();
+    expect(backend.requests).toHaveLength(0);
+  });
+
   function command(
     browser: Browser,
     path: string,

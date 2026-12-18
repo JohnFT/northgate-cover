@@ -1,0 +1,90 @@
+<h1>Create user &amp; permissions</h1>
+<p>Provision an internal account, assign a base role, and review effective permissions.</p>
+<div class="layout">
+  <div>
+    <section>
+      <h2>User details</h2>
+      <p>Account identity and organizational assignment for audit attribution.</p>
+      <div class="grid">
+        <label
+          >Full name<input
+            required
+            type="text"
+            placeholder="Claire Vermeulen"
+            (input)="name.set($any($event.target).value.trim())"
+        /></label>
+        <label
+          >Work email<input required type="email" placeholder="name@northgatecover.com"
+        /></label>
+        <label
+          >Department<select>
+            <option>Commercial Underwriting</option>
+            <option>Risk &amp; Compliance</option>
+            <option>Platform Administration</option>
+          </select></label
+        >
+        <label
+          >Initial account state<select
+            (change)="invited.set($any($event.target).selectedIndex === 1)"
+          >
+            <option>Active — force password change</option>
+            <option>Invited — send activation link</option>
+          </select></label
+        >
+      </div>
+    </section>
+    <section>
+      <span class="badge">{{ enabled().size }} of {{ total }} active</span>
+      <h2>Role &amp; effective permissions</h2>
+      <p>Select a standard role preset or customize the preview.</p>
+      <div class="roles">
+        @for (item of roles; track item.name) {
+          <label [class.selected]="role() === item"
+            ><input
+              type="radio"
+              name="role"
+              [checked]="role() === item"
+              (change)="select(item)"
+            />{{ item.name }}<small>{{ item.description }}</small></label
+          >
+        }
+      </div>
+      <div class="grid">
+        @for (group of groups; track group.name) {
+          <div class="group">
+            <h3>{{ group.name }}</h3>
+            @for (permission of group.items; track permission) {
+              <label
+                ><input
+                  type="checkbox"
+                  [checked]="enabled().has(permission)"
+                  (change)="toggle(permission)"
+                />{{ permission.toLowerCase().replaceAll('_', ' ') }}</label
+              >
+            }
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+  <section class="summary">
+    <h2>Provisioning summary</h2>
+    <p>Effective access preview before account creation.</p>
+    <dl aria-live="polite">
+      <dt>User</dt>
+      <dd>{{ name() || 'New user' }}</dd>
+      <dt>Role preset</dt>
+      <dd>{{ role().name }} {{ customized() ? '(custom preview)' : '' }}</dd>
+      <dt>Permissions</dt>
+      <dd>{{ enabled().size }} of {{ total }} enabled</dd>
+      <dt>Password</dt>
+      <dd>{{ invited() ? 'Activation link' : 'Rotate on first sign-in' }}</dd>
+    </dl>
+    @if (customized()) {
+      <button (click)="select(role())">Restore role permissions</button>
+    }
+    <p>Preview only. Account creation and invitations are not connected yet.</p>
+    <button disabled>Create user &amp; send invite</button>
+    <a routerLink="/">Cancel</a>
+  </section>
+</div>

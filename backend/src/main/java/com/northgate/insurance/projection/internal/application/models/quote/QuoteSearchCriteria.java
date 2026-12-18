@@ -8,7 +8,13 @@ public record QuoteSearchCriteria(
         QuoteStatus status,
         QuoteReviewStatus reviewStatus,
         String businessType,
-        String businessNamePrefix) {
+        String businessNamePrefix,
+        boolean readyToIssue) {
+
+    public QuoteSearchCriteria(QuoteStatus status, QuoteReviewStatus reviewStatus,
+            String businessType, String businessNamePrefix) {
+        this(status, reviewStatus, businessType, businessNamePrefix, false);
+    }
 
     public static QuoteSearchCriteria any() {
         return new QuoteSearchCriteria(null, null, null, null);

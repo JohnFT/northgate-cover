@@ -178,6 +178,13 @@ public class QuoteReadModelRepositoryAdapter
             });
         }
 
+        // Apply before both count and pagination. Match Quote.validateIssuance on the UTC business date.
+        if (criteria.readyToIssue()) {
+            where.append(" AND lifecycle_status = 'OPEN' AND created_at <= :now AND expires_at > :now"
+                    + " AND review_status IN ('NOT_REQUIRED', 'APPROVED') AND start_date >= :today");
+            parameters.addValue("today", now.atZone(java.time.ZoneOffset.UTC).toLocalDate());
+        }
+
         if (criteria.reviewStatus() != null) {
             where.append(" AND review_status = :reviewStatus");
             parameters.addValue("reviewStatus", criteria.reviewStatus().name());

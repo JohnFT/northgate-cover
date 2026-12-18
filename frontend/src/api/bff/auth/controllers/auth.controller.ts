@@ -4,7 +4,6 @@ import type { Request, Response } from 'express';
 
 import type {
   ChangePasswordRequest,
-  CurrentUser,
   ForgotPasswordRequest,
   LoginRequest,
   SessionView,
@@ -79,15 +78,15 @@ export class AuthController {
 
   // For SSR page loads (src/api/ssr), not routes.
 
-  /** The signed-in user, or null. Never fails the page: errors mean "signed out". */
-  async currentUser(req: Request): Promise<CurrentUser | null> {
+  /** Server-only session. Never serialize this object. Never fails the page: errors mean "signed out". */
+  async sessionForRender(req: Request): Promise<Session | null> {
     const sessionId = this.cookies.sessionId(req);
     if (!sessionId) {
       return null;
     }
     try {
       const session = await this.auth.getActiveSession(sessionId, randomUUID());
-      return session?.user ?? null;
+      return session ?? null;
     } catch (error) {
       console.error('[bff] could not resolve the session for SSR', error);
       return null;

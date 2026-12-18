@@ -40,7 +40,7 @@ describe('Recovery pages', () => {
       const url = '/api/auth/' + path;
       const request = http.expectOne({ method: 'POST', url });
       expect(request.request.body).toEqual(
-        account ? { username: 'ada', documentNumber: '001-A' } : { username: 'ada' },
+        account ? { username: 'ada', documentNumber: '001-A' } : { login: 'ada' },
       );
       request.flush({}, { status: 404, statusText: 'Not Found' });
       await Promise.resolve();

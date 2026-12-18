@@ -1,7 +1,7 @@
 app-auth-layout {
-  $ink: #040d09;
+  $ink: #18181b;
   $line: #e5e7eb;
-  $moss: #4b5854;
+  $moss: #52525b;
   display: grid;
   min-height: 100dvh;
   color: $moss;
@@ -21,8 +21,7 @@ app-auth-layout {
     justify-content: space-between;
   }
   header,
-  .row,
-  .brand {
+  .row {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -30,18 +29,6 @@ app-auth-layout {
   }
   header {
     flex-wrap: wrap;
-  }
-  .brand {
-    color: $ink;
-    font-size: 16px;
-    letter-spacing: -0.4px;
-    font-weight: 600;
-  }
-  .brand svg {
-    background: $ink;
-    color: white;
-    padding: 7px;
-    border-radius: 8px;
   }
   a {
     color: inherit;
@@ -177,13 +164,13 @@ app-auth-layout {
       border-radius: 20px;
     }
     span {
-      background: #a3d2b5;
-      color: #14532d;
+      background: #e4e4e7;
+      color: #18181b;
       font-weight: 600;
     }
     code {
       background: #ffffff1a;
-      color: #f0eed9;
+      color: #fafafa;
       margin-left: 8px;
     }
     aside p {
@@ -202,7 +189,7 @@ app-auth-layout {
       gap: 16px;
     }
     dt {
-      color: #f0eed9cc;
+      color: #fafafacc;
     }
     dd {
       margin: 2px 0 0;
