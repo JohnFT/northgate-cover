@@ -1,14 +1,8 @@
 import { Routes } from '@angular/router';
 
-import { authGuard, guestGuard, permissionGuard } from './core/auth/guards';
+import { authGuard, guestGuard, passwordChangedGuard, permissionGuard } from './core/auth/guards';
 
 export const routes: Routes = [
-  {
-    path: 'recover-username',
-    title: 'Recover your account | Northgate Cover',
-    canMatch: [guestGuard],
-    loadComponent: () => import('./pages/recovery/recovery-page').then((m) => m.RecoveryPage),
-  },
   {
     path: 'forgot-password',
     title: 'Reset your password | Northgate Cover',
@@ -22,8 +16,15 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/login/login-page').then((m) => m.LoginPage),
   },
   {
-    path: '',
+    path: 'change-password',
+    title: 'Change your password | Northgate Cover',
     canMatch: [authGuard],
+    loadComponent: () =>
+      import('./pages/change-password/change-password-page').then((m) => m.ChangePasswordPage),
+  },
+  {
+    path: '',
+    canMatch: [authGuard, passwordChangedGuard],
     loadComponent: () => import('./pages/internal/shell').then((m) => m.Shell),
     children: [
       {

@@ -8,11 +8,13 @@ const SESSION = {
   user: {
     userId: '11111111-1111-4111-8111-111111111111',
     username: 'admin',
+    email: 'ada@northgate.test',
     firstName: 'Ada',
     lastName: 'Admin',
     fullName: 'Ada Admin',
     roles: ['ADMIN'],
     permissions: ['QUOTE_READ'],
+    passwordChangeRequired: false,
   },
   sessionExpiresAt: new Date().toISOString(),
 };

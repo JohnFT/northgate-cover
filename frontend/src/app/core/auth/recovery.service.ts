@@ -4,11 +4,7 @@ import { firstValueFrom } from 'rxjs';
 
 import type { ForgotPasswordRequest } from '@shared/contracts/session.contract';
 
-/**
- * Account recovery through the BFF. Successful requests need no account
- * details in the response. recover-username is still a proposed contract: the
- * BFF does not implement it yet (404).
- */
+/** Forgotten passwords through the BFF. The response never says whether the account exists. */
 @Injectable({ providedIn: 'root' })
 export class RecoveryService {
   private readonly http = inject(HttpClient);
@@ -17,11 +13,5 @@ export class RecoveryService {
   requestPasswordReset(login: string) {
     const body: ForgotPasswordRequest = { login };
     return firstValueFrom(this.http.post<void>('/api/auth/forgot-password', body));
-  }
-
-  recoverAccount(username: string, documentNumber: string) {
-    return firstValueFrom(
-      this.http.post<void>('/api/auth/recover-username', { username, documentNumber }),
-    );
   }
 }

@@ -16,21 +16,11 @@ const panels = {
   password: {
     badge: 'Account Recovery',
     tag: 'Audit Logged',
-    copy: 'Time-limited verification links protect your underwriting workspace and invalidate prior sessions upon reset.',
+    copy: 'Temporary passwords expire on their own, must be replaced at first sign-in, and end every other session once used.',
     stats: [
-      ['Link validity', '15 minutes'],
+      ['Temporary password', '30 minutes'],
       ['Session policy', 'Auto-revoke'],
       ['Access control', 'Permission-based'],
-    ],
-  },
-  account: {
-    badge: 'Identity Verification',
-    tag: 'Zero-Trust',
-    copy: 'Your corporate sign-in identifier is never exposed publicly—verified reminders are dispatched only to your registered recovery address.',
-    stats: [
-      ['Lookup privacy', 'Masked hint'],
-      ['Audit trail', 'Recorded'],
-      ['Support', 'IT Admin'],
     ],
   },
 };

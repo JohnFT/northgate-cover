@@ -12,7 +12,11 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import type { CurrentUser, SessionView } from '@shared/contracts/session.contract';
+import type {
+  ChangePasswordRequest,
+  CurrentUser,
+  SessionView,
+} from '@shared/contracts/session.contract';
 import { SsrRequestContext } from './ssr-request-context';
 
 const SESSION_USER = makeStateKey<CurrentUser | null>('northgate.session.user');
@@ -35,6 +39,10 @@ export class AuthService {
 
   readonly user = this.currentUser.asReadonly();
   readonly isAuthenticated = computed(() => this.currentUser() !== null);
+  /** Signed in with a temporary password: only /change-password is usable. */
+  readonly passwordChangeRequired = computed(
+    () => this.currentUser()?.passwordChangeRequired ?? false,
+  );
 
   hasPermission(permission: string): boolean {
     return this.currentUser()?.permissions.includes(permission) ?? false;
@@ -83,6 +91,18 @@ export class AuthService {
       this.http.post<SessionView>('/api/auth/login', { username, password }),
     );
     this.currentUser.set(view.user);
+  }
+
+  /**
+   * On success the backend ends every session of the user, this one included:
+   * the user is signed out and signs in again with the new password.
+   * Rejects with the HttpErrorResponse (400 INVALID_PASSWORD,
+   * PASSWORD_POLICY_VIOLATION, PASSWORD_REUSE_NOT_ALLOWED; 401; 429...).
+   */
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    const body: ChangePasswordRequest = { currentPassword, newPassword };
+    await firstValueFrom(this.http.post('/api/auth/change-password', body));
+    this.currentUser.set(null);
   }
 
   /** The response renews the CSRF cookie for the signed-out state. */

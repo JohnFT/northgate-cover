@@ -15,6 +15,7 @@ for (const canAssign of [true, false]) {
           provide: AuthService,
           useValue: {
             isAuthenticated: () => true,
+            passwordChangeRequired: () => false,
             user: () => ({ fullName: 'Test', roles: [], permissions: [] }),
             hasPermission: (p: string) => p === 'USER_CREATE' || (p === 'ROLE_ASSIGN' && canAssign),
           },

@@ -18,6 +18,7 @@ async function workspace(permissions: string[]) {
         useValue: {
           user: () => user,
           isAuthenticated: () => true,
+          passwordChangeRequired: () => false,
           hasPermission: (p: string) => permissions.includes(p),
         },
       },

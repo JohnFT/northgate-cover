@@ -131,6 +131,12 @@ describe('Forgotten password', () => {
     expect(login.status).toBe(200);
     expect((await login.json()).user.passwordChangeRequired).toBe(true);
 
+    // Page loads skip the workspace data: the backend would refuse it
+    const page = await (await browser.request('GET', '/')).json();
+    expect(page.user.passwordChangeRequired).toBe(true);
+    expect(page.dashboard).toBeUndefined();
+    expect(backend.requests).toHaveLength(0);
+
     // The backend refuses everything else; the BFF passes its 403 through
     const blocked = await browser.request('GET', '/api/quotes');
     expect(blocked.status).toBe(403);

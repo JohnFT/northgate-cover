@@ -133,6 +133,29 @@ app-auth-layout {
     border-radius: 8px;
     font-size: 12px;
   }
+  [role='status'] {
+    background: #f0fdf4;
+    color: #166534;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+  label.check {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    font-weight: 400;
+  }
+  label.check input {
+    width: auto;
+    margin: 0;
+  }
+  button.link {
+    background: transparent;
+    color: $ink;
+    text-decoration: underline;
+    padding: 0;
+  }
   footer {
     border-top: 1px solid $line;
     padding-top: 16px;

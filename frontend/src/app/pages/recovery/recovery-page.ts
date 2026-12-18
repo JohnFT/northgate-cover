@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { RecoveryService } from '../../core/auth/recovery.service';
 import { AuthLayout } from '../auth-layout';
 
+/** /forgot-password: emails a temporary password (username or email). */
 @Component({
   selector: 'app-recovery-page',
   imports: [RouterLink, AuthLayout, ReactiveFormsModule],
@@ -12,19 +13,8 @@ import { AuthLayout } from '../auth-layout';
 })
 export class RecoveryPage {
   private readonly recovery = inject(RecoveryService);
-  protected readonly account =
-    inject(ActivatedRoute).snapshot.routeConfig?.path === 'recover-username';
   protected readonly form = inject(FormBuilder).nonNullable.group({
-    // Password reset accepts the username or the email (up to 254 characters)
-    username: [
-      '',
-      [
-        Validators.required,
-        Validators.pattern(/\S/),
-        Validators.maxLength(this.account ? 100 : 254),
-      ],
-    ],
-    documentNumber: ['', this.account ? [Validators.required, Validators.pattern(/\S/)] : []],
+    login: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(254)]],
   });
   protected readonly pending = signal(false);
   protected readonly sent = signal(false);
@@ -38,13 +28,8 @@ export class RecoveryPage {
       return;
     }
     this.pending.set(true);
-    const { username, documentNumber } = this.form.getRawValue();
     try {
-      if (this.account) {
-        await this.recovery.recoverAccount(username.trim(), documentNumber.trim());
-      } else {
-        await this.recovery.requestPasswordReset(username.trim());
-      }
+      await this.recovery.requestPasswordReset(this.form.getRawValue().login.trim());
       this.form.reset();
       this.sent.set(true);
     } catch (err) {

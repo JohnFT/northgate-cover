@@ -18,6 +18,7 @@ for (const path of ['/quotes', '/risk-review']) {
           useValue: {
             user: () => ({ fullName: 'Test', roles: [] }),
             isAuthenticated: () => true,
+            passwordChangeRequired: () => false,
             hasPermission: (p: string) => p === 'QUOTE_READ',
           },
         },

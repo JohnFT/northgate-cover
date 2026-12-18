@@ -30,6 +30,9 @@ export async function workspace(
   policies: PoliciesService,
 ): Promise<SsrRequestContext> {
   const { user, accessToken } = session;
+  // Signed in with a temporary password: the backend refuses everything but
+  // changing it (403 PASSWORD_CHANGE_REQUIRED), and Angular redirects there.
+  if (user.passwordChangeRequired) return { user };
   const caller = { accessToken, correlationId: randomUUID() };
   const path = req.path.replace(/\/$/, '');
   const readQuotes = user.permissions.includes('QUOTE_READ');
