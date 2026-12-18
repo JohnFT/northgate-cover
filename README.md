@@ -349,8 +349,13 @@ per user action, from the browser request through the outbox and RabbitMQ to
 the simple backend; the backends also publish Prometheus metrics.
 `./preview.sh observability` adds Grafana, Loki, Alloy and Prometheus with a
 ready-made dashboard at http://127.0.0.1:3001. Grafana + Loki rather than
-Elasticsearch + Kibana, because it fits in memory next to the app. Details in
-[docs/OBSERVABILITY.md](docs/OBSERVABILITY.md).
+Elasticsearch + Kibana, because it fits in memory next to the app.
+
+In production the EC2 machine writes the same JSON logs, and a small Grafana
+Alloy container ships them, with both backends' metrics, to a Grafana Cloud
+free-tier stack (logs labelled `env="production"`; the same dashboard is
+imported there). Details in [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) and
+[step 16 of the EC2 guide](deploy/ec2/README.md#step-16-logs-and-metrics-in-grafana-cloud-optional).
 
 ## Deployment
 
