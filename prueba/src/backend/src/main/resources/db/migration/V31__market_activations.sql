@@ -50,7 +50,8 @@ CREATE INDEX idx_market_activations_currency ON write_model.market_activations (
 -- * the currency is the configuration's and periods of one currency never overlap
 --   (serialized per currency with an advisory lock, error 23P01);
 -- * the past is never rewritten: a period can only be shortened, from now on, until it
---   has ended; only a period that has not started yet can be deleted (error 23514).
+--   has ended (5 minutes of clock tolerance); only a period that has not started yet can be
+--   deleted (error 23514).
 CREATE FUNCTION write_model.guard_market_activation()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -70,7 +71,8 @@ BEGIN
         IF OLD.valid_to IS NOT NULL AND OLD.valid_to <= now() THEN
             RAISE EXCEPTION 'An ended market activation cannot change' USING ERRCODE = '23514';
         END IF;
-        IF NEW.valid_to IS NULL OR NEW.valid_to < now()
+        -- "now" comes from the application servers: allow them a small clock difference.
+        IF NEW.valid_to IS NULL OR NEW.valid_to < now() - INTERVAL '5 minutes'
                 OR (OLD.valid_to IS NOT NULL AND NEW.valid_to > OLD.valid_to) THEN
             RAISE EXCEPTION 'A market activation can only be shortened, from now on' USING ERRCODE = '23514';
         END IF;

@@ -5,7 +5,6 @@ import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import com.northgate.simple.rating.common.model.Market;
 
 @ConfigurationProperties("simple")
 public record SimpleProperties(
@@ -16,7 +15,6 @@ public record SimpleProperties(
         String policyNumberSequence,
         String defaultCurrency,
         QuoteRules quote,
-        List<Market> markets,
         Sync sync) {
 
     /** Access token, refresh token (rotated) and absolute session lifetime. */

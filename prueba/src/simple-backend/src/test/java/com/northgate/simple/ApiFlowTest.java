@@ -3,6 +3,7 @@ package com.northgate.simple;
 import static com.northgate.simple.support.OpenApiContract.assertArrayOf;
 import static com.northgate.simple.support.OpenApiContract.assertMatches;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -308,6 +309,60 @@ class ApiFlowTest extends PostgresTestBase {
         call("/api/quotes/simulations", adminToken,
                 "{\"businessType\":\"OFFICE\",\"insuredValues\":[50000000],\"currency\":\"COP\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.options[0].annualPremium").value(560000.00));
+    }
+
+    @Test
+    void marketsAreVersionedAndPutInForceForPeriods() throws Exception {
+        var overview = read("/api/markets", "MarketsOverview");
+        assertThat(overview.get("versions").size()).isGreaterThanOrEqualTo(3);
+        assertThat(overview.get("periods").findValuesAsString("status")).contains("ACTIVE");
+
+        // GBP is not offered until a version of it is in force
+        call("/api/quotes/simulations", adminToken,
+                "{\"businessType\":\"OFFICE\",\"insuredValues\":[50000],\"currency\":\"GBP\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("UNSUPPORTED_CURRENCY"));
+        var version = body(call("/api/markets/versions", adminToken, gbpVersion("150"))
+                .andExpect(status().isCreated()));
+        assertMatches(version, "MarketVersion");
+        assertThat(version.get("version").asInt()).isEqualTo(1);
+        var period = body(call("/api/markets/periods", adminToken,
+                "{\"marketId\":\"SIMPLE_GBP\",\"version\":1}").andExpect(status().isCreated()));
+        assertMatches(period, "MarketPeriod");
+        assertThat(period.get("status").asString()).isEqualTo("ACTIVE");
+        call("/api/quotes/simulations", adminToken,
+                "{\"businessType\":\"OFFICE\",\"insuredValues\":[50000],\"currency\":\"GBP\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.marketId").value("SIMPLE_GBP"));
+
+        // v2 from tomorrow: overlaps unless it replaces the period in force
+        body(call("/api/markets/versions", adminToken, gbpVersion("175")).andExpect(status().isCreated()));
+        String tomorrow = java.time.Instant.now().plus(java.time.Duration.ofDays(1)).toString();
+        String next = "{\"marketId\":\"SIMPLE_GBP\",\"version\":2,\"validFrom\":\"" + tomorrow + "\"";
+        call("/api/markets/periods", adminToken, next + "}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MARKET_ACTIVATION_OVERLAP"));
+        var scheduled = body(call("/api/markets/periods", adminToken, next + ",\"replace\":true}")
+                .andExpect(status().isCreated()));
+        assertThat(scheduled.get("status").asString()).isEqualTo("SCHEDULED");
+        mvc.perform(delete("/api/markets/periods/" + scheduled.get("activationId").asString())
+                .header("Authorization", "Bearer " + adminToken)).andExpect(status().isNoContent());
+
+        // Ending the period now takes GBP out of the offer again
+        var ended = body(call("/api/markets/periods/" + period.get("activationId").asString() + "/end", adminToken,
+                "{}").andExpect(status().isOk()));
+        assertMatches(ended, "MarketPeriod");
+        assertThat(ended.get("status").asString()).isEqualTo("ENDED");
+        var markets = read("/api/quotes/markets", "Markets");
+        assertThat(markets.get("markets").findValuesAsString("currency")).doesNotContain("GBP")
+                .contains("EUR", "USD", "COP");
+        call("/api/markets/versions", adminToken, gbpVersion("150").replace("\"currency\":\"GBP\"", "\"currency\":\"USD\""))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_MARKET_CONFIGURATION"));
+    }
+
+    private static String gbpVersion(String minimumPremium) {
+        return """
+                {"marketId":"SIMPLE_GBP","currency":"GBP","minimumInsuredValue":9000,"maximumInsuredValue":1800000,
+                 "minimumPremium":%s,"riskLoadingThreshold":450000,"riskLoadingFactor":1.10,
+                 "manualReviewThreshold":450000,
+                 "rates":{"OFFICE":1.20,"RETAIL_SHOP":2.10,"RESTAURANT":3.40,"WORKSHOP":4.50}}""".formatted(minimumPremium);
     }
 
     private Session login(String username, String password) throws Exception {
