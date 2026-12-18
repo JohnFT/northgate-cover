@@ -2,6 +2,9 @@ package com.northgate.insurance.policy.internal.application.commands.cancel;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
+import com.northgate.insurance.policy.internal.domain.aggregates.Policy;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -68,11 +71,9 @@ public class CancelPolicyCommandHandler {
         this.clock = clock;
     }
 
-    @Transactional(isolation = Isolation.REPEATABLE_READ)
-    public CancelPolicyResult handle(
-            CancelPolicyCommand command,
-            EventProcessingContext context) {
+    private record Prepared(Policy policy, Instant now, LocalDate today) {}
 
+    private Prepared prepare(CancelPolicyCommand command) {
         // 1. Authorize operation
 
         authorizationService.requirePermission(
@@ -95,6 +96,36 @@ public class CancelPolicyCommandHandler {
                 .orElseThrow(() -> new PolicyNotFoundException(
                         command.policyId()));
 
+        return new Prepared(policy, now, today);
+    }
+
+    public record CancellationSimulation(UUID policyId, BigDecimal annualPremium,
+            LocalDate effectiveDate, LocalDate termStart, LocalDate termEnd, long termDays,
+            long remainingDays, BigDecimal refund, String currency) {}
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public CancellationSimulation simulate(CancelPolicyCommand command) {
+        var input = prepare(command);
+        var policy = input.policy();
+        var term = policy.getPolicyTerm();
+        var date = command.effectiveDate();
+        policy.validateCancellation(input.today(), date);
+        var premium = premiumMovementService.cancellationPremium(policy, date);
+        var refund = premiumMovementService.cancellationRefund(policy, date).amount().abs();
+        return new CancellationSimulation(command.policyId(), premium.amount(), date,
+                term.startDate(), term.endDate(), term.totalDays(), term.remainingDays(date),
+                refund, premium.currency().getCurrencyCode());
+    }
+
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
+    public CancelPolicyResult handle(
+            CancelPolicyCommand command,
+            EventProcessingContext context) {
+
+        var input = prepare(command);
+        var policy = input.policy();
+        var now = input.now();
+        var today = input.today();
         // 4. Apply cancellation
 
         var cancellation = policy.cancel(

@@ -56,11 +56,7 @@
   </ng-template>
 
   <div class="mx-auto max-w-[1320px] [overflow-wrap:anywhere]">
-    @if (policy) {
-      <a class="link text-[13px]" routerLink="/">{{ t.back }}</a>
-    } @else {
-      <a class="link text-[13px]" routerLink="/quotes">← {{ w.list }}</a>
-    }
+    <a class="link text-[13px]" routerLink="/quotes">← {{ w.list }}</a>
     @if (loading()) {
       <h1 class="mt-2 text-3xl font-bold tracking-tight">{{ t.headings[kind] }}</h1>
       <div class="skeleton mt-6"></div>
@@ -299,122 +295,6 @@
                 [ngTemplateOutlet]="icon"
                 [ngTemplateOutletContext]="{ $implicit: icons.plus }"
               />{{ closed ? t.replacement : x.fromThis }}</a
-            >
-          }
-        </div>
-      }
-
-      @if (details(); as d) {
-        @let s = d.summary;
-        <!-- Before the start date no version is in force yet: show the latest one -->
-        @let latest = d.versions[d.versions.length - 1];
-        <header class="mt-2 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 class="text-3xl font-bold tracking-tight">{{ s.businessName }}</h1>
-            <p class="mt-1 text-base text-muted">
-              {{ x.policySubtitle | fill: { number: s.policyNumber } }} ·
-              {{ c.common.businessType[s.businessType] }}
-            </p>
-          </div>
-          <span class="chip">{{ c.common.policyStatus[s.status] }}</span>
-        </header>
-
-        <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
-          <section class="card grid gap-5 p-6">
-            <div>
-              <h2 class="text-xl font-semibold tracking-tight">{{ x.policyInformation }}</h2>
-              <p class="text-muted">{{ x.policyHint }}</p>
-            </div>
-            <ng-container
-              [ngTemplateOutlet]="tiles"
-              [ngTemplateOutletContext]="{
-                $implicit: [
-                  [
-                    icons.shield,
-                    t.quote.insuredValue,
-                    (s.currentInsuredValue ?? latest?.insuredValue)
-                      ? (s.currentInsuredValue ?? latest!.insuredValue | money: f)
-                      : x.noCoverage,
-                  ],
-                  [
-                    icons.coins,
-                    t.policy.annualPremium,
-                    (s.currentAnnualPremium ?? latest?.annualPremium)
-                      ? (s.currentAnnualPremium ?? latest!.annualPremium | money: f)
-                      : x.noCoverage,
-                  ],
-                ],
-              }"
-            />
-            @let cancellation =
-              s.scheduledCancellationDate ? (s.scheduledCancellationDate | day: f) : '';
-            <ng-container
-              [ngTemplateOutlet]="rows"
-              [ngTemplateOutletContext]="{
-                $implicit: [
-                  [icons.hash, t.policy.number, s.policyNumber],
-                  [
-                    icons[s.businessType],
-                    t.quote.businessType,
-                    c.common.businessType[s.businessType],
-                  ],
-                  [icons.coins, w.currency, s.currency],
-                  [icons.calendar, w.start, s.coverageStartDate | day: f],
-                  [icons.calendar, w.end, s.coverageEndDate | day: f],
-                  [icons.alert, t.policy.cancellation, cancellation],
-                  [icons.coins, x.netPremium, s.netPremium | money: f],
-                  [icons.file, t.policy.issued, s.issuedAt | day: f : 'time'],
-                  [icons.id, x.market, d.marketId + ' v' + d.marketVersion],
-                ],
-              }"
-            />
-          </section>
-
-          <div class="grid gap-6">
-            <app-policy-operations [details]="d" [content]="c" (updated)="details.set($event)" />
-            <section class="card grid gap-4 p-6">
-              <div>
-                <h2 class="text-xl font-semibold tracking-tight">{{ x.versions }}</h2>
-                <p class="text-muted">{{ x.versionsHint }}</p>
-              </div>
-              <ol class="grid gap-3">
-                @for (v of d.versions; track v.versionNumber) {
-                  <li
-                    class="rounded-lg border border-line p-4"
-                    [class.bg-soft]="v.versionNumber === s.currentVersionNumber"
-                  >
-                    <div class="flex items-center justify-between gap-3">
-                      <strong>{{ x.version | fill: { n: v.versionNumber } }}</strong>
-                      <span class="text-xs text-muted">{{
-                        x.effective | fill: { date: (v.effectiveDate | day: f) }
-                      }}</span>
-                    </div>
-                    <p class="mt-1">
-                      {{ v.insuredValue | money: f }} · {{ v.annualPremium | money: f }}
-                    </p>
-                    <p class="text-xs text-muted">{{ v.reason }}</p>
-                  </li>
-                }
-              </ol>
-            </section>
-          </div>
-        </div>
-
-        <app-policy-movements [policy]="s" [content]="c" />
-
-        <div class="mt-6 flex flex-wrap gap-3 border-t border-line pt-4">
-          <a class="btn" routerLink="/policies"
-            ><ng-container
-              [ngTemplateOutlet]="icon"
-              [ngTemplateOutletContext]="{ $implicit: icons.list }"
-            />{{ t.headings.policy }}</a
-          >
-          @if (can.readQuotes) {
-            <a class="btn" [routerLink]="['/quotes', s.quoteId]"
-              ><ng-container
-                [ngTemplateOutlet]="icon"
-                [ngTemplateOutletContext]="{ $implicit: icons.external }"
-              />{{ t.policy.quote }}</a
             >
           }
         </div>

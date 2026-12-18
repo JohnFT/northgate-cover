@@ -337,36 +337,8 @@ public class Policy {
 
     public PolicyVersion endorse(InsuredValue newInsuredValue, Money newAnnualPremium,
             LocalDate effectiveDate, UserId performedBy, String reason, LocalDate today, Instant now) {
-        Objects.requireNonNull(effectiveDate);
-        Objects.requireNonNull(today);
-        Objects.requireNonNull(now);
-        Objects.requireNonNull(performedBy);
-
-        validateEndorsement(effectiveDate, today);
-        validateEndorsedInsuredValue(newInsuredValue);
-        validateFinancialInformation(newInsuredValue, newAnnualPremium, marketConfiguration);
-
-        PolicyVersion previousVersion = getVersionAt(effectiveDate)
-                .orElseThrow(() -> new IllegalStateException(
-                        "No policy version found for effective date"));
-
-        if (previousVersion.insuredValue().amount()
-                .compareTo(newInsuredValue.amount()) == 0) {
-
-            throw new BusinessException(
-                    ErrorCode.INSURED_VALUE_UNCHANGED,
-                    "The new insured value must differ from the existing insured value");
-        }
-
-        PolicyVersion newVersion = new PolicyVersion(
-                getNextVersionNumber(),
-                newInsuredValue,
-                newAnnualPremium,
-                effectiveDate,
-                now,
-                performedBy,
-                reason);
-
+        var newVersion = proposedVersion(newInsuredValue, newAnnualPremium, effectiveDate, performedBy, reason, today, now);
+        var previousVersion = getVersionAt(effectiveDate).orElseThrow();
         long nextAggregateVersion = Math.incrementExact(version);
 
         versions.add(newVersion);
@@ -390,6 +362,48 @@ public class Policy {
 
         return newVersion;
 
+    }
+
+    private PolicyVersion proposedVersion(InsuredValue newInsuredValue, Money newAnnualPremium,
+            LocalDate effectiveDate, UserId performedBy, String reason, LocalDate today, Instant now) {
+        Objects.requireNonNull(effectiveDate);
+        Objects.requireNonNull(today);
+        Objects.requireNonNull(now);
+        Objects.requireNonNull(performedBy);
+
+        validateEndorsement(effectiveDate, today);
+        validateEndorsedInsuredValue(newInsuredValue);
+        validateFinancialInformation(newInsuredValue, newAnnualPremium, marketConfiguration);
+
+        PolicyVersion previousVersion = getVersionAt(effectiveDate)
+                .orElseThrow(() -> new IllegalStateException(
+                        "No policy version found for effective date"));
+
+        if (previousVersion.insuredValue().amount()
+                .compareTo(newInsuredValue.amount()) == 0) {
+
+            throw new BusinessException(
+                    ErrorCode.INSURED_VALUE_UNCHANGED,
+                    "The new insured value must differ from the existing insured value");
+        }
+
+        return new PolicyVersion(
+                getNextVersionNumber(),
+                newInsuredValue,
+                newAnnualPremium,
+                effectiveDate,
+                now,
+                performedBy,
+                reason);
+
+    }
+
+    public Policy previewEndorsement(InsuredValue value, Money premium, LocalDate date,
+            UserId actor, LocalDate today, Instant now) {
+        var proposed = new ArrayList<>(versions);
+        proposed.add(proposedVersion(value, premium, date, actor, "Simulation", today, now));
+        return rehydrate(id, policyNumber, quoteId, businessInformation, policyTerm, marketConfiguration,
+                issuedAt, issuedBy, proposed, cancellations, Math.incrementExact(version));
     }
 
     /**
@@ -522,7 +536,7 @@ public class Policy {
         return cancellation.copy();
     }
 
-    private void validateCancellation(
+    public void validateCancellation(
             LocalDate today,
             LocalDate effectiveDate) {
 

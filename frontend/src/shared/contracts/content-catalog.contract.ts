@@ -140,6 +140,9 @@ export interface Catalog {
         readonly createUser: string;
       };
       readonly breadcrumbs: {
+        readonly endorse: string;
+        readonly cancel: string;
+
         readonly users: string;
         readonly all: string;
         readonly newQuote: string;
@@ -474,6 +477,52 @@ export interface Catalog {
         readonly unconfirmed: string;
       };
       /** Endorsement, cancellation and withdrawal forms and the premium ledger of a policy. */
+      readonly screen: {
+        readonly endorse: string;
+        readonly cancel: string;
+        readonly cancelPolicy: string;
+        readonly overview: string;
+        readonly endorsements: string;
+        readonly movements: string;
+        readonly history: string;
+        readonly overviewHint: string;
+        readonly currentVersion: string;
+        readonly futureVersion: string;
+        readonly pastVersion: string;
+        readonly empty: string;
+        readonly endorseLead: string;
+        readonly cancelLead: string;
+        readonly endorseInfo: string;
+        readonly cancelInfo: string;
+        readonly endorseHint: string;
+        readonly cancelHint: string;
+        readonly currentValue: string;
+        readonly adjustment: string;
+        readonly adjustmentHint: string;
+        readonly currentPremium: string;
+        readonly newPremium: string;
+        readonly remaining: string;
+        readonly days: string;
+        readonly net: string;
+        readonly prorated: string;
+        readonly confirm: string;
+        readonly abort: string;
+        readonly cancelDate: string;
+        readonly range: string;
+        readonly client: string;
+        readonly sale: string;
+        readonly closure: string;
+        readonly other: string;
+        readonly notes: string;
+        readonly refund: string;
+        readonly refundHint: string;
+        readonly coverage: string;
+        readonly final: string;
+        readonly notice: string;
+        readonly back: string;
+        readonly loading: string;
+        readonly prompt: string;
+      };
       readonly operations: {
         readonly heading: string;
         readonly hint: string;

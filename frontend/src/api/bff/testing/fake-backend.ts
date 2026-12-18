@@ -356,7 +356,8 @@ export class FakeBackend {
     app.post('/api/quotes/simulations', (req, res) => res.json({ ...req.body, marketId: 'TEST' }));
 
     app.use(['/api/quotes', '/api/policies', '/api/users'], (req, res, next) => {
-      if (req.method !== 'POST') {
+      // Simulations calculate without changing anything: no Idempotency-Key.
+      if (req.method !== 'POST' || req.path.endsWith('/simulation')) {
         next();
         return;
       }
@@ -520,6 +521,39 @@ export class FakeBackend {
       return policy.summary['projectedAggregateVersion'] as number;
     };
 
+    app.post('/api/policies/:id/endorsements/simulation', (req, res) => {
+      const policy = find(req, res);
+      if (!policy) return;
+      res.json({
+        policyId: policy.summary['policyId'],
+        effectiveDate: req.body.effectiveDate,
+        termStart: '2027-01-01',
+        termEnd: '2027-12-31',
+        termDays: 365,
+        remainingDays: 122,
+        currency: 'EUR',
+        currentInsuredValue: 100000,
+        newInsuredValue: req.body.insuredValue,
+        currentAnnualPremium: 2000,
+        newAnnualPremium: 2250.6,
+        financialImpact: 250.12,
+      });
+    });
+    app.post('/api/policies/:id/cancel/simulation', (req, res) => {
+      const policy = find(req, res);
+      if (!policy) return;
+      res.json({
+        policyId: policy.summary['policyId'],
+        effectiveDate: req.body.effectiveDate,
+        termStart: '2027-01-01',
+        termEnd: '2027-12-31',
+        termDays: 365,
+        remainingDays: 122,
+        currency: 'EUR',
+        annualPremium: 2000,
+        refund: 937.75,
+      });
+    });
     app.post('/api/policies/:id/endorsements', (req, res) => {
       const policy = find(req, res);
       if (!policy) {

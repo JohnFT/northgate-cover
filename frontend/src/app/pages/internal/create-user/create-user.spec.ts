@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import type { RoleView } from '@shared/contracts/user.contract';
-import { provideTestContent, settle } from '../../core/content/content.testing';
+import { provideTestContent, settle } from '../../../core/content/content.testing';
 import { CreateUser } from './create-user';
 
 const CATALOG: RoleView[] = [

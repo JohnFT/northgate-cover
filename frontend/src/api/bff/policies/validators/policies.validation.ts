@@ -73,3 +73,7 @@ export const withdrawCancellationBody = z.object({
 
 /** :id path parameter, normalized to lower case. */
 export const policyIdParam = idParam();
+
+export const simulateEndorseBody = endorsePolicyBody.omit({ reason: true });
+
+export const simulateCancelBody = cancelPolicyBody.omit({ reason: true });

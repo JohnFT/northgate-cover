@@ -4,6 +4,8 @@ import { requirePermissions as can } from '../auth';
 import { validateBody as body } from '../core/middlewares';
 import type { PoliciesController } from './controllers/policies.controller';
 import {
+  simulateEndorseBody,
+  simulateCancelBody,
   cancelPolicyBody,
   endorsePolicyBody,
   withdrawCancellationBody,
@@ -25,6 +27,18 @@ const P = POLICY_PERMISSIONS;
  */
 export function policiesRoutes(controller: PoliciesController): Router {
   return Router()
+    .post(
+      '/:id/cancel/simulation',
+      can(P.cancel),
+      body(simulateCancelBody),
+      controller.simulateCancel,
+    )
+    .post(
+      '/:id/endorsements/simulation',
+      can(P.endorse),
+      body(simulateEndorseBody),
+      controller.simulateEndorse,
+    )
     .get('/', can(P.read), controller.search)
     .get('/:id', can(P.read), controller.findById)
     .get('/:id/movements', can(P.read), controller.findMovements)

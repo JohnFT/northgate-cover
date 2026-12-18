@@ -4,7 +4,6 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import type { PolicyDetails } from '@shared/contracts/policy.contract';
 import type {
   PolicyIssuedResult,
   QuoteCommandResult,
@@ -14,21 +13,12 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { FORMAT_PIPES } from '../../../core/content/format.pipes';
 import { injectPageContent } from '../../../core/content/page-content';
 import { ICONS } from '../icons';
-import { PolicyMovements } from '../policy-movements/policy-movements';
-import { PolicyOperations } from '../policy-operations/policy-operations';
 import { ProjectionTracker } from '../projection-tracker';
 import { initialData } from '../render-data';
 
 @Component({
   selector: 'app-record',
-  imports: [
-    FormsModule,
-    NgTemplateOutlet,
-    RouterLink,
-    PolicyOperations,
-    PolicyMovements,
-    ...FORMAT_PIPES,
-  ],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, ...FORMAT_PIPES],
   templateUrl: './record.html',
 })
 export class RecordPage {
@@ -38,11 +28,9 @@ export class RecordPage {
   private readonly router = inject(Router);
   private readonly tracker = inject(ProjectionTracker);
   private readonly destroy = inject(DestroyRef);
-  protected readonly policy = this.route.data['policy'] === true;
-  protected readonly kind = this.policy ? 'policy' : 'quote';
+  protected readonly kind = 'quote';
   protected readonly content = injectPageContent('record', (t) => t.titles[this.kind]);
   protected readonly quote = signal<QuoteView | null>(null);
-  protected readonly details = signal<PolicyDetails | null>(null);
   protected readonly loading = signal(false);
   protected readonly failed = signal(false);
   protected readonly busy = signal(false);
@@ -57,15 +45,14 @@ export class RecordPage {
   private previous = '';
   private key = '';
   constructor() {
-    const initial = initialData(this.policy ? 'policy' : 'quote');
+    const initial = initialData('quote');
     if (!this.id) return;
     if (initial === undefined) this.load();
     else if (initial) this.show(initial);
     else this.failed.set(true);
   }
-  private show(value: QuoteView | PolicyDetails) {
-    if ('summary' in value) this.details.set(value);
-    else this.quote.set(value);
+  private show(value: QuoteView) {
+    this.quote.set(value);
   }
   protected load() {
     if (!/^[a-f0-9-]{36}$/i.test(this.id)) {
@@ -75,7 +62,7 @@ export class RecordPage {
     this.failed.set(false);
     this.loading.set(true);
     this.http
-      .get<QuoteView | PolicyDetails>((this.policy ? '/api/policies/' : '/api/quotes/') + this.id)
+      .get<QuoteView>('/api/quotes/' + this.id)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: (value) => {

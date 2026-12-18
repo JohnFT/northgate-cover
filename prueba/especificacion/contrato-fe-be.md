@@ -42,3 +42,12 @@ El BFF usa internamente `POST /api/auth/refresh`. Reenvía `Idempotency-Key` al 
 ## Errores
 
 Problem Details incluye `type` con patrón `urn:northgate:error:<code>`, `title`, `status`, `detail`, `instance`, `code`, `correlationId` y `timestamp`. Por ejemplo, a `QUOTE_NOT_FOUND` le corresponde `urn:northgate:error:quote-not-found`. Cuando hay errores por campo, `errors` es una lista de objetos `{field, code, message}`. Puede omitirse si está vacía.
+
+### Simulaciones de póliza
+
+Ambos POST requieren sesión y CSRF, sin Idempotency-Key. Devuelven 200 con policyId, effectiveDate, termStart, termEnd, termDays, remainingDays y currency. Las fechas son ISO y los importes son números en la moneda de la póliza. Aplican las validaciones y errores del comando sin registrar cambios.
+
+| Ruta | Permiso | Cuerpo | Campos adicionales |
+|---|---|---|---|
+| /api/policies/:id/endorsements/simulation | POLICY_ENDORSE | insuredValue, effectiveDate | currentInsuredValue, newInsuredValue, currentAnnualPremium, newAnnualPremium, financialImpact (con signo y ajustes) |
+| /api/policies/:id/cancel/simulation | POLICY_CANCEL | effectiveDate | annualPremium, refund (positivo) |

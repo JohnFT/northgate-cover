@@ -38,6 +38,12 @@ export class PoliciesController {
     res.json(await this.policies.findMovements(callerOf(res), idOf(req), query));
   };
 
+  readonly simulateEndorse = async (req: Request, res: Response) => {
+    res.json(await this.policies.simulateEndorse(callerOf(res), idOf(req), req.body));
+  };
+  readonly simulateCancel = async (req: Request, res: Response) => {
+    res.json(await this.policies.simulateCancel(callerOf(res), idOf(req), req.body));
+  };
   readonly endorse = async (req: Request, res: Response) => {
     const result = await this.policies.endorse(
       callerOf(res),

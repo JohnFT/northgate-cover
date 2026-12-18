@@ -36,6 +36,39 @@ describe('BFF policies (/api/policies)', () => {
     return browser;
   }
 
+  it('simulates endorsements without a key', async () => {
+    const browser = await signedIn();
+    const id = idOf(backend.addPolicy());
+    const path = `/api/policies/${id}/endorsements/simulation`;
+    expect((await browser.request('POST', path, {})).status).toBe(400);
+    const result = await browser.request('POST', path, {
+      effectiveDate: '2027-09-01',
+      insuredValue: 150000,
+    });
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({
+      policyId: id,
+      remainingDays: 122,
+      financialImpact: 250.12,
+    });
+    expect(backend.requests.at(-1)?.headers.idempotencyKey).toBeUndefined();
+  });
+  it('simulates cancel without a key', async () => {
+    const browser = await signedIn();
+    const id = idOf(backend.addPolicy());
+    const path = `/api/policies/${id}/cancel/simulation`;
+    expect((await browser.request('POST', path, {})).status).toBe(400);
+    const result = await browser.request('POST', path, {
+      effectiveDate: '2027-09-01',
+    });
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({
+      policyId: id,
+      remainingDays: 122,
+      refund: 937.75,
+    });
+    expect(backend.requests.at(-1)?.headers.idempotencyKey).toBeUndefined();
+  });
   function command(
     browser: Browser,
     path: string,

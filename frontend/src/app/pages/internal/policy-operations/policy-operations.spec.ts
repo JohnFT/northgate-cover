@@ -9,9 +9,9 @@ import type {
   PolicySummary,
   PremiumMovement,
 } from '@shared/contracts/policy.contract';
-import { routes } from '../../app.routes';
-import { AuthService } from '../../core/auth/auth.service';
-import { provideTestContent, settle } from '../../core/content/content.testing';
+import { routes } from '../../../app.routes';
+import { AuthService } from '../../../core/auth/auth.service';
+import { provideTestContent, settle } from '../../../core/content/content.testing';
 
 const ID = '7d1f2c3a-5b6e-4f70-8a9b-0c1d2e3f4a5b';
 const MOVEMENTS = '/api/policies/' + ID + '/movements';
@@ -93,7 +93,12 @@ const scheduled: PolicyCancellation = {
   withdrawalReason: null,
 };
 
-async function open(permissions: string[], value: PolicyDetails, ledger = [movement()]) {
+async function open(
+  permissions: string[],
+  value: PolicyDetails,
+  ledger = [movement()],
+  route = '',
+) {
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -112,22 +117,40 @@ async function open(permissions: string[], value: PolicyDetails, ledger = [movem
     ],
   });
   const http = TestBed.inject(HttpTestingController);
-  const harness = await RouterTestingHarness.create('/policies/' + ID);
+  const harness = await RouterTestingHarness.create('/policies/' + ID + route);
   await settle(harness);
   http.expectOne('/api/policies/' + ID).flush(value);
   harness.detectChanges();
   await harness.fixture.whenStable();
-  http
-    .expectOne((r) => r.url === MOVEMENTS)
-    .flush({ content: ledger, page: 0, size: 10, totalElements: ledger.length, totalPages: 1 });
+  if (!route)
+    http
+      .expectOne((r) => r.url === MOVEMENTS)
+      .flush({ content: ledger, page: 0, size: 10, totalElements: ledger.length, totalPages: 1 });
   harness.detectChanges();
   return { http, harness, page: harness.routeNativeElement! };
 }
 
-const tabs = (page: HTMLElement) =>
-  [...page.querySelectorAll<HTMLButtonElement>('[role=group] button')].map((b) =>
-    b.textContent!.trim(),
-  );
+async function simulate(http: HttpTestingController, harness: RouterTestingHarness, path: string) {
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  const preview = http.expectOne('/api/policies/' + ID + '/' + path + '/simulation');
+  expect(preview.request.headers.has('Idempotency-Key')).toBe(false);
+  expect(preview.request.body.reason).toBeUndefined();
+  preview.flush({
+    currency: 'EUR',
+    remainingDays: 123,
+    termEnd: '2026-12-31',
+    ...(path === 'cancel'
+      ? { annualPremium: 680, refund: 937.75 }
+      : {
+          currentInsuredValue: 200000,
+          currentAnnualPremium: 680,
+          newAnnualPremium: 850,
+          financialImpact: 127.4,
+        }),
+  });
+  harness.detectChanges();
+  expect(harness.routeNativeElement!.textContent).toContain('123 days');
+}
 
 async function type(
   harness: RouterTestingHarness,
@@ -148,11 +171,13 @@ const submit = (page: HTMLElement) =>
   page.querySelector<HTMLButtonElement>('[data-testid=policy-operations] [type=submit]')!.click();
 
 it('shows the premium ledger with signed amounts', async () => {
-  const { page } = await open(
-    ['POLICY_READ'],
-    details(),
-    [movement(), movement({ movementId: 'm2', type: 'CANCELLATION', amount: eur(-340.5) })],
-  );
+  const { page } = await open(['POLICY_READ'], details(), [
+    movement(),
+    movement({ movementId: 'm2', type: 'CANCELLATION', amount: eur(-340.5) }),
+  ]);
+  expect(page.textContent).toContain('Blue River Restaurant');
+  expect(page.textContent).toContain('EXERCISE_EUR v1');
+  expect(page.querySelector('a[href$="/endorse"]')).toBeNull();
   const table = page.querySelector('[data-testid=policy-movements]')!;
   expect(table.textContent).toContain('Premium movements');
   expect(table.textContent).toContain('Cancellation refund');
@@ -162,8 +187,8 @@ it('shows the premium ledger with signed amounts', async () => {
 });
 
 it('endorses an active policy with an idempotency key', async () => {
-  const { http, harness, page } = await open(ALL, details());
-  expect(tabs(page)).toEqual(['Endorse', 'Cancel']);
+  const { http, harness, page } = await open(ALL, details(), [], '/endorse');
+
   const date = page.querySelector<HTMLInputElement>('[name=effectiveDate]')!;
   expect(date.min).toBe('2026-03-01');
   expect(date.max).toBe('2026-12-31');
@@ -172,6 +197,7 @@ it('endorses an active policy with an idempotency key', async () => {
     effectiveDate: '2026-04-01',
     reason: 'More stock',
   });
+  await simulate(http, harness, 'endorsements');
   submit(page);
   const post = http.expectOne('/api/policies/' + ID + '/endorsements');
   expect(post.request.body).toEqual({
@@ -191,16 +217,17 @@ it('endorses an active policy with an idempotency key', async () => {
   });
   harness.detectChanges();
   expect(page.textContent).toContain('Endorsement recorded (version 2).');
-  expect(page.textContent).toContain('+');
+  expect(page.textContent).toContain('127.40');
 });
 
 it('shows the backend reason when a command is refused', async () => {
-  const { http, harness, page } = await open(ALL, details());
+  const { http, harness, page } = await open(ALL, details(), [], '/endorse');
   await type(harness, page, {
     insuredValue: '200000',
     effectiveDate: '2026-04-01',
     reason: 'Same value',
   });
+  await simulate(http, harness, 'endorsements');
   submit(page);
   http
     .expectOne('/api/policies/' + ID + '/endorsements')
@@ -215,14 +242,22 @@ it('shows the backend reason when a command is refused', async () => {
 });
 
 it('schedules a cancellation', async () => {
-  const { http, harness, page } = await open(ALL, details());
-  page.querySelectorAll<HTMLButtonElement>('[role=group] button')[1].click();
+  const { http, harness, page } = await open(ALL, details(), [], '/cancel');
+
   harness.detectChanges();
   expect(page.querySelector('[name=insuredValue]')).toBeNull();
-  await type(harness, page, { effectiveDate: '2026-06-30', reason: 'Closing' });
+  const select = page.querySelector('select[name=reason]') as HTMLSelectElement;
+  select.selectedIndex = 1;
+  select.dispatchEvent(new Event('change'));
+  await type(harness, page, { effectiveDate: '2026-06-30', notes: 'Closing' });
+  await simulate(http, harness, 'cancel');
+  expect(page.textContent).toContain('937.75');
   submit(page);
   const post = http.expectOne('/api/policies/' + ID + '/cancel');
-  expect(post.request.body).toEqual({ effectiveDate: '2026-06-30', reason: 'Closing' });
+  expect(post.request.body).toEqual({
+    effectiveDate: '2026-06-30',
+    reason: 'Client request — Closing',
+  });
 });
 
 it('offers withdrawal while a cancellation is scheduled', async () => {
@@ -233,18 +268,39 @@ it('offers withdrawal while a cancellation is scheduled', async () => {
       scheduled,
     ),
   );
-  expect(tabs(page)).toEqual(['Endorse', 'Withdraw cancellation']);
+  expect(page.querySelector('a[href$="/endorse"]')).toBeNull();
   expect(page.textContent).toContain('Cancellation scheduled for');
-  page.querySelectorAll<HTMLButtonElement>('[role=group] button')[1].click();
+  Array.from(page.querySelectorAll('button'))
+    .find((b) => b.textContent?.includes('Withdraw cancellation'))!
+    .click();
   harness.detectChanges();
+  await harness.fixture.whenStable();
   await type(harness, page, { reason: 'Customer stays' });
   submit(page);
   const post = http.expectOne('/api/policies/' + ID + '/cancellation/withdraw');
   expect(post.request.body).toEqual({ reason: 'Customer stays' });
 });
 
-it('explains that a policy not in force cannot be changed', async () => {
+it('hides commands outside the active term', async () => {
   const { page } = await open(ALL, details({ status: 'EXPIRED' }));
-  expect(page.textContent).toContain('The policy is not in force today');
+  expect(page.querySelector('a[href$="/cancel"]')).toBeNull();
   expect(page.querySelector('[data-testid=policy-operations] form')).toBeNull();
+});
+
+it('cancels stale simulations and blocks confirmation on a preview error', async () => {
+  const { http, harness, page } = await open(ALL, details(), [], '/endorse');
+  const path = '/api/policies/' + ID + '/endorsements/simulation';
+  await type(harness, page, { insuredValue: '230000', effectiveDate: '2026-05-01' });
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  const stale = http.expectOne(path);
+  await type(harness, page, { insuredValue: '200000' });
+  expect(stale.cancelled).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  const preview = http.expectOne(path);
+  expect(preview.request.body).toEqual({ insuredValue: 200000, effectiveDate: '2026-05-01' });
+  preview.flush({ code: 'INSURED_VALUE_UNCHANGED' }, { status: 400, statusText: 'Bad Request' });
+  harness.detectChanges();
+  expect(page.querySelector('[role=alert]')?.textContent).toContain('must differ');
+  expect(page.querySelector<HTMLButtonElement>('[type=submit]')?.disabled).toBe(true);
+  http.verify();
 });

@@ -1,4 +1,5 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
+import { Subscription, switchMap, timer } from 'rxjs';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -6,6 +7,8 @@ import { FormsModule } from '@angular/forms';
 import type { Money } from '@shared/contracts/common.contract';
 import type { PageContent } from '@shared/contracts/content.contract';
 import type {
+  CancelSimulation,
+  EndorseSimulation,
   CancelPolicyResult,
   EndorsePolicyResult,
   PolicyDetails,
@@ -39,7 +42,7 @@ const PATHS: Record<PolicyAction, string> = {
  */
 @Component({
   selector: 'app-policy-operations',
-  imports: [FormsModule, NgTemplateOutlet, ...FORMAT_PIPES],
+  imports: [FormsModule, RouterLink, ...FORMAT_PIPES],
   templateUrl: './policy-operations.html',
 })
 export class PolicyOperations {
@@ -53,29 +56,76 @@ export class PolicyOperations {
   private readonly tracker = inject(ProjectionTracker);
   private readonly destroy = inject(DestroyRef);
 
-  /** The actions this user may take on the policy as it is today. */
-  protected readonly actions = computed<readonly PolicyAction[]>(() => {
+  readonly operation = input.required<PolicyAction>();
+  private readonly router = inject(Router);
+  protected readonly allowed = computed(() => {
     const can = this.content().permissions;
     const { summary, latestCancellation } = this.details();
-    const inForce = summary.status === 'ACTIVE' || summary.status === 'CANCELLATION_SCHEDULED';
-    const scheduled = latestCancellation?.status === 'SCHEDULED';
-    const list: PolicyAction[] = [];
-    if (inForce && can.endorsePolicy) list.push('endorse');
-    if (inForce && !scheduled && can.cancelPolicy) list.push('cancel');
-    if (scheduled && can.withdrawCancellation) list.push('withdraw');
-    return list;
+    if (this.operation() === 'withdraw')
+      return (
+        can.withdrawCancellation &&
+        summary.status === 'CANCELLATION_SCHEDULED' &&
+        latestCancellation?.status === 'SCHEDULED'
+      );
+    return (
+      summary.status === 'ACTIVE' &&
+      !summary.scheduledCancellationDate &&
+      latestCancellation?.status !== 'SCHEDULED' &&
+      (this.operation() === 'endorse' ? can.endorsePolicy : can.cancelPolicy)
+    );
   });
-  /** May this user change policies at all (to explain why there is no form)? */
-  protected readonly mayChange = computed(() => {
-    const can = this.content().permissions;
-    return can.endorsePolicy || can.cancelPolicy || can.withdrawCancellation;
-  });
-  private readonly chosen = signal<PolicyAction | null>(null);
-  protected readonly action = computed(() => {
-    const actions = this.actions();
-    const chosen = this.chosen();
-    return chosen && actions.includes(chosen) ? chosen : (actions[0] ?? null);
-  });
+  protected readonly preview = signal<EndorseSimulation | CancelSimulation | null>(null);
+  protected readonly calculating = signal(false);
+  protected readonly previewError = signal<string | null>(null);
+  protected notes = '';
+  private pending?: Subscription;
+
+  protected simulate() {
+    this.pending?.unsubscribe();
+    this.preview.set(null);
+    this.previewError.set(null);
+    this.error.set(null);
+    this.calculating.set(false);
+    const action = this.operation();
+    const s = this.details().summary;
+    const effectiveDate = this.effectiveDate;
+    if (
+      !this.allowed() ||
+      action === 'withdraw' ||
+      !effectiveDate ||
+      effectiveDate < this.minDate() ||
+      effectiveDate > s.coverageEndDate
+    )
+      return;
+    if (action === 'endorse' && !(this.insuredValue && this.insuredValue > 0)) return;
+    const body =
+      action === 'endorse' ? { effectiveDate, insuredValue: this.insuredValue } : { effectiveDate };
+    this.calculating.set(true);
+    this.pending = timer(300)
+      .pipe(
+        switchMap(() =>
+          this.http.post<EndorseSimulation | CancelSimulation>(
+            '/api/policies/' + s.policyId + PATHS[action] + '/simulation',
+            body,
+          ),
+        ),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe({
+        next: (value) => {
+          this.preview.set(value);
+          this.calculating.set(false);
+        },
+        error: (e: HttpErrorResponse) => {
+          this.calculating.set(false);
+          this.previewError.set(
+            e.status >= 500 || !e.status
+              ? this.content().texts.wizard.simulationError
+              : this.problem(e),
+          );
+        },
+      });
+  }
   /** Effective dates the backend accepts: today (business date) to coverage end. */
   protected readonly minDate = computed(() => {
     const s = this.details().summary;
@@ -92,14 +142,15 @@ export class PolicyOperations {
   private previous = '';
   private key = '';
 
-  protected choose(action: PolicyAction) {
-    this.chosen.set(action);
-    this.error.set(null);
-  }
-
   protected submit() {
-    const action = this.action();
-    if (this.busy() || !action) return;
+    const action = this.operation();
+    if (
+      this.busy() ||
+      this.syncing() ||
+      !this.allowed() ||
+      (action !== 'withdraw' && !this.preview())
+    )
+      return;
     const t = this.content().texts;
     const body = this.body(action);
     if (!body) {
@@ -124,6 +175,7 @@ export class PolicyOperations {
         next: (result) => {
           this.busy.set(false);
           this.done.set(this.describe(action, result));
+          this.preview.set(null);
           this.insuredValue = null;
           this.effectiveDate = '';
           this.reason = '';
@@ -134,7 +186,11 @@ export class PolicyOperations {
             .pipe(takeUntilDestroyed(this.destroy))
             .subscribe({
               next: (value) => this.updated.emit(value),
-              complete: () => this.syncing.set(false),
+              complete: () => {
+                this.syncing.set(false);
+                if (!this.destroy.destroyed && action !== 'withdraw')
+                  void this.router.navigate(['/policies', id]);
+              },
             });
         },
         error: (e: HttpErrorResponse) => {
@@ -148,9 +204,15 @@ export class PolicyOperations {
   private body(action: PolicyAction) {
     const reason = this.reason.trim();
     if (!reason) return null;
+    if (action === 'cancel') {
+      const combined = this.notes.trim() ? reason + ' — ' + this.notes.trim() : reason;
+      return combined.length <= 500 && this.effectiveDate
+        ? { effectiveDate: this.effectiveDate, reason: combined }
+        : null;
+    }
     if (action === 'withdraw') return { reason };
     if (!this.effectiveDate) return null;
-    if (action === 'cancel') return { effectiveDate: this.effectiveDate, reason };
+
     if (this.insuredValue === null || !(this.insuredValue > 0)) return null;
     return { insuredValue: this.insuredValue, effectiveDate: this.effectiveDate, reason };
   }
