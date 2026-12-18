@@ -1,5 +1,7 @@
 # Continuous deployment to the EC2 machine, only from main.
-# 1. Runs the whole CI (tests + regression); nothing is deployed if it fails.
+# 1. The tests already ran on the pull request (ci.yml); they are not repeated
+#    here, to save Actions minutes. Protect main so it only takes pull requests
+#    with green CI (deploy/ec2/README.md, step 15.6).
 # 2. Builds the three ARM images and pushes them to ECR, tagged with the commit.
 # 3. Asks the machine, through AWS Systems Manager, to run update.sh with that tag
 #    (SSM document "northgate-update": it can run nothing else).
@@ -22,12 +24,8 @@ permissions:
   id-token: write
 
 jobs:
-  ci:
-    uses: ./.github/workflows/ci.yml
-
   images:
     name: Build and push ${{ matrix.service }}
-    needs: ci
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     strategy:

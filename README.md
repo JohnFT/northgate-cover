@@ -260,10 +260,10 @@ each requirement to the test that proves it.
 
 [.github/workflows/ci.yml](.github/workflows/ci.yml) runs only for what is
 about to reach `main`, to stay within the free Actions minutes: on every pull
-request into `main` (and each push to it), on the deploy after the merge
-([deploy.yml](.github/workflows/deploy.yml) runs it before building) and by
-hand (*Actions → CI → Run workflow*). Pushes to `develop` or feature branches
-do not start it.
+request into `main` (and each push to it) and by hand (*Actions → CI → Run
+workflow*). Pushes to `develop` or feature branches do not start it, and the
+deploy after the merge does not run it again: `main` only takes pull requests
+with green CI.
 
 1. In parallel: main backend tests, simple backend tests, BFF tests, Angular
    tests and the production build of the frontend.
@@ -347,8 +347,8 @@ The same Docker images run in the preview and in AWS:
   Compose, step by step, the cheapest option.
 - [deploy/aws/README.md](deploy/aws/README.md): ECS Fargate for production.
 
-Continuous deployment: every merge into `main` runs the CI, builds the ARM
-images and deploys them to the EC2 machine through AWS Systems Manager
+Continuous deployment: every merge into `main` (already tested on its pull
+request) builds the ARM images and deploys them to the EC2 machine through AWS Systems Manager
 ([.github/workflows/deploy.yml](.github/workflows/deploy.yml); one-time AWS
 setup in [step 15 of the EC2 guide](deploy/ec2/README.md#step-15-continuous-deployment-from-github-optional)).
 
