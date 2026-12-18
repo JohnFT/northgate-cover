@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -23,7 +23,7 @@ import com.northgate.insurance.shared.exceptions.ErrorCode;
 import com.northgate.insurance.user.api.models.UserId;
 
 /**
- * Issues RS256 access tokens. Expiration is capped at the expiration passed by
+ * Issues HS256 access tokens (signed with JWT_SECRET). Expiration is capped at the expiration passed by
  * the caller, which must be the effective session expiration. Signing failures
  * are reported as {@code ACCESS_TOKEN_GENERATION_FAILED}, which the HTTP layer
  * reports as a generic internal error.
@@ -39,8 +39,6 @@ public class JwtAccessTokenGenerator
 
     private final String audience;
 
-    private final String keyId;
-
     private final Duration accessTokenTtl;
 
     public JwtAccessTokenGenerator(
@@ -48,14 +46,12 @@ public class JwtAccessTokenGenerator
             Clock clock,
             String issuer,
             String audience,
-            String keyId,
             Duration accessTokenTtl) {
 
         this.jwtEncoder = jwtEncoder;
         this.clock = clock;
         this.issuer = issuer;
         this.audience = audience;
-        this.keyId = keyId;
         this.accessTokenTtl = accessTokenTtl;
     }
 
@@ -94,8 +90,7 @@ public class JwtAccessTokenGenerator
         // 3. Build JWT header
 
         var header = JwsHeader
-                .with(SignatureAlgorithm.RS256)
-                .keyId(keyId)
+                .with(MacAlgorithm.HS256)
                 .type("at+jwt")
                 .build();
 

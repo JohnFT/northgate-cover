@@ -2,7 +2,7 @@
 
 The same business as `../backend` (quotes, risk review, issue, endorse, cancel,
 withdraw, movements, users) in a plain n-layer Spring Boot API: about 3.2k lines
-instead of 38.7k. It is an independent API on port 8090 with its own schema
+instead of 38.7k. It is an independent API on port 8081 with its own schema
 `simple` in the same PostgreSQL database.
 
 ## Structure
@@ -86,11 +86,12 @@ one. `ApiFlowTest` checks every answer against the main backend's OpenAPI
 ## Run
 
 ```bash
-# Same PostgreSQL as the main backend (docker compose up postgres)
-DB_PASSWORD=... SIMPLE_JWT_SECRET=... BFF_SERVICE_KEY=... ./gradlew bootRun
+# Same PostgreSQL as the main backend (docker compose up -d at the repository root).
+# bootRun reads the repository's .env (DB_PASSWORD, SIMPLE_JWT_SECRET, BFF_SERVICE_KEY...).
+./gradlew bootRun
 ```
 
-The main backend's migrations must have run (users and the policy number sequence). Swagger UI: http://localhost:8090/swagger-ui.html
+The main backend's migrations must have run (users and the policy number sequence). Swagger UI: http://localhost:8081/swagger-ui.html
 
 ## Endpoints
 

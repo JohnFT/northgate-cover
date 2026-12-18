@@ -1,11 +1,14 @@
 package com.northgate.insurance.identity.internal.adapter.configuration;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.io.ResourceLoader;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -14,11 +17,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.jwk.JWKSet;
-import com.nimbusds.jose.jwk.KeyUse;
-import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.northgate.insurance.identity.api.interfaces.AuthorizationServiceInterface;
 import com.northgate.insurance.identity.api.interfaces.CurrentActorProviderInterface;
 import com.northgate.insurance.identity.internal.adapter.configuration.providers.AuthenticationPolicyProvider;
@@ -41,7 +39,6 @@ import com.northgate.insurance.identity.internal.adapter.out.security.JwtAccessT
 import com.northgate.insurance.identity.internal.adapter.out.security.PasswordEncoderAdapter;
 import com.northgate.insurance.identity.internal.adapter.out.security.RefreshTokenGenerator;
 import com.northgate.insurance.identity.internal.adapter.out.security.RefreshTokenHasher;
-import com.northgate.insurance.identity.internal.adapter.out.security.RsaKeyProvider;
 import com.northgate.insurance.identity.internal.application.commands.activateuser.ActivateUserCommandHandler;
 import com.northgate.insurance.identity.internal.application.commands.assignrole.AssignRoleCommandHandler;
 import com.northgate.insurance.identity.internal.application.commands.authenticate.AuthenticationCommandHandler;
@@ -401,35 +398,20 @@ public class IdentityConfiguration {
                 return new CurrentActorProvider();
         }
 
+        /** HS256 key shared by the access-token encoder and decoder (JWT_SECRET). */
         @Bean
-        RsaKeyProvider rsaKeyProvider(
-                        IdentityProperties properties,
-                        ResourceLoader resourceLoader) {
+        SecretKey jwtSigningKey(IdentityProperties properties) {
 
-                var jwt = properties.jwt();
-
-                return new RsaKeyProvider(
-                                resourceLoader,
-                                jwt.privateKeyLocation(),
-                                jwt.publicKeyLocation(),
-                                jwt.keyId());
+                return new SecretKeySpec(
+                                properties.jwt().secret()
+                                                .getBytes(StandardCharsets.UTF_8),
+                                "HmacSHA256");
         }
 
         @Bean
-        JwtEncoder jwtEncoder(RsaKeyProvider rsaKeyProvider) {
+        JwtEncoder jwtEncoder(SecretKey jwtSigningKey) {
 
-                var rsaKey = new RSAKey.Builder(
-                                rsaKeyProvider.getPublicKey())
-                                .privateKey(rsaKeyProvider.getPrivateKey())
-                                .keyID(rsaKeyProvider.getKeyId())
-                                .keyUse(KeyUse.SIGNATURE)
-                                .algorithm(JWSAlgorithm.RS256)
-                                .build();
-
-                var jwkSet = new JWKSet(rsaKey);
-
-                return new NimbusJwtEncoder(
-                                new ImmutableJWKSet<>(jwkSet));
+                return NimbusJwtEncoder.withSecretKey(jwtSigningKey).build();
         }
 
         @Bean
@@ -445,7 +427,6 @@ public class IdentityConfiguration {
                                 clock,
                                 jwt.issuer(),
                                 jwt.audience(),
-                                jwt.keyId(),
                                 jwt.accessTokenTtl());
         }
 

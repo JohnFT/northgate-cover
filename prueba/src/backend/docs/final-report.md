@@ -150,7 +150,7 @@ The decisions are recorded as **[Approved 2026-12-17]** in ADR 0004.
 | Check | Result |
 |---|---|
 | `cookies.txt` | Unstaged with `git rm --cached -- cookies.txt`; the file remains on disk (204 bytes) and **was not read**. `git check-ignore` confirms it is ignored (`.gitignore:50`); `git status` no longer lists it. |
-| Key, env and cookie files on disk (outside build output) | `.env` (ignored), `backend/secrets/jwt/private.pem` and `public.pem` (ignored), `cookies.txt` (ignored). Only `.env.example` is tracked. |
+| Key, env and cookie files on disk (outside build output) | `.env` (ignored; holds `JWT_SECRET`), `cookies.txt` (ignored). Only `.env.example` is tracked. |
 | Staged file names (316 staged entries plus untracked files) | Pattern search for `.env`, `.pem`, `.key`, `.p12`, `.jks`, `.pfx`, `id_rsa`, secret, credential, token, password, cookie. Only **source code and migrations** match by name (for example `RefreshTokenHasher.java`, `V17__create_refresh_token_history.sql`); no secret material. |
 | Staged configuration values (classified, values never printed) | `.env.example`: `DB_PASSWORD` is a placeholder; `ADMIN_BOOTSTRAP_PASSWORD` and `RABBITMQ_PASSWORD` are empty. `docker-compose.yml`: both passwords use `${VAR:?…}` (required, no default). `application.yml`: every password is `${ENV}` without a default. |
 | Suspicious filenames to report | **None** besides `cookies.txt`, which is now handled. |
