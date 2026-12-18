@@ -147,8 +147,8 @@ services:
       BFF_BACKEND: current
       BFF_BACKEND_URL: http://backend:8080
       BFF_SIMPLE_BACKEND_URL: http://simple-backend:8081
-      BFF_SMTP_URL: smtp://mailpit:1025
-      BFF_MAIL_FROM: Northgate Cover <no-reply@northgate.test>
+      BFF_SMTP_URL: ${SMTP_URL:-smtp://mailpit:1025}   # real SMTP: EC2 guide step 20
+      BFF_MAIL_FROM: ${MAIL_FROM:-Northgate Cover <no-reply@northgate.test>}
       BFF_DEFAULT_LOCALE: es
       BFF_CURRENCY: EUR
       LOG_FORMAT: json   # one JSON line per /api request (docs/OBSERVABILITY.md)
