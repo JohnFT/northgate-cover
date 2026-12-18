@@ -18,11 +18,13 @@ import com.northgate.simple.bean.request.CreateQuoteRequest;
 import com.northgate.simple.bean.response.QuoteResponse;
 import com.northgate.simple.config.SimpleProperties;
 import com.northgate.simple.exception.ApiException;
+import com.northgate.simple.mapper.EventMapper;
 import com.northgate.simple.mapper.QuoteMapper;
 import com.northgate.simple.repository.QuoteRepository;
 import com.northgate.simple.repository.UserRepository;
 import com.northgate.simple.rules.MarketCatalog;
 import com.northgate.simple.rules.RatingRules;
+import com.northgate.simple.task.sync.EventRecorder;
 
 /** Rates and stores a quote. Values above the review threshold wait for a risk decision. */
 @Component
@@ -32,10 +34,12 @@ public class CreateQuoteTask {
     private final UserRepository users;
     private final MarketCatalog markets;
     private final SimpleProperties properties;
+    private final EventRecorder events;
     private final Clock clock;
 
     public CreateQuoteTask(QuoteRepository quotes, UserRepository users, MarketCatalog markets,
-            SimpleProperties properties, Clock clock) {
+            SimpleProperties properties, EventRecorder events, Clock clock) {
+        this.events = events;
         this.quotes = quotes;
         this.users = users;
         this.markets = markets;
@@ -63,6 +67,7 @@ public class CreateQuoteTask {
                 null, null, null, request.reason().strip(), now, actor, now.plus(Duration.ofDays(validity)), null,
                 Origin.SIMPLE.name());
         quotes.insert(quote);
+        events.quote("QuoteCreated", "quote.quote.created", quote.id(), 1, EventMapper.quoteCreated(quote));
         return QuoteMapper.toResponse(quote, users.fullNames(List.of(actor)), now);
     }
 }

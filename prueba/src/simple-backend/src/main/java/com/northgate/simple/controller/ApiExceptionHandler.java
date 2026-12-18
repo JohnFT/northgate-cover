@@ -13,7 +13,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.northgate.simple.bean.response.ErrorResponse;
 import com.northgate.simple.exception.ApiException;
-import com.northgate.simple.marshaller.ErrorMarshaller;
+import com.northgate.simple.mapper.ErrorMapper;
+import java.time.Clock;
 
 /** Turns every failure into the single ErrorResponse shape. */
 @RestControllerAdvice
@@ -21,15 +22,15 @@ public class ApiExceptionHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
-    private final ErrorMarshaller errors;
+    private final Clock clock;
 
-    public ApiExceptionHandler(ErrorMarshaller errors) {
-        this.errors = errors;
+    public ApiExceptionHandler(Clock clock) {
+        this.clock = clock;
     }
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ErrorResponse> api(ApiException e) {
-        return respond(errors.error(e.status(), e.code(), e.getMessage(), e.details(), null));
+        return respond(error(e.status(), e.code(), e.getMessage(), e.details(), null));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -37,28 +38,33 @@ public class ApiExceptionHandler {
         var fields = e.getBindingResult().getFieldErrors().stream()
                 .map(f -> new ErrorResponse.FieldError(f.getField(), f.getDefaultMessage()))
                 .toList();
-        return respond(errors.error(400, "VALIDATION_ERROR", "The request has invalid fields", null, fields));
+        return respond(error(400, "VALIDATION_ERROR", "The request has invalid fields", null, fields));
     }
 
     @ExceptionHandler({ HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class })
     ResponseEntity<ErrorResponse> unreadable(Exception e) {
-        return respond(errors.error(400, "MALFORMED_REQUEST", "The request could not be read", null, null));
+        return respond(error(400, "MALFORMED_REQUEST", "The request could not be read", null, null));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ErrorResponse> denied(AccessDeniedException e) {
-        return respond(errors.error(403, "FORBIDDEN", "You are not allowed to do this", null, null));
+        return respond(error(403, "FORBIDDEN", "You are not allowed to do this", null, null));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
     ResponseEntity<ErrorResponse> notFound(NoResourceFoundException e) {
-        return respond(errors.error(404, "NOT_FOUND", "Resource not found", null, null));
+        return respond(error(404, "NOT_FOUND", "Resource not found", null, null));
     }
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ErrorResponse> unexpected(Exception e) {
         LOG.error("Unexpected error", e);
-        return respond(errors.error(500, "INTERNAL_ERROR", "Unexpected error", null, null));
+        return respond(error(500, "INTERNAL_ERROR", "Unexpected error", null, null));
+    }
+
+    private ErrorResponse error(int status, String code, String message, java.util.Map<String, Object> details,
+            java.util.List<ErrorResponse.FieldError> fields) {
+        return ErrorMapper.toResponse(status, code, message, details, fields, clock.instant());
     }
 
     private static ResponseEntity<ErrorResponse> respond(ErrorResponse body) {

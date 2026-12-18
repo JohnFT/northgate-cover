@@ -12,42 +12,24 @@ import java.time.ZoneOffset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** End to end over HTTP against a real PostgreSQL: login → quote → review → issue → endorse → cancel → withdraw. */
-@SpringBootTest
-@AutoConfigureMockMvc
-class ApiFlowTest {
-
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
-
-    static {
-        POSTGRES.start();
-    }
-
-    @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("simple.admin.password", () -> "admin-test-password");
-    }
+class ApiFlowTest extends PostgresTestBase {
 
     @Autowired
     MockMvc mvc;
 
     @Autowired
     JsonMapper json;
+
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     String adminToken;
     final LocalDate today = LocalDate.now(ZoneOffset.UTC);
@@ -141,6 +123,25 @@ class ApiFlowTest {
                 .andExpect(jsonPath("$.versions.length()").value(2))
                 .andExpect(jsonPath("$.latestCancellation.status").value("WITHDRAWN"))
                 .andExpect(jsonPath("$.policy.currentAnnualPremium.amount").value(2970.00));
+
+        // Every change left its integration events in the outbox, numbered like the main backend.
+        var events = jdbc.queryForList("""
+                SELECT routing_key, body::json->>'aggregateVersion' AS v, body::json->>'eventSequence' AS s
+                FROM outbox WHERE body::json->>'aggregateId' IN (?, ?) ORDER BY created_at, s
+                """, quoteId, policyId).stream()
+                .map(r -> r.get("routing_key") + "@" + r.get("v") + "." + r.get("s")).toList();
+        assertThat(events).containsExactly(
+                "simple.quote.quote.created@1.1",
+                "simple.quote.quote.approved@2.1",
+                "simple.policy.policy.issued@1.1",
+                "simple.policy.premium.movements.registered@1.2",
+                "simple.quote.quote.issued@3.1",
+                "simple.policy.policy.endorsed@2.1",
+                "simple.policy.premium.movements.registered@2.2",
+                "simple.policy.cancellation.scheduled@3.1",
+                "simple.policy.premium.movements.registered@3.2",
+                "simple.policy.cancellation.withdrawn@4.1",
+                "simple.policy.premium.movements.registered@4.2");
     }
 
     @Test

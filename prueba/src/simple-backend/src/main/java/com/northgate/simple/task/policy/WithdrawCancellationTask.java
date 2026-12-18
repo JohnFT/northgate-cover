@@ -12,7 +12,10 @@ import com.northgate.simple.bean.entity.Movement;
 import com.northgate.simple.bean.model.Enums.MovementType;
 import com.northgate.simple.bean.response.CommandResponse;
 import com.northgate.simple.exception.ApiException;
+import com.northgate.simple.mapper.EventMapper;
 import com.northgate.simple.mapper.MovementMapper;
+import com.northgate.simple.repository.PolicyRepository;
+import com.northgate.simple.task.sync.EventRecorder;
 import com.northgate.simple.repository.CancellationRepository;
 import com.northgate.simple.repository.MovementRepository;
 
@@ -27,10 +30,15 @@ public class WithdrawCancellationTask {
     private final CancellationRepository cancellations;
     private final MovementRepository movements;
     private final GetPolicyTask getPolicy;
+    private final PolicyRepository policies;
+    private final EventRecorder events;
     private final Clock clock;
 
     public WithdrawCancellationTask(PolicyContext context, CancellationRepository cancellations,
-            MovementRepository movements, GetPolicyTask getPolicy, Clock clock) {
+            MovementRepository movements, GetPolicyTask getPolicy, PolicyRepository policies, EventRecorder events,
+            Clock clock) {
+        this.policies = policies;
+        this.events = events;
         this.context = context;
         this.cancellations = cancellations;
         this.movements = movements;
@@ -57,6 +65,9 @@ public class WithdrawCancellationTask {
                 original.amount().negate(), original.currency(), cancellation.effectiveDate(), null,
                 cancellation.id(), original.id(), reason.strip(), now, actor);
         movements.insert(reversal);
+        events.policy("CancellationWithdrawn", "policy.cancellation.withdrawn", policyId,
+                policies.nextVersion(policyId),
+                EventMapper.cancellationWithdrawn(cancellations.findLatest(policyId).orElseThrow()), reversal);
         return new CommandResponse(getPolicy.summary(policyId), MovementMapper.toResponse(reversal));
     }
 }

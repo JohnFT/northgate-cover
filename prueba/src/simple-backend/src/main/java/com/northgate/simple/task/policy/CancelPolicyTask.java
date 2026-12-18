@@ -13,7 +13,10 @@ import com.northgate.simple.bean.model.Enums.MovementType;
 import com.northgate.simple.bean.request.CancelRequest;
 import com.northgate.simple.bean.response.CommandResponse;
 import com.northgate.simple.exception.ApiException;
+import com.northgate.simple.mapper.EventMapper;
 import com.northgate.simple.mapper.MovementMapper;
+import com.northgate.simple.repository.PolicyRepository;
+import com.northgate.simple.task.sync.EventRecorder;
 import com.northgate.simple.repository.CancellationRepository;
 import com.northgate.simple.repository.MovementRepository;
 
@@ -25,10 +28,15 @@ public class CancelPolicyTask {
     private final CancellationRepository cancellations;
     private final MovementRepository movements;
     private final GetPolicyTask getPolicy;
+    private final PolicyRepository policies;
+    private final EventRecorder events;
     private final Clock clock;
 
     public CancelPolicyTask(SimulateCancellationTask simulate, CancellationRepository cancellations,
-            MovementRepository movements, GetPolicyTask getPolicy, Clock clock) {
+            MovementRepository movements, GetPolicyTask getPolicy, PolicyRepository policies, EventRecorder events,
+            Clock clock) {
+        this.policies = policies;
+        this.events = events;
         this.simulate = simulate;
         this.cancellations = cancellations;
         this.movements = movements;
@@ -51,6 +59,8 @@ public class CancelPolicyTask {
                 result.refund().negate(), result.currency(), request.effectiveDate(), null, cancellation.id(), null,
                 reason, now, actor);
         movements.insert(movement);
+        events.policy("CancellationScheduled", "policy.cancellation.scheduled", policyId,
+                policies.nextVersion(policyId), EventMapper.cancellationScheduled(cancellation), movement);
         return new CommandResponse(getPolicy.summary(policyId), MovementMapper.toResponse(movement));
     }
 }

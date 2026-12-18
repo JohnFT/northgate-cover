@@ -11,7 +11,9 @@ import com.northgate.simple.bean.model.Enums.QuoteStatus;
 import com.northgate.simple.bean.model.Enums.ReviewStatus;
 import com.northgate.simple.bean.response.QuoteResponse;
 import com.northgate.simple.exception.ApiException;
+import com.northgate.simple.mapper.EventMapper;
 import com.northgate.simple.mapper.QuoteMapper;
+import com.northgate.simple.task.sync.EventRecorder;
 import com.northgate.simple.repository.QuoteRepository;
 
 /** Approves or rejects a quote waiting for risk review. */
@@ -20,9 +22,11 @@ public class ReviewQuoteTask {
 
     private final QuoteRepository quotes;
     private final GetQuoteTask getQuote;
+    private final EventRecorder events;
     private final Clock clock;
 
-    public ReviewQuoteTask(QuoteRepository quotes, GetQuoteTask getQuote, Clock clock) {
+    public ReviewQuoteTask(QuoteRepository quotes, GetQuoteTask getQuote, EventRecorder events, Clock clock) {
+        this.events = events;
         this.quotes = quotes;
         this.getQuote = getQuote;
         this.clock = clock;
@@ -41,6 +45,11 @@ public class ReviewQuoteTask {
         }
         var decision = approve ? ReviewStatus.APPROVED : ReviewStatus.REJECTED;
         quotes.updateReview(quoteId, decision.name(), now, actor, reason.strip());
+        long version = quotes.nextVersion(quoteId);
+        var reviewed = quotes.findById(quoteId).orElseThrow();
+        events.quote(approve ? "QuoteApproved" : "QuoteRejected",
+                approve ? "quote.quote.approved" : "quote.quote.rejected", quoteId, version,
+                EventMapper.quoteReviewed(reviewed));
         return getQuote.execute(quoteId);
     }
 }

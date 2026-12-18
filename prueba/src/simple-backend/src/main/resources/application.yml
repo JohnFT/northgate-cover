@@ -12,6 +12,20 @@ spring:
     hikari:
       # Every query runs against the simple schema (public stays reachable for shared sequences).
       connection-init-sql: SET search_path TO simple, public
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:northgate}
+    password: ${RABBITMQ_PASSWORD:}
+    listener:
+      simple:
+        # A message that still fails after the retries goes to the dead letter queue.
+        default-requeue-rejected: false
+        concurrency: 1
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 500ms
   flyway:
     schemas: simple
     default-schema: simple
@@ -28,8 +42,21 @@ simple:
     username: admin
     password: ${SIMPLE_ADMIN_PASSWORD:}
   # Shared with the current backend so both systems issue unique POL-YYYY-NNNNNN numbers.
-  policy-number-sequence: ${SIMPLE_POLICY_NUMBER_SEQUENCE:simple.policy_number_seq}
+  policy-number-sequence: ${SIMPLE_POLICY_NUMBER_SEQUENCE:write_model.policy_number_seq}
   default-currency: EUR
+  # Two-way sync with the main backend over RabbitMQ (off by default).
+  sync:
+    enabled: ${SIMPLE_SYNC_ENABLED:false}
+    exchange: northgate.events
+    # Events of the main backend this backend applies.
+    queue: northgate.simple.sync
+    # Queue of the main backend that receives what this backend publishes (declared here too,
+    # with the same arguments, so nothing is lost if this backend starts first).
+    target-queue: northgate.sync.from-simple
+    dead-letter-exchange: northgate.dlx
+    # Prefix of the routing keys this backend publishes, so the main projections never read them directly.
+    publish-prefix: simple.
+    relay-interval: 1s
   quote:
     start-window-days: 60
     max-validity-days: 30

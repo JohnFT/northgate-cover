@@ -13,7 +13,10 @@ import com.northgate.simple.bean.model.Enums.MovementType;
 import com.northgate.simple.bean.request.EndorseRequest;
 import com.northgate.simple.bean.response.CommandResponse;
 import com.northgate.simple.exception.ApiException;
+import com.northgate.simple.mapper.EventMapper;
 import com.northgate.simple.mapper.MovementMapper;
+import com.northgate.simple.repository.PolicyRepository;
+import com.northgate.simple.task.sync.EventRecorder;
 import com.northgate.simple.repository.MovementRepository;
 import com.northgate.simple.repository.PolicyVersionRepository;
 
@@ -25,10 +28,15 @@ public class EndorsePolicyTask {
     private final PolicyVersionRepository versions;
     private final MovementRepository movements;
     private final GetPolicyTask getPolicy;
+    private final PolicyRepository policies;
+    private final EventRecorder events;
     private final Clock clock;
 
     public EndorsePolicyTask(SimulateEndorsementTask simulate, PolicyVersionRepository versions,
-            MovementRepository movements, GetPolicyTask getPolicy, Clock clock) {
+            MovementRepository movements, GetPolicyTask getPolicy, PolicyRepository policies, EventRecorder events,
+            Clock clock) {
+        this.policies = policies;
+        this.events = events;
         this.simulate = simulate;
         this.versions = versions;
         this.movements = movements;
@@ -43,14 +51,19 @@ public class EndorsePolicyTask {
         }
         var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var result = simulate.execute(policyId, request.insuredValue(), request.effectiveDate());
-        int next = versions.findByPolicy(policyId).getLast().versionNumber() + 1;
+        var previous = versions.findByPolicy(policyId).getLast();
+        int next = previous.versionNumber() + 1;
         String reason = request.reason().strip();
-        versions.insert(new PolicyVersion(policyId, next, result.proposed().insuredValue(),
-                result.proposed().annualPremium(), request.effectiveDate(), reason, now, actor));
+        var version = new PolicyVersion(policyId, next, result.proposed().insuredValue(),
+                result.proposed().annualPremium(), request.effectiveDate(), reason, now, actor);
+        versions.insert(version);
         var movement = new Movement(UUID.randomUUID(), policyId, MovementType.ENDORSEMENT.name(),
                 result.financialImpact(), result.currency(), request.effectiveDate(), next, null, null, reason, now,
                 actor);
         movements.insert(movement);
+        var policy = policies.findById(policyId).orElseThrow();
+        events.policy("PolicyEndorsed", "policy.policy.endorsed", policyId, policies.nextVersion(policyId),
+                EventMapper.policyEndorsed(policy, previous, version), movement);
         return new CommandResponse(getPolicy.summary(policyId), MovementMapper.toResponse(movement));
     }
 }

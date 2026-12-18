@@ -109,4 +109,15 @@ public class PolicyRepository {
                 params, PolicyMapper.LISTED);
         return PageResult.of(content, page, size, total);
     }
+    /** Bumps the aggregate version and returns it. */
+    public long nextVersion(UUID id) {
+        return jdbc.queryForObject("UPDATE policies SET version = version + 1 WHERE id = :id RETURNING version",
+                new MapSqlParameterSource("id", id), Long.class);
+    }
+
+    /** Imported events carry the version of the main backend. */
+    public void setVersion(UUID id, long version) {
+        jdbc.update("UPDATE policies SET version = GREATEST(version, :version) WHERE id = :id",
+                new MapSqlParameterSource().addValue("id", id).addValue("version", version));
+    }
 }

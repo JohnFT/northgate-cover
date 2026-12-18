@@ -2,9 +2,10 @@ package com.northgate.simple.marshaller;
 
 import org.springframework.stereotype.Component;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Object ↔ JSON text, in one place (error bodies today, event payloads for the sync). */
+/** Object ↔ JSON. The only class that talks to Jackson; the other marshallers build on it. */
 @Component
 public class JsonMarshaller {
 
@@ -14,11 +15,18 @@ public class JsonMarshaller {
         this.mapper = mapper;
     }
 
-    public String write(Object value) {
+    /** Object → JSON text. */
+    public String marshal(Object value) {
         return mapper.writeValueAsString(value);
     }
 
-    public <T> T read(String json, Class<T> type) {
+    /** JSON text → object. */
+    public <T> T unmarshal(String json, Class<T> type) {
         return mapper.readValue(json, type);
+    }
+
+    /** Object → JSON tree (an event payload nested inside its envelope). */
+    public JsonNode marshalTree(Object value) {
+        return mapper.valueToTree(value);
     }
 }

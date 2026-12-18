@@ -14,7 +14,8 @@ public record SimpleProperties(
         String policyNumberSequence,
         String defaultCurrency,
         QuoteRules quote,
-        List<Market> markets) {
+        List<Market> markets,
+        Sync sync) {
 
     public record Jwt(String secret, Duration ttl) {
     }
@@ -23,5 +24,9 @@ public record SimpleProperties(
     }
 
     public record QuoteRules(int startWindowDays, int maxValidityDays) {
+    }
+
+    public record Sync(boolean enabled, String exchange, String queue, String targetQueue, String deadLetterExchange,
+            String publishPrefix, Duration relayInterval) {
     }
 }

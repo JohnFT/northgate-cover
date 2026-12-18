@@ -17,7 +17,9 @@ import com.northgate.simple.bean.model.Enums.QuoteStatus;
 import com.northgate.simple.bean.model.Enums.ReviewStatus;
 import com.northgate.simple.bean.response.CommandResponse;
 import com.northgate.simple.exception.ApiException;
+import com.northgate.simple.mapper.EventMapper;
 import com.northgate.simple.mapper.MovementMapper;
+import com.northgate.simple.task.sync.EventRecorder;
 import com.northgate.simple.mapper.QuoteMapper;
 import com.northgate.simple.repository.MovementRepository;
 import com.northgate.simple.repository.PolicyRepository;
@@ -34,10 +36,12 @@ public class IssuePolicyTask {
     private final PolicyVersionRepository versions;
     private final MovementRepository movements;
     private final GetPolicyTask getPolicy;
+    private final EventRecorder events;
     private final Clock clock;
 
     public IssuePolicyTask(QuoteRepository quotes, PolicyRepository policies, PolicyVersionRepository versions,
-            MovementRepository movements, GetPolicyTask getPolicy, Clock clock) {
+            MovementRepository movements, GetPolicyTask getPolicy, EventRecorder events, Clock clock) {
+        this.events = events;
         this.quotes = quotes;
         this.policies = policies;
         this.versions = versions;
@@ -67,12 +71,17 @@ public class IssuePolicyTask {
                 quote.marketVersion(), quote.startDate(), ProrationRules.termEnd(quote.startDate()), now, actor,
                 reason.strip(), Origin.SIMPLE.name());
         policies.insert(policy);
-        versions.insert(new PolicyVersion(policy.id(), 1, quote.insuredValue(), quote.annualPremium(),
-                quote.startDate(), reason.strip(), now, actor));
+        var first = new PolicyVersion(policy.id(), 1, quote.insuredValue(), quote.annualPremium(),
+                quote.startDate(), reason.strip(), now, actor);
+        versions.insert(first);
         var movement = new Movement(UUID.randomUUID(), policy.id(), MovementType.ISSUE.name(), quote.annualPremium(),
                 quote.currency(), quote.startDate(), 1, null, null, reason.strip(), now, actor);
         movements.insert(movement);
         quotes.markIssued(quote.id(), policy.id());
+        events.policy("PolicyIssued", "policy.policy.issued", policy.id(), 1, EventMapper.policyIssued(policy, first),
+                movement);
+        events.quote("QuoteIssued", "quote.quote.issued", quote.id(), quotes.nextVersion(quote.id()),
+                EventMapper.quoteIssued(quotes.findById(quote.id()).orElseThrow()));
         return new CommandResponse(getPolicy.summary(policy.id()), MovementMapper.toResponse(movement));
     }
 }

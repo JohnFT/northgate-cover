@@ -26,7 +26,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.SecurityFilterChain;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import com.northgate.simple.mapper.ErrorMapper;
 import com.northgate.simple.marshaller.ErrorMarshaller;
+import java.time.Clock;
 
 /** Stateless API: Bearer JWT signed with a shared HMAC key; roles claim → ROLE_*. */
 @Configuration
@@ -34,7 +36,7 @@ import com.northgate.simple.marshaller.ErrorMarshaller;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain api(HttpSecurity http, ErrorMarshaller errors) throws Exception {
+    SecurityFilterChain api(HttpSecurity http, ErrorMarshaller errors, Clock clock) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -47,10 +49,10 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(SecurityConfig::authentication))
-                        .authenticationEntryPoint((req, res, ex) -> errors.write(res, 401, "UNAUTHORIZED",
-                                "Authentication is required"))
-                        .accessDeniedHandler((req, res, ex) -> errors.write(res, 403, "FORBIDDEN",
-                                "You are not allowed to do this")));
+                        .authenticationEntryPoint((req, res, ex) -> errors.marshal(ErrorMapper.toResponse(401,
+                                "UNAUTHORIZED", "Authentication is required", clock.instant()), res))
+                        .accessDeniedHandler((req, res, ex) -> errors.marshal(ErrorMapper.toResponse(403,
+                                "FORBIDDEN", "You are not allowed to do this", clock.instant()), res)));
         return http.build();
     }
 
