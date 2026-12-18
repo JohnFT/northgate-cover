@@ -353,7 +353,7 @@ copies the three files it needs.
 ```sh
 ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cloud-init status --wait'
 scp -i ~/.ssh/northgate.pem deploy/ec2/compose.yaml deploy/ec2/make-env.sh deploy/ec2/update.sh \
-  ec2-user@$IP:northgate/
+  ec2-user@${IP}:northgate/
 ```
 
 **What you will see.** The first time, SSH asks whether you trust the server.
@@ -620,7 +620,7 @@ aws iam put-role-policy --role-name northgate-github-deploy --policy-name northg
 **15.5 Tell GitHub where to deploy.** These are identifiers, not secrets:
 
 ```sh
-gh variable set AWS_DEPLOY_ROLE_ARN --repo $REPO --body "arn:aws:iam::$ACCOUNT:role/northgate-github-deploy"
+gh variable set AWS_DEPLOY_ROLE_ARN --repo $REPO --body "arn:aws:iam::${ACCOUNT}:role/northgate-github-deploy"
 gh variable set AWS_REGION --repo $REPO --body "$AWS_REGION"
 gh variable set EC2_INSTANCE_ID --repo $REPO --body "$INSTANCE"
 gh variable set PUBLIC_URL --repo $REPO --body "http://$IP"
