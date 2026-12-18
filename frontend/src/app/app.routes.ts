@@ -23,6 +23,7 @@ export const routes: Routes = [
   {
     path: '',
     canMatch: [authGuard, passwordChangedGuard],
+    loadComponent: () => import('./pages/internal/shell/shell').then((m) => m.Shell),
     children: [
       {
         path: '',
