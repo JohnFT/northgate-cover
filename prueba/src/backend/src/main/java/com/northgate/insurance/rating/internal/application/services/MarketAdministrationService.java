@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Currency;
 import java.util.List;
@@ -91,8 +92,9 @@ public class MarketAdministrationService {
         var configuration = configurations.findById(id).orElseThrow(() -> new BusinessException(
                 ErrorCode.MARKET_VERSION_NOT_FOUND,
                 "Market configuration not found: " + id.marketId() + " v" + id.version()));
-        var now = clock.instant();
-        var from = notInThePast(validFrom == null ? now : validFrom, now, "validFrom");
+        var now = micros(clock.instant());
+        var from = notInThePast(validFrom == null ? now : micros(validFrom), now, "validFrom");
+        validTo = validTo == null ? null : micros(validTo);
         if (validTo != null && !validTo.isAfter(from)) {
             throw invalidActivation("validTo must be after validFrom");
         }
@@ -118,11 +120,11 @@ public class MarketAdministrationService {
     public MarketActivation end(UUID activationId, Instant endAt, UUID actor) {
         var activation = find(activationId);
         activations.lockCurrency(activation.currency());
-        var now = clock.instant();
+        var now = micros(clock.instant());
         if (activation.statusAt(now) == Status.ENDED) {
             throw notChangeable("The period has already ended");
         }
-        var end = notInThePast(endAt == null ? now : endAt, now, "endAt");
+        var end = notInThePast(endAt == null ? now : micros(endAt), now, "endAt");
         if (!end.isAfter(activation.validFrom())) {
             throw invalidActivation("The period has not started yet: cancel it instead");
         }
@@ -143,6 +145,11 @@ public class MarketAdministrationService {
             throw notChangeable("Only a period that has not started can be cancelled");
         }
         activations.delete(activationId);
+    }
+
+    /** PostgreSQL keeps microseconds; Linux clocks give nanoseconds. Store and return the same instant. */
+    private static Instant micros(Instant instant) {
+        return instant.truncatedTo(ChronoUnit.MICROS);
     }
 
     private MarketActivation find(UUID id) {
