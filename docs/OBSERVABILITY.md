@@ -19,6 +19,11 @@ browser ─► BFF (Express) ─► backend ─► outbox ─► RabbitMQ ─►
 | BFF (frontend, frontend-simple) | one JSON line per `/api` request | `LOG_FORMAT=json` |
 | PostgreSQL, RabbitMQ, Redis, Mailpit | their own plain text | — |
 
+Besides errors and warnings, each backend writes one `INFO` line per `/api`
+request (`POST /api/quotes 201 48ms`, from `RequestLogFilter`) and one per
+integration event it publishes or consumes (outbox publisher, projections,
+the simple backend's relay and sync import).
+
 Both variables are set in [preview/compose.yaml](../preview/compose.yaml) and
 [deploy/ec2/compose.yaml](../deploy/ec2/compose.yaml). Without them (local
 development, tests) the logs stay plain text, with the correlation id in
@@ -49,6 +54,9 @@ of adding a second mechanism:
    projection consumers put it back in the MDC when they handle the event.
 4. The simple backend's sync listener does the same, so the copy in the
    other backend logs the same id.
+5. In the other direction, the simple backend's `RequestLogFilter` puts the
+   request's correlation id in the MDC and the events it records reuse it, so
+   a change made through the simple backend is also one id end to end.
 
 The trace id is per process hop: the outbox decouples the HTTP request from
 the publication on purpose (it runs later, in another thread), so the
