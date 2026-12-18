@@ -32,9 +32,18 @@ describe('analytics', () => {
     expect(body).not.toContain('umami');
   });
 
+  it('loads only Contentsquare and tracks Angular navigations', () => {
+    const body = analyticsScript(loadAnalyticsConfig({ ANALYTICS_CONTENTSQUARE_TAG_ID: '5328f81ff0d20' }));
+    expect(body).toContain('https://t.contentsquare.net/uxa/5328f81ff0d20.js');
+    expect(body).toContain("['trackPageview', location.pathname]");
+    expect(body).not.toContain('umami');
+    expect(body).not.toContain('hotjar');
+  });
+
   it.each([
     ['ANALYTICS_UMAMI_WEBSITE_ID', 'bad'],
     ['ANALYTICS_HOTJAR_SITE_ID', '123x'],
+    ['ANALYTICS_CONTENTSQUARE_TAG_ID', 'x.js"'],
     ['ANALYTICS_UMAMI_SCRIPT_URL', 'http://localhost.example.com'],
     ['ANALYTICS_UMAMI_SCRIPT_URL', 'bad'],
   ])('rejects invalid %s', (key, value) => {
