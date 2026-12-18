@@ -327,7 +327,7 @@ update.sh             100% 1024    9.8KB/s   00:00
 
 **Si falla:**
 - *"Connection refused"*: la máquina sigue arrancando. Espera 30 segundos y repite.
-- *"Connection timed out"*: tu IP no es la del paso 6. Ve al paso 13.
+- *"Connection timed out"*: tu IP no es la que permitiste en el paso 6. Algunos proveedores de internet cambian la IP de salida en cada conexión. Compruébalo ejecutando tres veces `curl -s https://checkip.amazonaws.com`. Si sale una IP distinta cada vez (por ejemplo `179.51.107.98`, `.99`, `.100`), permite todo el bloque `/24` en vez de una sola IP: `aws ec2 authorize-security-group-ingress --group-id "$SG" --protocol tcp --port 22 --cidr 179.51.107.0/24`, poniendo tus tres primeros números. Si la IP no cambia, ve al paso 13.
 - *"status: error"*: falló la instalación de Docker. Mira el log con `ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'sudo tail -50 /var/log/cloud-init-output.log'`.
 
 ## Paso 10. Arrancar la aplicación
