@@ -1,0 +1,25 @@
+/** Stroke icon paths (24×24, lucide-style) shared by the internal pages. */
+export const ICONS = {
+  shield: 'M12 2 4 5v7q0 6 8 10 8-4 8-10V5z',
+  calendar: 'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18',
+  coins: 'M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0',
+  info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.3',
+  check: 'M5 12l5 5L20 7',
+  next: 'M4 12h16m-7-7 7 7-7 7',
+  back: 'M20 12H4m7-7-7 7 7 7',
+  reset: 'M20 10a8 8 0 1 0 0 5M20 4v6h-6',
+  external: 'M14 3h7v7m0-7L11 13M10 5H4v15h15v-6',
+  list: 'M3 6h1m4 0h13M3 12h1m4 0h13M3 18h1m4 0h13',
+  plus: 'M12 4v16M4 12h16',
+  OFFICE: 'M4 21V3h12v18M2 21h20M16 9h4v12M8 7h4M8 11h4M8 15h4',
+  RETAIL_SHOP:
+    'M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M5 13v8h14v-8M10 21v-5h4v5',
+  RESTAURANT: 'M4 3v6q3 5 6 0V3M7 3v18M19 21V3q-5 3-5 11h5',
+  WORKSHOP: 'M14 4a6 6 0 0 0-6 8l-5 5a3 3 0 0 0 4 4l5-5a6 6 0 0 0 8-7l-4 4-5-5z',
+  x: 'M18 6 6 18M6 6l12 12',
+  hash: 'M4 9h16M4 15h16M10 3 8 21M16 3l-2 18',
+  clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+  file: 'M14 2H6v20h12V6zM14 2v4h4M8 13h8M8 17h5',
+  id: 'M3 5h18v14H3zM7 9h4M7 13h6M15 9h2v6h-2z',
+  alert: 'M12 3 2 21h20zM12 10v5m0 3v.3',
+} as const;
