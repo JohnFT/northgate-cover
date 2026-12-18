@@ -3,6 +3,7 @@
 
 /* Theme colors follow the shell's data-theme (light, dark or system) */
 @theme inline {
+  --color-destructive: light-dark(var(--color-red-700), var(--color-red-200));
   --color-surface: var(--surface);
   --color-soft: var(--soft);
   --color-ink: var(--ink);

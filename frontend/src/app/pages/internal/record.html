@@ -52,7 +52,7 @@
         </dl>
       </section>
     }
-    @if (!create && quote(); as q) {
+    @if (quote(); as q) {
       <section class="card mb-5">
         <header
           class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4"
@@ -105,63 +105,21 @@
         >
       }
     }
-    @if (create || (quote() && eligible(quote()!) && can.issuePolicy)) {
+    @if (quote() && eligible(quote()!) && can.issuePolicy) {
       <section class="card">
         <header class="border-b border-line px-5 py-4">
           <h2 class="text-base font-semibold tracking-tight">
-            {{ create ? t.form.createHeading : t.form.issueHeading }}
+            {{ t.form.issueHeading }}
           </h2>
         </header>
         <form #form="ngForm" (ngSubmit)="form.valid && submit()" class="p-5">
+          <p class="text-xs text-muted mb-3">{{ c.common.requiredFields }}</p>
           <fieldset class="grid gap-4 sm:grid-cols-2" [disabled]="busy()">
-            @if (create) {
-              <label class="field"
-                >{{ t.form.businessName
-                }}<input
-                  class="input"
-                  name="businessName"
-                  required
-                  maxlength="255"
-                  [(ngModel)]="name"
-              /></label>
-              <label class="field"
-                >{{ t.form.businessType
-                }}<select class="input" name="businessType" [(ngModel)]="type">
-                  @for (type of types; track type) {
-                    <option [value]="type">{{ c.common.businessType[type] }}</option>
-                  }
-                </select></label
-              >
-              <label class="field"
-                >{{ t.form.insuredValue | fill: { currency: f.currency }
-                }}<input
-                  class="input"
-                  name="amount"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  required
-                  [(ngModel)]="amount"
-              /></label>
-              <label class="field"
-                >{{ t.form.start
-                }}<input class="input" name="start" type="date" [(ngModel)]="start" required
-              /></label>
-              <label class="field"
-                >{{ t.form.validity
-                }}<input
-                  class="input"
-                  name="days"
-                  type="number"
-                  min="1"
-                  max="30"
-                  step="1"
-                  [(ngModel)]="days"
-              /></label>
-            }
             <label class="field sm:col-span-2"
-              >{{ t.form.reason
-              }}<textarea
+              ><span
+                >{{ t.form.reason }}
+                <span aria-hidden="true" class="text-destructive">*</span></span
+              ><textarea
                 class="input min-h-24"
                 name="reason"
                 maxlength="500"
@@ -176,7 +134,7 @@
             }
             <div class="sm:col-span-2">
               <button class="btn btn-primary px-6" [disabled]="busy() || form.invalid">
-                {{ busy() ? t.form.saving : create ? t.form.create : t.form.issue }}
+                {{ busy() ? t.form.saving : t.form.issue }}
               </button>
             </div>
           </fieldset>

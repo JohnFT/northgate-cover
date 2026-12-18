@@ -19,6 +19,7 @@ export interface AuthPanel {
  */
 export interface Catalog {
   readonly common: {
+    readonly requiredFields: string;
     readonly brand: string;
     readonly platform: string;
     readonly footer: string;
@@ -140,6 +141,10 @@ export interface Catalog {
       };
       readonly breadcrumbs: {
         readonly users: string;
+        readonly all: string;
+        readonly newQuote: string;
+        readonly quote: string;
+        readonly policy: string;
       };
     };
     readonly overview: {
@@ -316,14 +321,70 @@ export interface Catalog {
         readonly viewPolicy: string;
       };
       readonly replacement: string;
+      readonly wizard: {
+        readonly business: string;
+        readonly coverage: string;
+        readonly review: string;
+        readonly result: string;
+        readonly next: string;
+        readonly back: string;
+        readonly edit: string;
+        readonly currency: string;
+        readonly duration: string;
+        readonly months: string;
+        readonly end: string;
+        readonly range: string;
+        readonly dates: string;
+        readonly reason: string;
+        readonly ready: string;
+        readonly pending: string;
+        readonly explain: string;
+        readonly risk: string;
+        readonly details: string;
+        readonly list: string;
+        readonly another: string;
+        readonly saved: string;
+        readonly sync: string;
+        readonly refresh: string;
+        readonly leave: string;
+        readonly unknown: string;
+        readonly status: string;
+        readonly subtitle: string;
+        readonly summary: string;
+        readonly progress: string;
+        readonly entered: string;
+        readonly incomplete: string;
+        readonly empty: string;
+        readonly businessTitle: string;
+        readonly businessHint: string;
+        readonly example: string;
+        readonly OFFICE: string;
+        readonly RETAIL_SHOP: string;
+        readonly RESTAURANT: string;
+        readonly WORKSHOP: string;
+        readonly reset: string;
+        readonly coverageTitle: string;
+        readonly coverageHint: string;
+        readonly start: string;
+        readonly dateHint: string;
+        readonly reviewTitle: string;
+        readonly reviewHint: string;
+        readonly assessment: string;
+        readonly created: string;
+        readonly success: string;
+        readonly manual: string;
+        readonly validity: string;
+        readonly days: string;
+        readonly day: string;
+        readonly id: string;
+        readonly riskReview: string;
+      };
       readonly form: {
-        readonly createHeading: string;
         readonly issueHeading: string;
         readonly businessName: string;
         readonly businessType: string;
         readonly insuredValue: string;
         readonly start: string;
-        readonly validity: string;
         readonly reason: string;
         readonly required: string;
         readonly saving: string;

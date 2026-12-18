@@ -4,13 +4,8 @@ import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../core/auth/auth.service';
-import { BUSINESS_TYPES, type BusinessType } from '@shared/contracts/common.contract';
 import type { PolicyDetails } from '@shared/contracts/policy.contract';
-import type {
-  QuoteView,
-  PolicyIssuedResult,
-  QuoteCommandResult,
-} from '@shared/contracts/quote.contract';
+import type { QuoteView, PolicyIssuedResult } from '@shared/contracts/quote.contract';
 import { FORMAT_PIPES } from '../../core/content/format.pipes';
 import { injectPageContent } from '../../core/content/page-content';
 import { initialData } from './render-data';
@@ -28,11 +23,9 @@ export class RecordPage {
   private readonly router = inject(Router);
   private readonly tracker = inject(ProjectionTracker);
   private readonly destroy = inject(DestroyRef);
-  protected readonly create = this.route.data['create'] === true;
   protected readonly policy = this.route.data['policy'] === true;
-  protected readonly kind = this.create ? 'create' : this.policy ? 'policy' : 'quote';
+  protected readonly kind = this.policy ? 'policy' : 'quote';
   protected readonly content = injectPageContent('record', (t) => t.titles[this.kind]);
-  protected readonly types = BUSINESS_TYPES;
   protected readonly quote = signal<QuoteView | null>(null);
   protected readonly details = signal<PolicyDetails | null>(null);
   protected readonly loading = signal(false);
@@ -41,16 +34,8 @@ export class RecordPage {
   protected readonly error = signal<'required' | 'permissions' | 'invalid' | 'unconfirmed' | null>(
     null,
   );
-  protected name = '';
-  protected type: BusinessType = 'OFFICE';
-  protected amount: number | null = null;
-  protected start = '';
-  protected days: number | null = null;
   protected reason = '';
-  private readonly id =
-    this.route.params['id'] ||
-    // Decided before the page content arrives, so from the session
-    (this.create && this.auth.hasPermission('QUOTE_READ') ? this.route.queryParams['from'] : null);
+  private readonly id = this.route.params['id'];
   private previous = '';
   private key = '';
   constructor() {
@@ -62,14 +47,7 @@ export class RecordPage {
   }
   private show(value: QuoteView | PolicyDetails) {
     if ('summary' in value) this.details.set(value);
-    else {
-      this.quote.set(value);
-      if (this.create) {
-        this.name = value.businessName;
-        this.type = value.businessType;
-        this.amount = value.insuredValue.amount;
-      }
-    }
+    else this.quote.set(value);
   }
   protected load() {
     if (!/^[a-f0-9-]{36}$/i.test(this.id)) {
@@ -102,23 +80,13 @@ export class RecordPage {
   protected submit() {
     if (this.busy()) return;
     const q = this.quote();
-    if (!this.create && (!q || !this.eligible(q) || !this.content()?.permissions.issuePolicy))
-      return;
+    if (!q || !this.eligible(q) || !this.content()?.permissions.issuePolicy) return;
     const reason = this.reason.trim();
-    if (!reason || (this.create && !this.name.trim())) {
+    if (!reason) {
       this.error.set('required');
       return;
     }
-    const body = this.create
-      ? {
-          businessName: this.name.trim(),
-          businessType: this.type,
-          insuredValue: this.amount,
-          startDate: this.start,
-          validityDays: this.days,
-          reason,
-        }
-      : { reason };
+    const body = { reason };
     const signature = JSON.stringify(body);
     if (this.previous !== signature) {
       this.previous = signature;
@@ -127,16 +95,12 @@ export class RecordPage {
     this.busy.set(true);
     this.error.set(null);
     this.http
-      .post<QuoteCommandResult | PolicyIssuedResult>(
-        this.create ? '/api/quotes' : '/api/quotes/' + this.id + '/issue',
-        body,
-        { headers: { 'Idempotency-Key': this.key } },
-      )
+      .post<PolicyIssuedResult>('/api/quotes/' + this.id + '/issue', body, {
+        headers: { 'Idempotency-Key': this.key },
+      })
       .subscribe({
         next: (result) => {
-          if ('policyId' in result)
-            this.tracker.track(this.id, result.aggregateVersion, result.policyId);
-          else this.tracker.track(result.quoteId, result.aggregateVersion);
+          this.tracker.track(this.id, result.aggregateVersion, result.policyId);
           if (!this.destroy.destroyed) void this.router.navigateByUrl('/');
         },
         error: (e: HttpErrorResponse) => {

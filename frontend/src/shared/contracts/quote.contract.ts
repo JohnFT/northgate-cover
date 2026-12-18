@@ -79,3 +79,12 @@ export interface PolicyIssuedResult {
   readonly policyId: string;
   readonly aggregateVersion: number;
 }
+
+/** Mirrors backend application.yml northgate.market / Quote.java. Backend re-validates. */
+export const QUOTE_MARKET = {
+  min: 10000,
+  max: 2000000,
+  currency: 'EUR',
+  advanceDays: 60,
+  months: 12,
+} as const;

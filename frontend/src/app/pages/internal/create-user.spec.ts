@@ -55,6 +55,7 @@ async function render() {
 
 it('allows one role and shows the permissions it grants', async () => {
   const { fixture, root, role } = await render();
+  expect(root.querySelector('label .text-destructive')?.textContent).toBe('*');
   const granted = () => root.querySelectorAll('[data-granted=true]').length;
   expect(granted()).toBe(0);
   role('AGENT');

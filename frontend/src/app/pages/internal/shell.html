@@ -40,7 +40,7 @@
               class="flex items-center gap-2.5 rounded-md p-2 hover:bg-soft"
               [routerLink]="link.path"
               routerLinkActive="bg-soft font-semibold"
-              [routerLinkActiveOptions]="{ exact: true }"
+              [routerLinkActiveOptions]="{ exact: link.key !== 'quotes' }"
               ariaCurrentWhenActive="page"
               [attr.aria-label]="link.label"
               [title]="link.label"
@@ -61,6 +61,52 @@
                 <span>{{ link.label }}</span>
               }
             </a>
+            @if (link.key === 'quotes' && !compact()) {
+              <a
+                class="ml-5 flex items-center gap-2 rounded-md p-2 hover:bg-soft"
+                routerLink="/quotes"
+                routerLinkActive="bg-soft font-semibold"
+                [routerLinkActiveOptions]="{
+                  paths: 'exact',
+                  queryParams: 'ignored',
+                  fragment: 'ignored',
+                  matrixParams: 'ignored',
+                }"
+                ariaCurrentWhenActive="page"
+                (click)="open.set(false)"
+                ><svg
+                  aria-hidden="true"
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                >
+                  <path d="M5 4v13h13" /></svg
+                >{{ t.breadcrumbs.all }}</a
+              >
+              @if (auth.hasPermission('QUOTE_CREATE')) {
+                <a
+                  class="ml-5 flex items-center gap-2 rounded-md p-2 hover:bg-soft"
+                  routerLink="/quotes/new"
+                  routerLinkActive="bg-soft font-semibold"
+                  ariaCurrentWhenActive="page"
+                  (click)="open.set(false)"
+                  ><svg
+                    aria-hidden="true"
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                  >
+                    <path d="M12 4v16M4 12h16" /></svg
+                  >{{ t.breadcrumbs.newQuote }}</a
+                >
+              }
+            }
           }
         </nav>
         <div class="flex items-center gap-2.5 [overflow-wrap:anywhere]">
@@ -131,11 +177,15 @@
           </button>
           <a class="text-ink nav:hidden" routerLink="/"><app-brand [name]="c.common.brand" /></a>
           <a class="hidden rounded-md p-2 text-ink hover:bg-soft nav:block" routerLink="/">{{
-            t.home
+            t.groups.workspace
           }}</a>
-          @if (section(); as s) {
-            <span class="hidden nav:inline"
-              >/ {{ s === 'users' ? t.breadcrumbs.users : t.links[s] }}</span
+          @for (label of breadcrumbs(t); track $index) {
+            <span class="hidden nav:inline">/</span>
+            <span
+              class="hidden nav:inline"
+              [class.font-semibold]="$last"
+              [class.text-ink]="$last"
+              >{{ label }}</span
             >
           }
           <span class="ml-auto"><app-language-picker [common]="c.common" /></span>
