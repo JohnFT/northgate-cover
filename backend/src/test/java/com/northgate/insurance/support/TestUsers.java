@@ -25,7 +25,7 @@ import com.northgate.insurance.user.security.UserProvisioningInterface;
  */
 public final class TestUsers {
 
-    /** Random per test JVM; satisfies the 15..128 character password policy. */
+    /** Random per test JVM; satisfies the 8..128 character password policy. */
     public static final String PASSWORD = "it-" + UUID.randomUUID();
 
     /** One administrator per test database (keyed by JDBC URL). */

@@ -5,7 +5,7 @@ northgate:
       lock-duration: 15m
 
     password:
-      minimum-length: 15
+      minimum-length: 8
       maximum-length: 128
 
     hashing:

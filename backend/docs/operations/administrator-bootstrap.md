@@ -66,7 +66,7 @@ default would be a known credential in every environment. The first account
 exists only after you run the bootstrap above with your own values.
 
 A password such as `root` is also rejected: the password policy requires
-**15 to 128 characters** (`northgate.identity.password.*`). With a shorter
+**8 to 128 characters** (`northgate.identity.password.*`). With a shorter
 password, startup fails with a policy violation and nothing is written.
 
 ### Do I need the bootstrap on every start?
@@ -93,7 +93,7 @@ cd backend
 set -a; source ../.env; set +a
 export ADMIN_BOOTSTRAP_ENABLED=true \
        ADMIN_BOOTSTRAP_USERNAME=admin \
-       ADMIN_BOOTSTRAP_PASSWORD='choose-a-local-password-of-15+-chars' \
+       ADMIN_BOOTSTRAP_PASSWORD='choose-a-local-password-of-8+-chars' \
        ADMIN_BOOTSTRAP_FIRST_NAME=Local \
        ADMIN_BOOTSTRAP_LAST_NAME=Admin \
        ADMIN_BOOTSTRAP_ID_NUMBER=00000001
