@@ -97,26 +97,13 @@ export interface QuoteMarkets {
   readonly markets: QuoteMarket[];
 }
 
-export function normalizedBusinessId(type: BusinessIdType, number: string): string | null {
-  switch (type) {
-    case 'NIT': {
-      if (!/^[0-9]{8,10}-?[0-9]$/.test(number)) return null;
-      const digits = number.replace('-', '');
-      const base = digits.slice(0, -1);
-      const weights = [3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71];
-      const r = [...base].reverse().reduce((sum, n, i) => sum + Number(n) * weights[i], 0) % 11;
-      const check = r > 1 ? 11 - r : r;
-      return Number(digits.at(-1)) === check ? base + '-' + check : null;
-    }
-    case 'VAT':
-      return /^[A-Za-z]{2}[A-Za-z0-9]{2,13}$/.test(number) ? number.toUpperCase() : null;
-    case 'EIN':
-      return /^[0-9]{2}-?[0-9]{7}$/.test(number)
-        ? number.slice(0, 2) + '-' + number.replace('-', '').slice(2)
-        : null;
-    case 'OTHER':
-      return /^[A-Za-z0-9-]{3,20}$/.test(number) ? number : null;
-  }
+/** Most characters a company identification number may have. Only the length is checked. */
+export const BUSINESS_ID_MAX_LENGTH = 20;
+
+/** The number as stored (trimmed), or null when it is empty or too long. */
+export function normalizedBusinessId(number: string): string | null {
+  const value = number.trim();
+  return value && value.length <= BUSINESS_ID_MAX_LENGTH ? value : null;
 }
 
 export interface QuoteSimulationRequest {

@@ -75,7 +75,7 @@ class QueryAndOperationsApiTest extends ApplicationIntegrationTest {
         body.put("currency", "GBP");
         assertProblem(api.command(agent, "/api/quotes", body, UUID.randomUUID()), 400, "UNSUPPORTED_CURRENCY");
         body.put("currency", "EUR");
-        body.put("businessIdNumber", "123");
+        body.put("businessIdNumber", "1".repeat(21));
         assertProblem(api.command(agent, "/api/quotes", body, UUID.randomUUID()), 400, "INVALID_BUSINESS_ID");
         body.put("businessIdNumber", "123456789");
         for (String currency : java.util.List.of("USD", "COP")) {
@@ -90,10 +90,10 @@ class QueryAndOperationsApiTest extends ApplicationIntegrationTest {
             assertThat(quote.get("marketId").asString()).isEqualTo("EXERCISE_" + currency);
             assertThat(quote.at("/annualPremium/currency").asString()).isEqualTo(currency);
             assertThat(quote.at("/annualPremium/amount").asInt()).isEqualTo(currency.equals("USD") ? 160 : 9900000);
-            var matches = api.read(api.get(agent, "/api/quotes?businessIdNumber=12-3456789"));
+            var matches = api.read(api.get(agent, "/api/quotes?businessIdNumber=123456789"));
             assertThat(ids(matches)).contains(quote.get("quoteId").asString());
             assertThat(quote.get("businessIdType").asString()).isEqualTo("EIN");
-            assertThat(quote.get("businessIdNumber").asString()).isEqualTo("12-3456789");
+            assertThat(quote.get("businessIdNumber").asString()).isEqualTo("123456789");
         }
     }
 

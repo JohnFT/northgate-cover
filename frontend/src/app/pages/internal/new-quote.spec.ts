@@ -350,7 +350,7 @@ it('cancels stale simulations, retries errors and skips without changing coverag
   expect(submit().request.body.insuredValue).toBe(455555);
 });
 
-it('switches to COP, checks the NIT and simulates clamped amounts', async () => {
+it('switches to COP, proposes NIT and simulates clamped amounts', async () => {
   const { coverage, input, type, click, http, detect, next } = await render();
   coverage();
   type('insuredValue', '10000');
@@ -359,12 +359,10 @@ it('switches to COP, checks the NIT and simulates clamped amounts', async () => 
   currency.value = 'COP';
   currency.dispatchEvent(new Event('change'));
   detect();
-  expect(input('businessIdType').value).toBe('NIT');
   expect(input('insuredValue').value).toBe('38000000');
   expect(input('insuredValue').max).toBe('7500000000');
-  type('businessIdNumber', '900123456-7');
-  expect(next().disabled).toBe(true);
-  type('businessIdNumber', '9001234568');
+  // Only the length of the number is checked, so changing the type keeps it valid
+  expect(input('businessIdNumber')).toBeNull();
   expect(next().disabled).toBe(false);
   click('Continue');
   const simulation = http.expectOne(path + '/simulations');
@@ -378,18 +376,22 @@ it('switches to COP, checks the NIT and simulates clamped amounts', async () => 
   expect(http.expectOne(path).request.body).toMatchObject({
     currency: 'COP',
     businessIdType: 'NIT',
-    businessIdNumber: '900123456-8',
+    businessIdNumber: 'ES1234',
   });
 });
 
 it('preserves a manually chosen identification type across market changes', async () => {
-  const { input, type, click, detect } = await render();
+  const { input, type, click, detect, next } = await render();
   type('businessName', 'Studio');
   const id = input('businessIdType');
   id.value = 'OTHER';
   id.dispatchEvent(new Event('change'));
   detect();
-  type('businessIdNumber', 'X-123');
+  type('businessIdNumber', 'x'.repeat(21));
+  input('businessType').click();
+  detect();
+  expect(next().disabled).toBe(true);
+  type('businessIdNumber', ' X 123 ');
   input('businessType').click();
   detect();
   click('Continue');

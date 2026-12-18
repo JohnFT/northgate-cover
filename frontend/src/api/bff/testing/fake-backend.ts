@@ -764,7 +764,7 @@ export class FakeBackend {
         insuredValue: { amount: req.body.insuredValue, currency },
         annualPremium: { amount: 1875.5, currency },
         businessIdType: req.body.businessIdType,
-        businessIdNumber: normalizedBusinessId(req.body.businessIdType, req.body.businessIdNumber),
+        businessIdNumber: normalizedBusinessId(req.body.businessIdNumber),
         businessName: req.body.businessName,
         businessType: req.body.businessType,
       });
