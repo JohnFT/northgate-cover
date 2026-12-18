@@ -1,5 +1,5 @@
 <tr>
   @for (label of labels(); track $index) {
-    <th>{{ label }}</th>
+    <th [class.text-right]="alignEnd().includes($index)">{{ label }}</th>
   }
 </tr>

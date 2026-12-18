@@ -835,6 +835,7 @@ export interface Catalog {
         readonly statuses: Record<MarketPeriodStatus, string>;
         readonly empty: string;
         readonly end: string;
+        readonly endCurrent: string;
         readonly cancel: string;
         readonly confirmCancel: string;
       };

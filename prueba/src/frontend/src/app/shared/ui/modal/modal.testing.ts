@@ -1,3 +1,5 @@
+import { afterAll, beforeAll } from 'vitest';
+
 // jsdom exposes HTMLDialogElement but does not implement the modal methods.
 export function installDialogStub() {
   const prototype = HTMLDialogElement.prototype;

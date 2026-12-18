@@ -46,7 +46,7 @@ export class MarketCard {
       { label: fill(t.schedule, params), run: () => this.store.openEnable(v) },
     ];
     const active = m.active;
-    if (active) actions.push({ label: t.periods.end, run: () => this.store.openEnd(active) });
+    if (active) actions.push({ label: t.periods.endCurrent, run: () => this.store.openEnd(active) });
     return actions;
   });
   readonly thresholds = ['riskLoadingThreshold', 'manualReviewThreshold'] as const;

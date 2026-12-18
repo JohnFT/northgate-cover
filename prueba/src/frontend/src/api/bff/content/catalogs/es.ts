@@ -896,6 +896,7 @@ export const es: Catalog = {
         statuses: { SCHEDULED: 'Programado', ACTIVE: 'En vigor', ENDED: 'Terminado' },
         empty: 'Ningún periodo todavía.',
         end: 'Terminar',
+        endCurrent: 'Terminar el periodo en vigor',
         cancel: 'Cancelar',
         confirmCancel: '¿Cancelar este periodo programado?',
       },
