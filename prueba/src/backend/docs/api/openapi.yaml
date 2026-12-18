@@ -233,6 +233,178 @@ paths:
       summary: Issue a temporary password (BFF only)
       tags:
       - Authentication
+  /api/markets:
+    get:
+      description: Requires MARKET_MANAGE.
+      operationId: overview
+      parameters:
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketsOverview"
+          description: Every version and period
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+      summary: List market versions and their periods
+      tags:
+      - Markets
+  /api/markets/periods:
+    post:
+      description: "Requires MARKET_MANAGE. At most one version per currency is in\
+        \ force at a time (409 MARKET_ACTIVATION_OVERLAP); with replace, periods that\
+        \ started earlier end at validFrom."
+      operationId: schedule
+      parameters:
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleMarketPeriodRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketPeriod"
+          description: Period scheduled
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: Put a market version in force for a period
+      tags:
+      - Markets
+  /api/markets/periods/{id}:
+    delete:
+      description: Requires MARKET_MANAGE.
+      operationId: cancel
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "204":
+          description: Period cancelled
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: Cancel a period that has not started
+      tags:
+      - Markets
+  /api/markets/periods/{id}/end:
+    post:
+      description: Requires MARKET_MANAGE. endAt defaults to now; a period can only
+        be shortened and never into the past.
+      operationId: end
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EndMarketPeriodRequest"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketPeriod"
+          description: Period ended
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: End a market period early
+      tags:
+      - Markets
+  /api/markets/versions:
+    post:
+      description: "Requires MARKET_MANAGE. Versions are immutable: a change is always\
+        \ a new version, which is not in force until a period is scheduled for it."
+      operationId: createVersion
+      parameters:
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMarketVersionRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketVersion"
+          description: Version created
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+      summary: Create the next version of a market
+      tags:
+      - Markets
   /api/operations/outbox:
     get:
       description: "Message counts by publication status, age of the oldest unpublished\
@@ -1563,6 +1735,47 @@ components:
       required:
       - currentPassword
       - newPassword
+    CreateMarketVersionRequest:
+      type: object
+      properties:
+        currency:
+          type: string
+          minLength: 1
+        manualReviewThreshold:
+          type: number
+          exclusiveMinimum: 0
+        marketId:
+          type: string
+          minLength: 1
+        maximumInsuredValue:
+          type: number
+          exclusiveMinimum: 0
+        minimumInsuredValue:
+          type: number
+          exclusiveMinimum: 0
+        minimumPremium:
+          type: number
+          exclusiveMinimum: 0
+        rates:
+          type: object
+          additionalProperties:
+            type: number
+        riskLoadingFactor:
+          type: number
+          exclusiveMinimum: 0
+        riskLoadingThreshold:
+          type: number
+          exclusiveMinimum: 0
+      required:
+      - currency
+      - manualReviewThreshold
+      - marketId
+      - maximumInsuredValue
+      - minimumInsuredValue
+      - minimumPremium
+      - rates
+      - riskLoadingFactor
+      - riskLoadingThreshold
     CreateQuoteRequest:
       type: object
       properties:
@@ -1752,6 +1965,12 @@ components:
       - roles
       - userId
       - username
+    EndMarketPeriodRequest:
+      type: object
+      properties:
+        endAt:
+          type: string
+          format: date-time
     EndorsePolicyRequest:
       type: object
       properties:
@@ -1962,6 +2181,100 @@ components:
       - riskLoadingFactor
       - riskLoadingThreshold
       - startDateWindowDays
+    MarketPeriod:
+      type: object
+      properties:
+        activationId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+        currency:
+          type: string
+        endedAt:
+          type: string
+          format: date-time
+        endedBy:
+          type: string
+          format: uuid
+        marketId:
+          type: string
+        status:
+          type: string
+          enum:
+          - SCHEDULED
+          - ACTIVE
+          - ENDED
+        validFrom:
+          type: string
+          format: date-time
+        validTo:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int32
+      required:
+      - activationId
+      - createdAt
+      - createdBy
+      - currency
+      - endedAt
+      - endedBy
+      - marketId
+      - status
+      - validFrom
+      - validTo
+      - version
+    MarketVersion:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+        currency:
+          type: string
+        manualReviewThreshold:
+          type: number
+        marketId:
+          type: string
+        maximumInsuredValue:
+          type: number
+        minimumInsuredValue:
+          type: number
+        minimumPremium:
+          type: number
+        rates:
+          type: object
+          additionalProperties:
+            type: number
+        riskLoadingFactor:
+          type: number
+        riskLoadingThreshold:
+          type: number
+        version:
+          type: integer
+          format: int32
+      required:
+      - createdAt
+      - createdBy
+      - currency
+      - manualReviewThreshold
+      - marketId
+      - maximumInsuredValue
+      - minimumInsuredValue
+      - minimumPremium
+      - rates
+      - riskLoadingFactor
+      - riskLoadingThreshold
+      - version
     Markets:
       type: object
       properties:
@@ -1974,6 +2287,24 @@ components:
       required:
       - defaultCurrency
       - markets
+    MarketsOverview:
+      type: object
+      properties:
+        now:
+          type: string
+          format: date-time
+        periods:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketPeriod"
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketVersion"
+      required:
+      - now
+      - periods
+      - versions
     Money:
       type: object
       description: "Monetary amount with its ISO 4217 currency. Amounts are JSON numbers\
@@ -2975,6 +3306,7 @@ components:
             - POLICY_ENDORSE
             - POLICY_CANCEL
             - POLICY_WITHDRAW_CANCELLATION
+            - MARKET_MANAGE
             - AUDIT_READ
             - OUTBOX_READ
             - OUTBOX_REPLAY
@@ -2988,6 +3320,27 @@ components:
       required:
       - permissions
       - role
+    ScheduleMarketPeriodRequest:
+      type: object
+      properties:
+        marketId:
+          type: string
+          minLength: 1
+        replace:
+          type: boolean
+        validFrom:
+          type: string
+          format: date-time
+        validTo:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int32
+          exclusiveMinimum: 0
+      required:
+      - marketId
+      - version
     Simulation:
       type: object
       properties:

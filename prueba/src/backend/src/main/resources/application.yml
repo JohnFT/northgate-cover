@@ -129,61 +129,9 @@ northgate:
       max-page-size: 100
 
   market:
+    # Currency offered first. Markets (versions and the periods in which they are in force)
+    # live in write_model.market_configurations / market_activations: see V31 and /api/markets.
     default-currency: EUR
-    # USD/COP converted from EUR at ~1.07 USD and ~3,760 COP per EUR (Dec 2026), rounded.
-    # To change rules register a new version.
-    markets:
-      - market-id: EXERCISE_EUR
-        version: 1
-        currency: EUR
-
-        minimum-insured-value: 10000
-        maximum-insured-value: 2000000
-        minimum-premium: 150
-
-        risk-loading-threshold: 500000
-        risk-loading-factor: 1.10
-        manual-review-threshold: 500000
-
-        rates:
-          OFFICE: 1.20
-          RETAIL_SHOP: 2.10
-          RESTAURANT: 3.40
-          WORKSHOP: 4.50
-      - market-id: EXERCISE_USD
-        version: 1
-        currency: USD
-
-        minimum-insured-value: 11000
-        maximum-insured-value: 2150000
-        minimum-premium: 160
-
-        risk-loading-threshold: 535000
-        risk-loading-factor: 1.10
-        manual-review-threshold: 535000
-
-        rates:
-          OFFICE: 1.20
-          RETAIL_SHOP: 2.10
-          RESTAURANT: 3.40
-          WORKSHOP: 4.50
-      - market-id: EXERCISE_COP
-        version: 1
-        currency: COP
-
-        minimum-insured-value: 38000000
-        maximum-insured-value: 7500000000
-        minimum-premium: 560000
-
-        risk-loading-threshold: 1880000000
-        risk-loading-factor: 1.10
-        manual-review-threshold: 1880000000
-
-        rates:
-          OFFICE: 1.20
-          RETAIL_SHOP: 2.10
-          RESTAURANT: 3.40
-          WORKSHOP: 4.50
 
 spring:
   application:

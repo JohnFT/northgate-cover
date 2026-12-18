@@ -40,11 +40,25 @@ public class MarketConfigurationRepositoryAdapter implements MarketConfiguration
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public java.util.List<StoredMarketConfiguration> findAll() {
+        return repository.findAllOrdered().stream()
+                .map(e -> new StoredMarketConfiguration(mapper.toDomain(e), e.getCreatedBy(), e.getCreatedAt()))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int latestVersion(String marketId) {
+        return repository.latestVersion(marketId);
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void append(MarketConfiguration configuration) {
+    public void append(MarketConfiguration configuration, java.util.UUID createdBy) {
         Objects.requireNonNull(configuration);
 
-        var entity = mapper.toEntity(configuration, clock.instant());
+        var entity = mapper.toEntity(configuration, clock.instant(), createdBy);
 
         entityManager.persist(entity);
     }

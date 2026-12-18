@@ -2,7 +2,6 @@ package com.northgate.insurance.rating.internal.adapter.configuration;
 
 import java.time.Clock;
 
-import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,8 +12,6 @@ import com.northgate.insurance.rating.internal.adapter.out.persistence.MarketCon
 import com.northgate.insurance.rating.internal.adapter.out.persistence.entities.MarketConfigurationJpaRepository;
 import com.northgate.insurance.rating.internal.adapter.out.persistence.mappers.MarketConfigurationMapper;
 import com.northgate.insurance.rating.internal.application.ports.MarketConfigurationRepositoryInterface;
-import com.northgate.insurance.rating.internal.application.services.MarketConfigurationInitializer;
-import com.northgate.insurance.rating.internal.domain.services.MarketConfigurationComparator;
 import com.northgate.insurance.rating.internal.domain.services.RatingService;
 
 import jakarta.persistence.EntityManager;
@@ -25,9 +22,26 @@ import tools.jackson.databind.ObjectMapper;
 public class RatingConfiguration {
     @Bean
     MarketConfigurationProviderInterface marketConfiguration(MarketProperties properties,
-            MarketConfigurationRepositoryInterface repository) {
-        return new MarketConfigurationProvider(properties.defaultCurrency(),
-                properties.markets().stream().map(MarketProperties.Market::toDomain).toList(), repository);
+            MarketConfigurationRepositoryInterface repository,
+            com.northgate.insurance.rating.internal.application.ports.MarketActivationRepositoryInterface activations,
+            Clock clock) {
+        return new MarketConfigurationProvider(properties.defaultCurrency(), repository, activations, clock);
+    }
+
+    @Bean
+    com.northgate.insurance.rating.internal.application.ports.MarketActivationRepositoryInterface marketActivations(
+            com.northgate.insurance.rating.internal.adapter.out.persistence.entities.MarketActivationJpaRepository repository) {
+        return new com.northgate.insurance.rating.internal.adapter.out.persistence.MarketActivationRepositoryAdapter(
+                repository);
+    }
+
+    @Bean
+    com.northgate.insurance.rating.internal.application.services.MarketAdministrationService marketAdministration(
+            MarketConfigurationRepositoryInterface repository,
+            com.northgate.insurance.rating.internal.application.ports.MarketActivationRepositoryInterface activations,
+            Clock clock) {
+        return new com.northgate.insurance.rating.internal.application.services.MarketAdministrationService(
+                repository, activations, clock);
     }
 
     @Bean
@@ -53,23 +67,7 @@ public class RatingConfiguration {
 
     }
 
-    @Bean
-    MarketConfigurationComparator marketConfigurationComparator() {
-        return new MarketConfigurationComparator();
-    }
 
-    @Bean
-    MarketConfigurationInitializer marketConfigurationInitializer(
-            MarketConfigurationProviderInterface provider,
-            MarketConfigurationRepositoryInterface repository,
-            MarketConfigurationComparator comparator) {
-        return new MarketConfigurationInitializer(provider, repository, comparator);
-    }
 
-    @Bean
-    ApplicationRunner marketConfigurationRunner(
-            MarketConfigurationInitializer initializer) {
-        return args -> initializer.initialize();
-    }
 
 }

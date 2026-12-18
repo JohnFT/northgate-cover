@@ -38,7 +38,7 @@ class RatingConfigurationTest extends ApplicationIntegrationTest {
     }
 
     @Test
-    void shouldLoadMarketConfigurationFromYaml() {
+    void shouldLoadTheInitialMarketConfigurationFromTheDatabase() {
         MarketConfiguration configuration =
             provider.getConfiguration();
 

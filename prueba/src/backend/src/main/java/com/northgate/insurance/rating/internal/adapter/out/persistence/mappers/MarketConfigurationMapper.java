@@ -30,7 +30,8 @@ public class MarketConfigurationMapper {
 
     public MarketConfigurationEntity toEntity(
             MarketConfiguration configuration,
-            Instant createdAt) {
+            Instant createdAt,
+            java.util.UUID createdBy) {
         Objects.requireNonNull(configuration);
         Objects.requireNonNull(createdAt);
 
@@ -42,7 +43,8 @@ public class MarketConfigurationMapper {
         return new MarketConfigurationEntity(
                 entityId,
                 json,
-                createdAt);
+                createdAt,
+                createdBy);
     }
 
     public MarketConfiguration toDomain(
