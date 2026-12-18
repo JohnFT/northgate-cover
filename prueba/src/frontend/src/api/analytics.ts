@@ -4,12 +4,15 @@ interface AnalyticsConfig {
   websiteId?: string;
   scriptUrl: string;
   siteId?: string;
+  tagId?: string;
 }
 
 export function loadAnalyticsConfig(env: NodeJS.ProcessEnv = process.env): AnalyticsConfig {
   const websiteId = env['ANALYTICS_UMAMI_WEBSITE_ID'] || undefined;
   const scriptUrl = env['ANALYTICS_UMAMI_SCRIPT_URL'] || 'https://cloud.umami.is/script.js';
   const siteId = env['ANALYTICS_HOTJAR_SITE_ID'] || undefined;
+  // Contentsquare (new Hotjar accounts): the id in t.contentsquare.net/uxa/<id>.js
+  const tagId = env['ANALYTICS_CONTENTSQUARE_TAG_ID'] || undefined;
 
   if (websiteId && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(websiteId)) {
     throw new Error('ANALYTICS_UMAMI_WEBSITE_ID invalid: expected a UUID');
@@ -17,14 +20,17 @@ export function loadAnalyticsConfig(env: NodeJS.ProcessEnv = process.env): Analy
   if (siteId && !/^\d+$/.test(siteId)) {
     throw new Error('ANALYTICS_HOTJAR_SITE_ID invalid: expected digits only');
   }
+  if (tagId && !/^[\da-f]+$/i.test(tagId)) {
+    throw new Error('ANALYTICS_CONTENTSQUARE_TAG_ID invalid: expected a hex id');
+  }
   const url = URL.parse(scriptUrl);
   if (url?.protocol !== 'https:' && !(url?.protocol === 'http:' && url.hostname === 'localhost')) {
     throw new Error('ANALYTICS_UMAMI_SCRIPT_URL invalid: expected HTTPS or http://localhost');
   }
-  return { websiteId, scriptUrl, siteId };
+  return { websiteId, scriptUrl, siteId, tagId };
 }
 
-export function analyticsScript({ websiteId, scriptUrl, siteId }: AnalyticsConfig): string {
+export function analyticsScript({ websiteId, scriptUrl, siteId, tagId }: AnalyticsConfig): string {
   const scripts: string[] = [];
   if (websiteId) {
     scripts.push(`{
@@ -46,6 +52,23 @@ export function analyticsScript({ websiteId, scriptUrl, siteId }: AnalyticsConfi
   const script = document.createElement('script');
   script.async = true;
   script.src = ${JSON.stringify('https://static.hotjar.com/c/hotjar-' + siteId + '.js?sv=6')};
+  document.head.appendChild(script);
+}`);
+  }
+  if (tagId) {
+    // The tag counts the first page load; Angular navigations are sent as
+    // artificial pageviews (path only: query strings can carry tokens).
+    scripts.push(`{
+  window._uxa = window._uxa || [];
+  const pushState = history.pushState;
+  history.pushState = function (...args) {
+    pushState.apply(this, args);
+    window._uxa.push(['trackPageview', location.pathname]);
+  };
+  window.addEventListener('popstate', () => window._uxa.push(['trackPageview', location.pathname]));
+  const script = document.createElement('script');
+  script.defer = true;
+  script.src = ${JSON.stringify('https://t.contentsquare.net/uxa/' + tagId + '.js')};
   document.head.appendChild(script);
 }`);
   }

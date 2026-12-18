@@ -835,27 +835,32 @@ Enable text suppression in Hotjar settings to hide displayed personal data too.
 **18.1 Umami.** Sign up at https://cloud.umami.is, choose **Add website**,
 enter the `HOST` from step 17 as the domain and copy the Website ID (a UUID).
 
-**18.2 Hotjar.** Sign up at https://www.hotjar.com, add the site URL
-(`https://$HOST`) and copy the Site ID (a number) from the tracking code.
+**18.2 Hotjar / Contentsquare.** Sign up at https://www.hotjar.com and add the
+site URL (`https://$HOST`). New accounts land in **Contentsquare** (Hotjar's
+owner; same heatmaps and session replays): choose *Install tag → Manual* and
+copy the tag id, the hex part of `https://t.contentsquare.net/uxa/<id>.js`,
+into `ANALYTICS_CONTENTSQUARE_TAG_ID`. Older Hotjar accounts show a numeric
+Site ID (`hjid`) instead: use `ANALYTICS_HOTJAR_SITE_ID`. Do not paste the
+snippet anywhere: the app loads it.
 
-**18.3 Update the server's `.env` and restart.** Replace the two placeholders
-before running this command. Leave either value empty to skip that service.
+**18.3 Update the server's `.env` and restart.** Replace the placeholders
+before running this command. Leave a value empty to skip that service.
 
 ```sh
 ssh -i ~/.ssh/northgate.pem ec2-user@$IP "cd northgate &&
 sed -i '/^ANALYTICS_/d' .env &&
-printf '%s\\n' 'ANALYTICS_UMAMI_WEBSITE_ID=YOUR_WEBSITE_UUID' 'ANALYTICS_HOTJAR_SITE_ID=YOUR_SITE_NUMBER' >> .env &&
+printf '%s\\n' 'ANALYTICS_UMAMI_WEBSITE_ID=YOUR_WEBSITE_UUID' 'ANALYTICS_CONTENTSQUARE_TAG_ID=YOUR_TAG_ID' >> .env &&
 sh update.sh"
 ```
 
-**What you will see.** This prints JavaScript containing both IDs.
+**What you will see.** This prints JavaScript containing your IDs.
 
 ```sh
 curl -s https://$HOST/analytics.js
 ```
 
-Visit the site. Your visit appears in Umami's realtime view and Hotjar's
-**Verify installation** check succeeds.
+Visit the site. Your visit appears in Umami's realtime view, and the
+Contentsquare home stops showing *No data detected* after a few minutes.
 
 **If it fails.** Ad blockers can block both scripts. Try a private window
 without extensions. An `ANALYTICS_... invalid` startup error for an ID means
