@@ -1,3 +1,10 @@
+/** One invalid field, as the backend reports it in Problem Details `errors[]`. */
+export interface FieldError {
+  readonly field: string;
+  readonly code: string;
+  readonly message: string;
+}
+
 /**
  * Every failure the BFF reports. Services and clients throw it; only
  * errorHandler (core/middlewares.ts) turns it into an HTTP response (Problem Details).
@@ -10,6 +17,8 @@ export class BffError extends Error {
     /** Backend Problem Details, passed to the browser unchanged. */
     readonly backendProblem?: unknown,
     cause?: unknown,
+    /** Field errors (VALIDATION_ERROR), sent as `errors[]`. */
+    readonly errors: readonly FieldError[] = [],
   ) {
     super(message, { cause });
     this.name = 'BffError';
@@ -27,8 +36,8 @@ export class BffError extends Error {
     return new BffError(403, 'CSRF_REJECTED', 'Missing or invalid CSRF token or origin');
   }
 
-  static validation(message: string): BffError {
-    return new BffError(400, 'VALIDATION_ERROR', message);
+  static validation(message: string, errors: readonly FieldError[] = []): BffError {
+    return new BffError(400, 'VALIDATION_ERROR', message, undefined, undefined, errors);
   }
 
   static notFound(): BffError {

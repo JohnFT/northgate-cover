@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
+import { STATUS_CODES } from 'node:http';
+
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 
 import { HEADERS } from '../shared/constants';
-import { BffError } from '../shared/errors';
+import { BffError, type FieldError } from '../shared/errors';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,15 +28,21 @@ export const noStore: RequestHandler = (_req, res, next) => {
 
 /**
  * Parses a value with a Zod schema: the parsed (normalized) value, or a 400
- * VALIDATION_ERROR naming every invalid field. The backend still validates.
+ * VALIDATION_ERROR with every invalid field in `errors[]` (the backend's
+ * shape; `_global` when the whole value is wrong). The backend still validates.
  */
 export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
   if (!result.success) {
-    const fields = result.error.issues.map(({ path, message }) =>
-      path.length > 0 ? `${path.join('.')}: ${message}` : message,
-    );
-    throw BffError.validation(fields.join('; '));
+    const errors: FieldError[] = result.error.issues.map(({ path, code, message }) => ({
+      field: path.length > 0 ? path.join('.') : '_global',
+      code,
+      message,
+    }));
+    const detail = errors
+      .map(({ field, message }) => (field === '_global' ? message : `${field}: ${message}`))
+      .join('; ');
+    throw BffError.validation(detail, errors);
   }
   return result.data;
 }
@@ -69,8 +77,12 @@ export const notFound: RequestHandler = () => {
   throw BffError.notFound();
 };
 
-/** The only place errors become HTTP responses: RFC 9457 Problem Details. */
-export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
+/**
+ * The only place errors become HTTP responses: RFC 9457 Problem Details in
+ * the backend's shape (type urn:northgate:error:<code>, title = HTTP reason,
+ * detail = message, errors[] for VALIDATION_ERROR), so the SPA reads one format.
+ */
+export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
   if (res.headersSent) {
     next(error);
     return;
@@ -92,12 +104,15 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
     return;
   }
   res.json({
-    type: `urn:northgate:bff:error:${failure.code.toLowerCase().replaceAll('_', '-')}`,
-    title: failure.message,
+    type: `urn:northgate:error:${failure.code.toLowerCase().replaceAll('_', '-')}`,
+    title: STATUS_CODES[failure.status] ?? 'Error',
     status: failure.status,
+    detail: failure.message,
+    instance: req.originalUrl.split('?')[0],
     code: failure.code,
     correlationId,
     timestamp: new Date().toISOString(),
+    ...(failure.errors.length > 0 ? { errors: failure.errors } : {}),
   });
 };
 
