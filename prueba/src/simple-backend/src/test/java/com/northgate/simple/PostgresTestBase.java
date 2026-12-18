@@ -1,5 +1,10 @@
 package com.northgate.simple;
 
+import com.northgate.simple.identity.common.entity.User;
+import com.northgate.simple.identity.common.entity.UserCredentials;
+import com.northgate.simple.identity.common.repository.UserCredentialsRepository;
+import com.northgate.simple.identity.common.repository.UserRepository;
+
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -14,10 +19,10 @@ abstract class PostgresTestBase {
     static final String ADMIN_PASSWORD = "admin-test-password";
 
     @org.springframework.beans.factory.annotation.Autowired
-    com.northgate.simple.defaults.repositories.UserRepository userRepository;
+    com.northgate.simple.identity.common.repository.UserRepository userRepository;
 
     @org.springframework.beans.factory.annotation.Autowired
-    com.northgate.simple.defaults.repositories.UserCredentialsRepository credentialsRepository;
+    com.northgate.simple.identity.common.repository.UserCredentialsRepository credentialsRepository;
 
     @org.springframework.beans.factory.annotation.Autowired
     org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
@@ -29,9 +34,9 @@ abstract class PostgresTestBase {
             return;
         }
         var now = java.time.Instant.now();
-        var admin = userRepository.save(new com.northgate.simple.defaults.models.entity.User(
+        var admin = userRepository.save(new com.northgate.simple.identity.common.entity.User(
                 java.util.UUID.randomUUID(), "admin", null, "Northgate", "Admin", null, "ADMIN-1", now));
-        var credentials = new com.northgate.simple.defaults.models.entity.UserCredentials(admin.id(),
+        var credentials = new com.northgate.simple.identity.common.entity.UserCredentials(admin.id(),
                 passwordEncoder.encode("unused"), null, null, java.util.Set.of("ADMIN", "AGENT", "RISK_ANALYST"), now);
         credentials.changePassword(passwordEncoder.encode(ADMIN_PASSWORD), now);
         credentialsRepository.save(credentials);

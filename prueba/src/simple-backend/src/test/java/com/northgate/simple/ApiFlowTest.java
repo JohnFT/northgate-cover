@@ -170,7 +170,7 @@ class ApiFlowTest extends PostgresTestBase {
 
     @Test
     void versionedRoutesFallBackToTheDefaults() throws Exception {
-        // v1 overrides /markets (TestV1MarketController, test sources)...
+        // v1 overrides /markets (MarketV1Controller, test sources)...
         mvc.perform(get("/api/v1/markets").header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.version").value("v1"));
         // ...and everything else is served by the default implementation, with the same security.
