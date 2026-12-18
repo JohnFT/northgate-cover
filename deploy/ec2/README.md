@@ -1,6 +1,6 @@
 # Desplegar en una EC2, paso a paso
 
-Esta guía sube la aplicación completa a **una sola máquina de AWS** por unos **USD 30 al mes**, o unos USD 5 si la apagas cuando no la usas. Cada paso trae cuatro partes:
+Esta guía sube la aplicación completa a **una sola máquina de AWS** `t4g.small` por unos **USD 17 al mes**. En el plan gratuito (Free plan) ese costo sale de los créditos de la cuenta, así que no pagas nada. Cada paso trae cuatro partes:
 
 - **Qué hace**: explicado en una frase.
 - **Comando**: cópialo tal cual.
@@ -13,7 +13,7 @@ Esta guía sube la aplicación completa a **una sola máquina de AWS** por unos 
                  Internet
                     │  http://54.210.33.17   (IP fija, paso 8)
                     ▼
- ┌──────────── EC2 t4g.medium (4 GB, ARM) ─────────────┐
+ ┌──────── EC2 t4g.small (2 GB + 2 GB swap, ARM) ──────┐
  │  firewall: solo puerto 80 (web) y 22 (SSH, tu IP)   │
  │                                                     │
  │   frontend :80 ──► backend ──┐                      │
@@ -29,10 +29,24 @@ Esta guía sube la aplicación completa a **una sola máquina de AWS** por unos 
 
 | Pieza | Costo aproximado al mes (us-east-1) |
 | --- | --- |
-| EC2 `t4g.medium`, encendida 24/7 | USD 24,5 |
+| EC2 `t4g.small`, encendida 24/7 | USD 12,3 |
 | Disco de 20 GB | USD 1,6 |
 | IP fija (elástica) | USD 3,7 |
 | ECR (imágenes) | ~USD 0,10 |
+
+**Plan gratuito de AWS (Free plan).** En el Free plan solo se pueden crear tipos de instancia de la lista *free-tier eligible*. Los gastos se descuentan de los créditos (USD 100–200) hasta que se acaban o vence el plan. Para ver tus créditos y la fecha de vencimiento:
+
+```sh
+aws freetier get-account-plan-state --query '[accountPlanType,accountPlanRemainingCredits.amount,accountPlanExpirationDate]'
+```
+
+```
+["FREE", 144.95, "2027-02-17T19:54:23+00:00"]
+```
+
+Antes de que venza, AWS avisa por correo: puedes pasar al plan de pago o borrar todo (paso 14).
+
+**¿Por qué `t4g.small`?** Es la mayor máquina ARM permitida en el Free plan. Probada con esta pila, usa unos 1,1 GB de sus 2 GB: los límites de memoria de `compose.yaml` y 2 GB de swap le dan margen. Las máquinas x86 más grandes del Free plan (`c7i-flex.large`) obligarían a recompilar las imágenes para x86, y el Docker de Colima no puede hacerlo. Si pasas al plan de pago, puedes usar `t4g.medium` (4 GB) cambiando solo `--instance-type` en el paso 7.
 
 **Limitaciones:**
 - Funciona por HTTP sin cifrar: usa solo datos ficticios.
@@ -227,7 +241,7 @@ VPC=vpc-0fedcba9876543210 SG=sg-0a1b2c3d4e5f67890 MY_IP=181.52.10.7
 
 ## Paso 7. Crear la máquina
 
-**Qué hace:** enciende la EC2 con Amazon Linux para ARM, tu clave, el firewall, el rol y un disco cifrado de 20 GB. En el primer arranque, `user-data.sh` instala Docker sola.
+**Qué hace:** enciende una EC2 `t4g.small` con Amazon Linux para ARM, tu clave, el firewall, el rol y un disco cifrado de 20 GB. En el primer arranque, `user-data.sh` instala Docker y crea 2 GB de swap.
 
 Antes, comprueba que `$SG` tiene valor. Si abriste otra terminal, esta línea lo recupera:
 
@@ -239,7 +253,7 @@ echo "SG=$SG"        # debe mostrar sg-..., nunca vacío
 ```sh
 INSTANCE=$(aws ec2 run-instances \
   --image-id resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64 \
-  --instance-type t4g.medium \
+  --instance-type t4g.small \
   --key-name northgate \
   --security-group-ids "$SG" \
   --iam-instance-profile Name=northgate-ec2 \
@@ -263,6 +277,7 @@ En la consola aparece en **EC2 → Instances** con el nombre `northgate`.
 - *"Invalid IAM Instance Profile name"*: IAM tarda unos segundos en propagar el rol del paso 4. Espera 10 segundos y repite.
 - *"When specifying a security group you must specify one of group id or group name"*: `$SG` está vacío. Ejecuta las dos líneas de arriba y repite.
 - *"The request must contain the parameter InstanceId"*: `run-instances` falló antes, así que `$INSTANCE` quedó vacío. Corrige el primer error y repite el bloque completo.
+- *"The specified instance type is not eligible for Free Tier"*: tu cuenta está en el Free plan y el tipo no está permitido. Usa `t4g.small`, como en el comando de arriba.
 - *"VcpuLimitExceeded"*: la cuenta es nueva y tiene límites. Pide en **Service Quotas** que aumenten *Running On-Demand Standard instances*.
 
 ## Paso 8. IP fija
@@ -324,7 +339,7 @@ ssh -i ~/.ssh/northgate.pem ec2-user@$IP \
   "cd northgate && sh make-env.sh $REGISTRY $TAG http://$IP && sh update.sh"
 ```
 
-**Qué verás.** Tarda unos 2 o 3 minutos:
+**Qué verás.** Tarda unos 3 o 4 minutos. Con 2 GB de RAM, los backends tardan más en arrancar la primera vez:
 
 ```
 Created .env. Admin password: grep ADMIN_PASSWORD .env
@@ -397,7 +412,7 @@ En esa terminal nueva escribe la IP a mano: las variables solo existen en la pri
 | Volver a una versión anterior | `ssh -i ~/.ssh/northgate.pem ec2-user@$IP "cd northgate && sh update.sh 7c260a1"`, con la etiqueta antigua |
 | Ver si todo está sano | `ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cd northgate && docker compose ps'` |
 | Ver los logs del backend | `ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cd northgate && docker compose logs --tail 80 backend'` |
-| Apagar para ahorrar (~USD 5 al mes apagada) | `aws ec2 stop-instances --instance-ids "$INSTANCE"` |
+| Apagar para ahorrar créditos (~USD 5 al mes apagada) | `aws ec2 stop-instances --instance-ids "$INSTANCE"` |
 | Encender (los contenedores arrancan solos) | `aws ec2 start-instances --instance-ids "$INSTANCE"` |
 | Copia de la base de datos en mi Mac | `ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'cd northgate && docker compose exec -T postgres pg_dump -U northgate northgate' > northgate-$(date +%F).sql` |
 | Entrar a la máquina | `ssh -i ~/.ssh/northgate.pem ec2-user@$IP` |

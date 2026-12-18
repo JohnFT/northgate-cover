@@ -2,6 +2,9 @@
 # Same services as the local preview, but the images come from ECR and only
 # the frontend is published, on port 80. Values come from ~/northgate/.env,
 # created on the server by make-env.sh.
+#
+# Sized for a t4g.small (2 GB RAM + 2 GB swap): the memory limits below add up
+# to a bit more than 2 GB, but the real use is ~1.4 GB.
 name: northgate
 
 # Every container: restart after a crash or a reboot, and cap its logs so they
@@ -16,7 +19,7 @@ services:
   postgres:
     <<: *defaults
     image: postgres:17-alpine
-    mem_limit: 512m
+    mem_limit: 256m
     environment:
       POSTGRES_USER: northgate
       POSTGRES_DB: northgate
@@ -31,9 +34,10 @@ services:
 
   rabbitmq:
     <<: *defaults
-    image: rabbitmq:4.2-management-alpine
+    # Without the management UI: saves memory on a small machine.
+    image: rabbitmq:4.2-alpine
     hostname: northgate-broker
-    mem_limit: 512m
+    mem_limit: 448m
     environment:
       RABBITMQ_DEFAULT_USER: northgate
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?}
@@ -49,7 +53,7 @@ services:
   redis:
     <<: *defaults
     image: redis:8-alpine
-    mem_limit: 128m
+    mem_limit: 64m
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?}
     command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no']
@@ -64,15 +68,17 @@ services:
   mailpit:
     <<: *defaults
     image: axllent/mailpit:v1.35.1
-    mem_limit: 64m
+    mem_limit: 32m
     ports:
       - "127.0.0.1:8025:8025"
 
   backend:
     <<: *defaults
     image: ${REGISTRY:?}/northgate-backend:${TAG:?}
-    mem_limit: 1g
+    mem_limit: 768m
     environment:
+      # Java heap = 60% of the limit; the rest is metaspace, threads and buffers.
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError
       # Secrets (from .env)
       DB_PASSWORD: ${DB_PASSWORD:?}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
@@ -100,8 +106,9 @@ services:
   simple-backend:
     <<: *defaults
     image: ${REGISTRY:?}/northgate-simple-backend:${TAG:?}
-    mem_limit: 768m
+    mem_limit: 512m
     environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError
       # Secrets (from .env)
       DB_PASSWORD: ${DB_PASSWORD:?}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
@@ -119,7 +126,7 @@ services:
   frontend:
     <<: *defaults
     image: ${REGISTRY:?}/northgate-frontend:${TAG:?}
-    mem_limit: 512m
+    mem_limit: 256m
     environment:
       # Secrets (from .env)
       BFF_SESSION_SECRET: ${BFF_SESSION_SECRET:?}
