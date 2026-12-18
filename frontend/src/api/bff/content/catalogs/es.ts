@@ -390,6 +390,7 @@ export const es: Catalog = {
         issuedBy: 'Emitida por',
         market: 'Mercado',
         noCoverage: 'Sin versión vigente hoy',
+        policyOverview: 'Póliza Check',
       },
       wizard: {
         simulation: 'Simulación y comparación',

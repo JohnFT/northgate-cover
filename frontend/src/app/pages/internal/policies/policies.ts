@@ -1,15 +1,15 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { ActivatedRoute, RouterLink, Router } from '@angular/router';
-import { FormsModule } from '@angular/forms';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { POLICY_STATUSES, type PolicySummary } from '@shared/contracts/policy.contract';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Page } from '@shared/contracts/common.contract';
-import { FORMAT_PIPES } from '../../core/content/format.pipes';
-import { injectPageContent } from '../../core/content/page-content';
-import { ICONS } from './icons';
-import { initialData } from './render-data';
+import { POLICY_STATUSES, type PolicySummary } from '@shared/contracts/policy.contract';
+import { FORMAT_PIPES } from '../../../core/content/format.pipes';
+import { injectPageContent } from '../../../core/content/page-content';
+import { ICONS } from '../icons';
+import { initialData } from '../render-data';
 
 @Component({
   selector: 'app-policies',

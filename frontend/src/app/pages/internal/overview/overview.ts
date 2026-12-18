@@ -1,23 +1,23 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 
 import {
-  quoteKeys,
-  quoteQueries,
   policyKeys,
   policyQueries,
-  type Section,
+  quoteKeys,
+  quoteQueries,
   type DashboardData,
+  type Section,
 } from '@shared/contracts/dashboard';
-import { AuthService } from '../../core/auth/auth.service';
-import { FORMAT_PIPES } from '../../core/content/format.pipes';
-import { injectPageContent } from '../../core/content/page-content';
-import { ICONS } from './icons';
-import { ProjectionTracker } from './projection-tracker';
-import { initialData } from './render-data';
+import { AuthService } from '../../../core/auth/auth.service';
+import { FORMAT_PIPES } from '../../../core/content/format.pipes';
+import { injectPageContent } from '../../../core/content/page-content';
+import { ICONS } from '../icons';
+import { ProjectionTracker } from '../projection-tracker';
+import { initialData } from '../render-data';
 
 const queries = { ...quoteQueries, ...policyQueries };
 const CARDS = [

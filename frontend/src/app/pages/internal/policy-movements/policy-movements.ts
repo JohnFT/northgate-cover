@@ -14,7 +14,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Page } from '@shared/contracts/common.contract';
 import type { PageContent } from '@shared/contracts/content.contract';
 import type { PolicySummary, PremiumMovement } from '@shared/contracts/policy.contract';
-import { FORMAT_PIPES } from '../../core/content/format.pipes';
+import { FORMAT_PIPES } from '../../../core/content/format.pipes';
 
 /**
  * The premium ledger of one policy (R05), in ledger order. It is read in the
