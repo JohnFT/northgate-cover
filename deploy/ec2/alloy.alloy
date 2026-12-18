@@ -1,0 +1,76 @@
+// Grafana Alloy on the EC2 machine: ships the containers' logs and both
+// backends' metrics to Grafana Cloud (docs/OBSERVABILITY.md, EC2 guide step 16).
+// Endpoints and credentials come from ~/northgate/.env.
+
+// ---- Logs: Docker → Loki (Grafana Cloud)
+
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=northgate"]
+  }
+}
+
+discovery.relabel "containers" {
+  targets = []
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.json.receiver]
+}
+
+// Backends (Spring Boot ECS) and the BFF write {"log":{"level":...}}.
+loki.process "json" {
+  stage.json {
+    expressions = { level = "log.level" }
+  }
+  stage.labels {
+    values = { level = "" }
+  }
+  stage.static_labels {
+    values = { env = "production" }
+  }
+  forward_to = [loki.write.cloud.receiver]
+}
+
+loki.write "cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_CLOUD_LOGS_URL")
+    basic_auth {
+      username = sys.env("GRAFANA_CLOUD_LOGS_USER")
+      password = sys.env("GRAFANA_CLOUD_TOKEN")
+    }
+  }
+}
+
+// ---- Metrics: /actuator/prometheus → Prometheus (Grafana Cloud)
+
+prometheus.scrape "backends" {
+  targets = [
+    {"__address__" = "backend:8080", "job" = "backend"},
+    {"__address__" = "simple-backend:8081", "job" = "simple-backend"},
+  ]
+  metrics_path    = "/actuator/prometheus"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.cloud.receiver]
+}
+
+prometheus.remote_write "cloud" {
+  external_labels = { env = "production" }
+  endpoint {
+    url = sys.env("GRAFANA_CLOUD_METRICS_URL")
+    basic_auth {
+      username = sys.env("GRAFANA_CLOUD_METRICS_USER")
+      password = sys.env("GRAFANA_CLOUD_TOKEN")
+    }
+  }
+}
