@@ -1,8 +1,15 @@
 # Reverse proxy in front of the frontend (EC2 guide, step 17).
 # SITE_ADDRESS=":80" (default): plain HTTP, as before.
-# SITE_ADDRESS=<hostname>: Caddy gets a free Let's Encrypt certificate,
-# serves HTTPS on 443 and redirects port 80 to it.
+# SITE_ADDRESS=<hostname>: Caddy gets a free Let's Encrypt certificate and
+# serves HTTPS on 443.
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
 	reverse_proxy frontend:4000
+}
+
+# Any other plain-HTTP request (the bare IP, or the hostname over http://)
+# goes to PUBLIC_URL. In plain-HTTP mode the block above answers first, so
+# this one is never reached.
+http:// {
+	redir {$PUBLIC_URL}{uri} 308
 }

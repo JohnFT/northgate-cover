@@ -723,7 +723,8 @@ must show no `level=error` lines. In Grafana Cloud:
 ## Step 17. HTTPS (optional)
 
 **What it does:** Caddy gets a free Let's Encrypt certificate and renews it
-automatically. HTTP redirects to HTTPS. The app marks its cookies as `Secure`.
+automatically. Every plain-HTTP request, including the bare IP
+(`http://32.199.106.84`), redirects to `https://<host>`. The app marks its cookies as `Secure`.
 
 You need a hostname. In this setup, Let's Encrypt does not issue a certificate
 for a bare IP. You can use sslip.io for free without buying a domain.
@@ -774,14 +775,20 @@ sh update.sh"
 gh variable set PUBLIC_URL --repo $REPO --body "https://$HOST"
 ```
 
-**What you will see.** HTTP redirects to HTTPS. The login page returns 200.
+**What you will see.** HTTP, by name or by IP, redirects to HTTPS. The login
+page returns 200.
 
 ```sh
 curl -sI http://$HOST/login
+curl -sI http://$IP/login
 curl -sI https://$HOST/login
 ```
 
 ```
+HTTP/1.1 308 Permanent Redirect
+Location: https://203-0-113-10.sslip.io/login
+...
+
 HTTP/1.1 308 Permanent Redirect
 Location: https://203-0-113-10.sslip.io/login
 ...
