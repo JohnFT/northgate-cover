@@ -16,10 +16,19 @@ import { ICONS } from './icons';
 import { injectPageContent } from '../../core/content/page-content';
 import { initialData } from './render-data';
 import { ProjectionTracker } from './projection-tracker';
+import { PolicyMovements } from './policy-movements';
+import { PolicyOperations } from './policy-operations';
 
 @Component({
   selector: 'app-record',
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, ...FORMAT_PIPES],
+  imports: [
+    FormsModule,
+    NgTemplateOutlet,
+    RouterLink,
+    PolicyOperations,
+    PolicyMovements,
+    ...FORMAT_PIPES,
+  ],
   templateUrl: './record.html',
 })
 export class RecordPage {

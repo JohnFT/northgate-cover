@@ -507,6 +507,66 @@ export const es: Catalog = {
         unconfirmed:
           'No se pudo confirmar la operación. Reintenta sin cambiar el formulario para comprobar la misma solicitud.',
       },
+      operations: {
+        heading: 'Cambios en la póliza',
+        hint: 'Endosa o cancela la póliza. El motivo queda en la auditoría.',
+        closed: 'La póliza no está vigente hoy, así que no se puede modificar.',
+        tabs: { endorse: 'Endosar', cancel: 'Cancelar', withdraw: 'Retirar cancelación' },
+        hints: {
+          endorse:
+            'Cambia el valor asegurado desde una fecha. La diferencia de prima se prorratea.',
+          cancel: 'Programa la cancelación. Se devuelve la prima no consumida, prorrateada.',
+          withdraw:
+            'Retira la cancelación programada antes de que surta efecto. Se revierte la devolución.',
+        },
+        submit: {
+          endorse: 'Endosar póliza',
+          cancel: 'Programar cancelación',
+          withdraw: 'Retirar cancelación',
+        },
+        insuredValue: 'Nuevo valor asegurado ({currency})',
+        current: 'Actual: {amount}',
+        effectiveDate: 'Fecha efectiva',
+        dateRange: 'Entre {min} y {max}.',
+        scheduled: 'Cancelación programada para el {date}.',
+        done: {
+          endorse: 'Endoso registrado (versión {n}).',
+          cancel: 'Cancelación programada para el {date}.',
+          withdraw: 'Cancelación retirada.',
+        },
+        impact: 'Impacto en la prima: {amount}',
+        updating: 'Actualizando la póliza…',
+        codes: {
+          INVALID_EFFECTIVE_DATE:
+            'La fecha efectiva debe estar entre hoy y el fin de la cobertura.',
+          INSURED_VALUE_UNCHANGED: 'El nuevo valor asegurado debe ser distinto del actual.',
+          INVALID_INSURED_VALUE: 'El valor asegurado está fuera de los límites del mercado.',
+          POLICY_NOT_ACTIVE: 'La póliza no está vigente hoy.',
+          CANCELLATION_ALREADY_SCHEDULED: 'Ya hay una cancelación programada.',
+          CANCELLATION_NOT_SCHEDULED: 'No hay una cancelación programada que retirar.',
+          CANCELLATION_ALREADY_EFFECTIVE: 'La cancelación ya surtió efecto.',
+          CONCURRENT_MODIFICATION: 'La póliza cambió entretanto. Recarga e inténtalo de nuevo.',
+        },
+        movements: {
+          heading: 'Movimientos de prima',
+          hint: 'Libro inmutable: las correcciones son nuevos movimientos compensatorios.',
+          date: 'Efectivo',
+          type: 'Tipo',
+          amount: 'Importe',
+          version: 'Versión',
+          reason: 'Motivo',
+          recorded: 'Registrado (UTC)',
+          empty: 'Aún no hay movimientos.',
+          failed: 'No se pudieron cargar los movimientos.',
+          types: {
+            ISSUE: 'Emisión',
+            ENDORSEMENT: 'Endoso',
+            CANCELLATION: 'Devolución por cancelación',
+            CANCELLATION_REVERSAL: 'Reversión de devolución',
+            ADJUSTMENT: 'Ajuste',
+          },
+        },
+      },
     },
     createUser: {
       title: 'Crear usuario | Northgate Cover',

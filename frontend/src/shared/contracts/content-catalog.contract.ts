@@ -1,6 +1,6 @@
 import type { BusinessType } from './common.contract';
 import type { Locale } from './content.contract';
-import type { PolicyStatus } from './policy.contract';
+import type { PolicyStatus, PremiumMovementType } from './policy.contract';
 import type { QuoteReviewStatus, QuoteStatus } from './quote.contract';
 import type { DocumentType, Role } from './user.contract';
 
@@ -471,6 +471,62 @@ export interface Catalog {
         readonly permissions: string;
         readonly invalid: string;
         readonly unconfirmed: string;
+      };
+      /** Endorsement, cancellation and withdrawal forms and the premium ledger of a policy. */
+      readonly operations: {
+        readonly heading: string;
+        readonly hint: string;
+        readonly closed: string;
+        readonly tabs: {
+          readonly endorse: string;
+          readonly cancel: string;
+          readonly withdraw: string;
+        };
+        readonly hints: {
+          readonly endorse: string;
+          readonly cancel: string;
+          readonly withdraw: string;
+        };
+        readonly submit: {
+          readonly endorse: string;
+          readonly cancel: string;
+          readonly withdraw: string;
+        };
+        readonly insuredValue: string;
+        readonly current: string;
+        readonly effectiveDate: string;
+        readonly dateRange: string;
+        readonly scheduled: string;
+        readonly done: {
+          readonly endorse: string;
+          readonly cancel: string;
+          readonly withdraw: string;
+        };
+        readonly impact: string;
+        readonly updating: string;
+        readonly codes: {
+          readonly INVALID_EFFECTIVE_DATE: string;
+          readonly INSURED_VALUE_UNCHANGED: string;
+          readonly INVALID_INSURED_VALUE: string;
+          readonly POLICY_NOT_ACTIVE: string;
+          readonly CANCELLATION_ALREADY_SCHEDULED: string;
+          readonly CANCELLATION_NOT_SCHEDULED: string;
+          readonly CANCELLATION_ALREADY_EFFECTIVE: string;
+          readonly CONCURRENT_MODIFICATION: string;
+        };
+        readonly movements: {
+          readonly heading: string;
+          readonly hint: string;
+          readonly date: string;
+          readonly type: string;
+          readonly amount: string;
+          readonly version: string;
+          readonly reason: string;
+          readonly recorded: string;
+          readonly empty: string;
+          readonly failed: string;
+          readonly types: Record<PremiumMovementType, string>;
+        };
       };
     };
     readonly createUser: {

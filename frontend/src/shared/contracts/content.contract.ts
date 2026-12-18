@@ -41,9 +41,11 @@ export const PAGE_PERMISSIONS = {
     readPolicies: ['POLICY_READ'],
     createQuote: ['QUOTE_CREATE'],
     issuePolicy: ['POLICY_ISSUE'],
-
     approveQuote: ['QUOTE_APPROVE'],
     rejectQuote: ['QUOTE_REJECT'],
+    endorsePolicy: ['POLICY_ENDORSE'],
+    cancelPolicy: ['POLICY_CANCEL'],
+    withdrawCancellation: ['POLICY_WITHDRAW_CANCELLATION'],
   },
   createUser: {},
 } as const satisfies Record<string, Record<string, readonly string[]>>;

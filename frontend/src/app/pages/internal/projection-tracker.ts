@@ -28,15 +28,29 @@ export class ProjectionTracker {
   readonly synced = new Subject<void>();
   private pending = new Map<string, () => Promise<boolean>>();
   private running = false;
+  /** Emits the quote once its projection reaches `version`; completes after 10 s at most. */
   watchQuote(id: string, version: number) {
+    return this.watch<QuoteView>(
+      '/api/quotes/' + id,
+      (q) => q.projectedAggregateVersion >= version,
+    );
+  }
+  /** Emits the policy once its projection reaches `version`; completes after 10 s at most. */
+  watchPolicy(id: string, version: number) {
+    return this.watch<PolicyDetails>(
+      '/api/policies/' + id,
+      (p) => p.summary.projectedAggregateVersion >= version,
+    );
+  }
+  private watch<T>(url: string, caughtUp: (value: T) => boolean) {
     return from([0, ...BACKOFF]).pipe(
       concatMap((delay) =>
         timer(delay).pipe(
-          switchMap(() => this.http.get<QuoteView>('/api/quotes/' + id, { timeout: 2500 })),
+          switchMap(() => this.http.get<T>(url, { timeout: 2500 })),
           catchError(() => EMPTY),
         ),
       ),
-      filter((q) => q.projectedAggregateVersion >= version),
+      filter(caughtUp),
       take(1),
       takeUntil(timer(10000)),
     );
