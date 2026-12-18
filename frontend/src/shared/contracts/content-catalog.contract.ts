@@ -2,6 +2,7 @@ import type { BusinessType } from './common.contract';
 import type { Locale } from './content.contract';
 import type { PolicyStatus } from './policy.contract';
 import type { QuoteReviewStatus, QuoteStatus } from './quote.contract';
+import type { Role } from './user.contract';
 
 /** The side panel of the sign-in pages. */
 export interface AuthPanel {
@@ -342,32 +343,25 @@ export interface Catalog {
       readonly details: {
         readonly heading: string;
         readonly intro: string;
-        readonly fullName: string;
-        readonly fullNamePlaceholder: string;
+        readonly firstName: string;
+        readonly lastName: string;
+        readonly username: string;
+        readonly usernameHint: string;
         readonly email: string;
         readonly emailPlaceholder: string;
-        readonly department: string;
-        readonly departments: readonly string[];
-        readonly state: string;
-        readonly active: string;
-        readonly invited: string;
+        readonly emailHint: string;
+        readonly idNumber: string;
+        readonly idNumberHint: string;
+        readonly reason: string;
+        readonly reasonPlaceholder: string;
       };
       readonly roles: {
         readonly heading: string;
         readonly intro: string;
-        readonly active: string;
-        readonly agent: {
-          readonly name: string;
-          readonly description: string;
-        };
-        readonly analyst: {
-          readonly name: string;
-          readonly description: string;
-        };
-        readonly administrator: {
-          readonly name: string;
-          readonly description: string;
-        };
+        readonly effective: string;
+        readonly unavailable: string;
+        readonly retry: string;
+        readonly names: Record<Role, { readonly name: string; readonly description: string }>;
       };
       readonly groups: {
         readonly quotes: string;
@@ -408,16 +402,27 @@ export interface Catalog {
         readonly intro: string;
         readonly user: string;
         readonly newUser: string;
-        readonly preset: string;
-        readonly custom: string;
+        readonly roles: string;
+        readonly noRoles: string;
         readonly permissions: string;
-        readonly enabled: string;
         readonly password: string;
-        readonly activationLink: string;
-        readonly rotate: string;
-        readonly restore: string;
-        readonly previewOnly: string;
+        readonly initialPassword: string;
         readonly create: string;
+        readonly creating: string;
+      };
+      readonly errors: {
+        readonly required: string;
+        readonly invalid: string;
+        readonly conflict: string;
+        readonly permissions: string;
+        readonly unconfirmed: string;
+      };
+      readonly created: {
+        readonly heading: string;
+        readonly body: string;
+        readonly expired: string;
+        readonly another: string;
+        readonly home: string;
       };
     };
   };

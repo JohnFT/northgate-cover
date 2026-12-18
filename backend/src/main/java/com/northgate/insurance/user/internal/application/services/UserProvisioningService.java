@@ -2,6 +2,7 @@ package com.northgate.insurance.user.internal.application.services;
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,7 +19,7 @@ import com.northgate.insurance.user.internal.domain.aggregates.User;
 import com.northgate.insurance.user.security.UserProvisioningInterface;
 
 /**
- * Creates users on behalf of the system. Uniqueness is checked explicitly and
+ * Creates users, on behalf of the system or of an authorized actor. Uniqueness is checked explicitly and
  * the database constraints remain the safety net for concurrent creation; both
  * report the same {@code USER_ALREADY_EXISTS} without naming the collision.
  */
@@ -56,7 +57,41 @@ public class UserProvisioningService implements UserProvisioningInterface {
             Instant now,
             EventProcessingContext context) {
 
-        Objects.requireNonNull(context, "Event processing context is required");
+        return save(
+                () -> User.createBySystem(
+                        username, normalized(username, email, idNumber), firstName, lastName,
+                        idNumber, reason, now),
+                context);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UserId provision(
+            String username,
+            String email,
+            String firstName,
+            String lastName,
+            String idNumber,
+            UserId performedBy,
+            String reason,
+            Instant now,
+            EventProcessingContext context) {
+
+        Objects.requireNonNull(performedBy, "Actor is required");
+        Objects.requireNonNull(now, "Operation date is required");
+
+        return save(
+                () -> User.create(
+                        username, normalized(username, email, idNumber), firstName, lastName,
+                        performedBy, idNumber, reason, now),
+                context);
+    }
+
+    /**
+     * Rejects a username, email or identification number already in use, and
+     * returns the email as stored.
+     */
+    private String normalized(String username, String email, String idNumber) {
 
         Objects.requireNonNull(username, "Username is required");
         Objects.requireNonNull(idNumber, "Identification number is required");
@@ -72,14 +107,14 @@ public class UserProvisioningService implements UserProvisioningInterface {
                     DUPLICATE_MESSAGE);
         }
 
-        User user = User.createBySystem(
-                username,
-                normalizedEmail,
-                firstName,
-                lastName,
-                idNumber,
-                reason,
-                now);
+        return normalizedEmail;
+    }
+
+    private UserId save(Supplier<User> creation, EventProcessingContext context) {
+
+        Objects.requireNonNull(context, "Event processing context is required");
+
+        User user = creation.get();
 
         repository.save(user);
 

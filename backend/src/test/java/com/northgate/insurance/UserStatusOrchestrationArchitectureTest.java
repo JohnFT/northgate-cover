@@ -36,6 +36,7 @@ public class UserStatusOrchestrationArchitectureTest {
                     "com.northgate.insurance.identity.internal.application.commands.deactivateuser..",
                     "com.northgate.insurance.identity.internal.application.commands.activateuser..",
                     "com.northgate.insurance.identity.internal.application.commands.bootstrapadministrator..",
+                    "com.northgate.insurance.identity.internal.application.commands.createuser..",
                     "com.northgate.insurance.identity.internal.adapter.configuration..")
             .should()
             .dependOnClassesThat()

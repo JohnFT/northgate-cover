@@ -22,6 +22,11 @@ export async function startBffServer(
   app.get(['/', '/quotes', '/risk-review'], cookieParser(), async (req, res) => {
     res.json(await bff.pageContext(req));
   });
+  // The role catalog is a function of the render; resolved here to inspect it
+  app.get('/admin/users/new', cookieParser(), async (req, res) => {
+    const context = await bff.pageContext(req);
+    res.json({ ...context, roles: context.roles ? await context.roles() : null });
+  });
   app.get('/page', cookieParser(), (req, res) => {
     bff.ensureCsrfCookie(req, res);
     res.status(200).send('page');

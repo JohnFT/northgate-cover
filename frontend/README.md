@@ -61,6 +61,7 @@ src/api/bff/
 │   ├── validators/   docs/      tests/
 ├── policies/              same shape. /api/policies: search, get, movements, endorse, cancel, withdraw
 ├── operations/            same shape. /api/operations: outbox status, failed, replay; stalled, checkpoints, rebuild
+├── users/                 same shape. /api/users: role catalog, create user
 └── testing/               fake backend, browser, test config (tests only)
 ```
 
@@ -197,6 +198,8 @@ The built server loads `swagger-ui-express` and `swagger-ui-dist` from
 | GET | `/api/operations/projections/stalled` | | `PROJECTION_ADMINISTER`. 200 stalled aggregates; `limit` 1–500 |
 | GET | `/api/operations/projections/checkpoints/{aggregateId}` | | `PROJECTION_ADMINISTER`. 200 checkpoints |
 | POST | `/api/operations/projections/rebuild` | ✔ | `PROJECTION_ADMINISTER`, `{ reason }`. **Destructive**, synchronous (the BFF waits up to 15 min). 200 report, 409 if one is running |
+| GET | `/api/users/roles` | | `ROLE_ASSIGN`. 200 every role and its permissions |
+| POST | `/api/users` | ✔ | `USER_CREATE`, `CREDENTIALS_CREATE`, `ROLE_ASSIGN`; `{ username, email, firstName, lastName, idNumber, roles, reason }`. 201; 409 `USER_ALREADY_EXISTS` (username, email or ID number in use, not said which). The ID number is the initial password (72 h), changed at first sign-in |
 
 The server issues the CSRF token (cookie `XSRF-TOKEN`, refreshed on every
 page load when missing or stale); Angular sends it back in `X-XSRF-TOKEN` on
@@ -204,7 +207,7 @@ every POST, PUT, PATCH and DELETE. Mutations require that header and an
 `Origin` listed in `BFF_PUBLIC_ORIGINS`. Login is limited to 10 attempts per
 minute per client IP, on top of the backend's credential lock.
 
-Quote and policy commands need an `Idempotency-Key` header (a UUID).
+Quote, policy and user commands need an `Idempotency-Key` header (a UUID).
 Operations do not: a replay of a message that is no longer FAILED is a 409,
 and one rebuild runs at a time. The browser picks
 it once per command and reuses it unchanged on a retry; the BFF forwards it,

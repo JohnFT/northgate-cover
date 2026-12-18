@@ -26,7 +26,7 @@ export const PAGE_PERMISSIONS = {
     quotes: ['QUOTE_READ'],
     policies: ['POLICY_READ'],
     riskReview: ['QUOTE_READ'],
-    createUser: ['USER_CREATE', 'ROLE_ASSIGN'],
+    createUser: ['USER_CREATE', 'CREDENTIALS_CREATE', 'ROLE_ASSIGN'],
   },
   overview: {
     readQuotes: ['QUOTE_READ'],

@@ -49,6 +49,11 @@ northgate:
       temporary-password-ttl: 30m
       reissue-interval: 1m
 
+    # Users created by an administrator (POST /api/users) sign in the first
+    # time with their identification number, until this expires.
+    user-creation:
+      initial-password-ttl: 72h
+
     cookie:
       name: northgate_refresh
       secure: ${AUTH_COOKIE_SECURE:true}

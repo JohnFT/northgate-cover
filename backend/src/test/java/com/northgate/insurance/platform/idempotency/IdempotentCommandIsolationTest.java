@@ -1,5 +1,6 @@
 package com.northgate.insurance.platform.idempotency;
 
+import com.northgate.insurance.identity.internal.application.commands.createuser.CreateUserCommandHandler;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.reflect.Method;
@@ -31,6 +32,8 @@ class IdempotentCommandIsolationTest {
 
     private static final String POLICY_COMMAND_CONTROLLER = "com.northgate.insurance.policy.internal.adapter.in.web.controllers.PolicyCommandController";
 
+    private static final String USER_CONTROLLER = "com.northgate.insurance.identity.internal.adapter.in.web.controllers.UserAdministrationController";
+
     private final AnnotationTransactionAttributeSource attributes = new AnnotationTransactionAttributeSource(false);
 
     @Test
@@ -61,6 +64,14 @@ class IdempotentCommandIsolationTest {
                 .isEqualTo(handlerIsolation(CancelPolicyCommandHandler.class))
                 .isEqualTo(handlerIsolation(WithdrawCancellationCommandHandler.class))
                 .isEqualTo(Isolation.REPEATABLE_READ.value());
+    }
+
+    @Test
+    void userControllerUsesCreateUserHandlerIsolation() throws Exception {
+
+        assertThat(controllerIsolation(USER_CONTROLLER))
+                .isEqualTo(handlerIsolation(CreateUserCommandHandler.class))
+                .isEqualTo(Isolation.READ_COMMITTED.value());
     }
 
     private int handlerIsolation(Class<?> handlerType) {

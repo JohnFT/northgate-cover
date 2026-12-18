@@ -2,107 +2,211 @@
   @let t = c.texts;
   <h1 class="text-[26px] font-semibold tracking-tight">{{ t.heading }}</h1>
   <p class="mt-1.5 mb-6 text-muted">{{ t.intro }}</p>
-  <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-    <div class="flex min-w-0 flex-col gap-5">
-      <section class="card p-5">
-        <h2 class="text-base font-semibold tracking-tight">{{ t.details.heading }}</h2>
-        <p class="mt-1 mb-4 text-[13px] text-muted">{{ t.details.intro }}</p>
-        <div class="grid gap-4 sm:grid-cols-2">
-          <label class="field"
-            >{{ t.details.fullName
-            }}<input
-              class="input"
-              required
-              type="text"
-              [placeholder]="t.details.fullNamePlaceholder"
-              (input)="name.set($any($event.target).value.trim())"
-          /></label>
-          <label class="field"
-            >{{ t.details.email
-            }}<input class="input" required type="email" [placeholder]="t.details.emailPlaceholder"
-          /></label>
-          <label class="field"
-            >{{ t.details.department
-            }}<select class="input">
-              @for (department of t.details.departments; track department) {
-                <option>{{ department }}</option>
-              }
-            </select></label
-          >
-          <label class="field"
-            >{{ t.details.state
-            }}<select class="input" (change)="invited.set($any($event.target).selectedIndex === 1)">
-              <option>{{ t.details.active }}</option>
-              <option>{{ t.details.invited }}</option>
-            </select></label
-          >
-        </div>
-      </section>
-      <section class="card p-5">
-        <span class="chip float-right">{{
-          t.roles.active | fill: { count: enabled().size, total: total }
-        }}</span>
-        <h2 class="text-base font-semibold tracking-tight">{{ t.roles.heading }}</h2>
-        <p class="mt-1 mb-4 text-[13px] text-muted">{{ t.roles.intro }}</p>
-        <div class="mb-5 grid gap-3 sm:grid-cols-3">
-          @for (item of roles; track item.key) {
-            <label
-              class="flex cursor-pointer flex-col gap-1 rounded-lg border border-line p-3 text-[13px] font-medium has-checked:border-ink has-checked:bg-soft"
-              ><span class="flex items-center gap-2"
-                ><input
-                  type="radio"
-                  name="role"
-                  class="accent-ink"
-                  [checked]="role() === item"
-                  (change)="select(item)"
-                />{{ t.roles[item.key].name }}</span
-              ><small class="text-xs font-normal text-muted">{{
-                t.roles[item.key].description
+  @if (created(); as user) {
+    <section class="card flex max-w-2xl flex-col gap-3 p-5" aria-live="polite">
+      <h2 class="text-base font-semibold tracking-tight">{{ t.created.heading }}</h2>
+      <p role="status" class="notice">
+        {{
+          t.created.body
+            | fill
+              : {
+                  name: name(),
+                  username: user.username,
+                  email: user.email,
+                  date: user.initialPasswordExpiresAt | day: c.format : 'time',
+                }
+        }}
+      </p>
+      <p class="text-[13px] text-muted">{{ t.created.expired }}</p>
+      <div class="flex flex-wrap gap-3">
+        <button type="button" class="btn btn-primary" (click)="another()">
+          {{ t.created.another }}
+        </button>
+        <a class="btn" routerLink="/">{{ t.created.home }}</a>
+      </div>
+    </section>
+  } @else {
+    <form
+      class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]"
+      novalidate
+      (submit)="submit($event)"
+    >
+      <div class="flex min-w-0 flex-col gap-5">
+        <section class="card p-5">
+          <h2 class="text-base font-semibold tracking-tight">{{ t.details.heading }}</h2>
+          <p class="mt-1 mb-4 text-[13px] text-muted">{{ t.details.intro }}</p>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="field"
+              >{{ t.details.firstName
+              }}<input
+                class="input"
+                name="firstName"
+                required
+                maxlength="100"
+                autocomplete="off"
+                [value]="form.firstName()"
+                (input)="set('firstName', $event)"
+            /></label>
+            <label class="field"
+              >{{ t.details.lastName
+              }}<input
+                class="input"
+                name="lastName"
+                required
+                maxlength="100"
+                autocomplete="off"
+                [value]="form.lastName()"
+                (input)="set('lastName', $event)"
+            /></label>
+            <label class="field"
+              >{{ t.details.username
+              }}<input
+                class="input"
+                name="username"
+                required
+                maxlength="100"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                [value]="form.username()"
+                (input)="set('username', $event)"
+              /><small class="text-xs font-normal text-muted">{{
+                t.details.usernameHint
               }}</small></label
             >
-          }
-        </div>
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          @for (group of groups; track group.key) {
-            <div class="overflow-hidden rounded-lg border border-line">
-              <h3 class="bg-soft px-3 py-2 text-xs font-semibold">{{ t.groups[group.key] }}</h3>
-              @for (permission of group.items; track permission) {
-                <label class="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13px]"
-                  ><input
-                    type="checkbox"
-                    class="accent-ink"
-                    [checked]="enabled().has(permission)"
-                    (change)="toggle(permission)"
-                  />{{ t.permissions[permission] }}</label
+            <label class="field"
+              >{{ t.details.email
+              }}<input
+                class="input"
+                name="email"
+                type="email"
+                required
+                maxlength="254"
+                autocomplete="off"
+                [placeholder]="t.details.emailPlaceholder"
+                [value]="form.email()"
+                (input)="set('email', $event)"
+              /><small class="text-xs font-normal text-muted">{{
+                t.details.emailHint
+              }}</small></label
+            >
+            <label class="field"
+              >{{ t.details.idNumber
+              }}<input
+                class="input"
+                name="idNumber"
+                required
+                maxlength="50"
+                autocomplete="off"
+                [value]="form.idNumber()"
+                (input)="set('idNumber', $event)"
+              /><small class="text-xs font-normal text-muted">{{
+                t.details.idNumberHint
+              }}</small></label
+            >
+            <label class="field"
+              >{{ t.details.reason
+              }}<input
+                class="input"
+                name="reason"
+                required
+                maxlength="500"
+                [placeholder]="t.details.reasonPlaceholder"
+                [value]="form.reason()"
+                (input)="set('reason', $event)"
+            /></label>
+          </div>
+        </section>
+        <section class="card p-5">
+          <span class="chip float-right">{{
+            t.roles.effective | fill: { count: effective().size, total: total }
+          }}</span>
+          <h2 class="text-base font-semibold tracking-tight">{{ t.roles.heading }}</h2>
+          <p class="mt-1 mb-4 text-[13px] text-muted">{{ t.roles.intro }}</p>
+          @if (catalog.isError()) {
+            <p role="alert" class="alert mb-4 flex items-center gap-3">
+              {{ t.roles.unavailable }}
+              <button type="button" class="btn" (click)="catalog.refetch()">
+                {{ t.roles.retry }}
+              </button>
+            </p>
+          } @else if (catalog.data(); as catalogRoles) {
+            <div class="mb-5 grid gap-3 sm:grid-cols-3">
+              @for (item of catalogRoles; track item.role) {
+                <label
+                  class="flex cursor-pointer flex-col gap-1 rounded-lg border border-line p-3 text-[13px] font-medium has-checked:border-ink has-checked:bg-soft"
+                  ><span class="flex items-center gap-2"
+                    ><input
+                      type="checkbox"
+                      name="roles"
+                      class="accent-ink"
+                      [value]="item.role"
+                      [checked]="roles().has(item.role)"
+                      (change)="toggle(item.role)"
+                    />{{ t.roles.names[item.role].name }}</span
+                  ><small class="text-xs font-normal text-muted">{{
+                    t.roles.names[item.role].description
+                  }}</small></label
                 >
               }
             </div>
+          } @else {
+            <div class="skeleton mb-5 h-20"></div>
           }
-        </div>
+          <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            @for (group of groups; track group.key) {
+              <div class="overflow-hidden rounded-lg border border-line">
+                <h3 class="bg-soft px-3 py-2 text-xs font-semibold">{{ t.groups[group.key] }}</h3>
+                <ul>
+                  @for (permission of group.items; track permission) {
+                    @let granted = effective().has(permission);
+                    <li
+                      class="flex items-center gap-2 px-3 py-1.5 text-[13px]"
+                      [class.text-muted]="!granted"
+                      [attr.data-granted]="granted"
+                    >
+                      <span aria-hidden="true" class="w-3 text-center">{{
+                        granted ? '✓' : '·'
+                      }}</span>
+                      {{ t.permissions[permission] }}
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+          </div>
+        </section>
+      </div>
+      <section class="card flex flex-col gap-3 p-5 lg:sticky lg:top-4">
+        <h2 class="text-base font-semibold tracking-tight">{{ t.summary.heading }}</h2>
+        <p class="text-[13px] text-muted">{{ t.summary.intro }}</p>
+        <dl
+          class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-line pt-3 text-[13px]"
+          aria-live="polite"
+        >
+          <dt class="text-muted">{{ t.summary.user }}</dt>
+          <dd>{{ name() || t.summary.newUser }}</dd>
+          <dt class="text-muted">{{ t.summary.roles }}</dt>
+          <dd>
+            @for (role of chosen(); track role) {
+              <span class="block">{{ t.roles.names[role].name }}</span>
+            } @empty {
+              {{ t.summary.noRoles }}
+            }
+          </dd>
+          <dt class="text-muted">{{ t.summary.permissions }}</dt>
+          <dd>{{ t.roles.effective | fill: { count: effective().size, total: total } }}</dd>
+          <dt class="text-muted">{{ t.summary.password }}</dt>
+          <dd>{{ t.summary.initialPassword }}</dd>
+        </dl>
+        @if (failure(); as f) {
+          <p role="alert" class="alert">{{ t.errors[f] }}</p>
+        }
+        <button type="submit" class="btn btn-primary" [disabled]="creation.isPending()">
+          {{ creation.isPending() ? t.summary.creating : t.summary.create }}
+        </button>
+        <a class="link self-center text-[13px]" routerLink="/">{{ c.common.actions.cancel }}</a>
       </section>
-    </div>
-    <section class="card flex flex-col gap-3 p-5 lg:sticky lg:top-4">
-      <h2 class="text-base font-semibold tracking-tight">{{ t.summary.heading }}</h2>
-      <p class="text-[13px] text-muted">{{ t.summary.intro }}</p>
-      <dl
-        class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-line pt-3 text-[13px]"
-        aria-live="polite"
-      >
-        <dt class="text-muted">{{ t.summary.user }}</dt>
-        <dd>{{ name() || t.summary.newUser }}</dd>
-        <dt class="text-muted">{{ t.summary.preset }}</dt>
-        <dd>{{ t.roles[role().key].name }} {{ customized() ? t.summary.custom : '' }}</dd>
-        <dt class="text-muted">{{ t.summary.permissions }}</dt>
-        <dd>{{ t.summary.enabled | fill: { count: enabled().size, total: total } }}</dd>
-        <dt class="text-muted">{{ t.summary.password }}</dt>
-        <dd>{{ invited() ? t.summary.activationLink : t.summary.rotate }}</dd>
-      </dl>
-      @if (customized()) {
-        <button class="btn" (click)="select(role())">{{ t.summary.restore }}</button>
-      }
-      <p class="text-xs text-muted">{{ t.summary.previewOnly }}</p>
-      <button class="btn btn-primary" disabled>{{ t.summary.create }}</button>
-      <a class="link self-center text-[13px]" routerLink="/">{{ c.common.actions.cancel }}</a>
-    </section>
-  </div>
+    </form>
+  }
 }
