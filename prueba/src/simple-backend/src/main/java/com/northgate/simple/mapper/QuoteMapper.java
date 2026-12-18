@@ -1,14 +1,8 @@
 package com.northgate.simple.mapper;
 
-import static com.northgate.simple.mapper.Rows.date;
-import static com.northgate.simple.mapper.Rows.instant;
-import static com.northgate.simple.mapper.Rows.uuid;
-
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-
-import org.springframework.jdbc.core.RowMapper;
 
 import com.northgate.simple.bean.entity.Quote;
 import com.northgate.simple.bean.model.Enums.QuoteStatus;
@@ -18,15 +12,6 @@ import com.northgate.simple.bean.response.QuoteResponse;
 
 /** quotes row ↔ Quote ↔ QuoteResponse. */
 public final class QuoteMapper {
-
-    public static final RowMapper<Quote> ROW = (rs, n) -> new Quote(
-            uuid(rs, "id"), rs.getString("business_name"), rs.getString("business_id_type"),
-            rs.getString("business_id_number"), rs.getString("business_type"), rs.getBigDecimal("insured_value"),
-            rs.getBigDecimal("annual_premium"), rs.getString("currency"), rs.getString("market_id"),
-            rs.getInt("market_version"), date(rs, "start_date"), rs.getString("status"),
-            rs.getString("review_status"), instant(rs, "reviewed_at"), uuid(rs, "reviewed_by"),
-            rs.getString("review_reason"), rs.getString("reason"), instant(rs, "created_at"),
-            uuid(rs, "created_by"), instant(rs, "expires_at"), uuid(rs, "policy_id"), rs.getString("origin"));
 
     private QuoteMapper() {
     }

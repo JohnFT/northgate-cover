@@ -8,7 +8,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.northgate.simple.bean.event.OutboxEvent;
+import com.northgate.simple.bean.entity.OutboxEvent;
 import com.northgate.simple.config.SimpleProperties;
 import com.northgate.simple.marshaller.EventMarshaller;
 import com.northgate.simple.repository.OutboxRepository;
@@ -42,7 +42,7 @@ public class RelayOutboxTask {
         var pending = outbox.lockPending(50);
         for (OutboxEvent event : pending) {
             rabbit.send(exchange, event.routingKey(), events.marshalMessage(event));
-            outbox.markPublished(event.eventId(), clock.instant());
+            event.markPublished(clock.instant());
         }
         return pending.size();
     }

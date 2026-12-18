@@ -36,7 +36,7 @@ public class PolicyContext {
     public Loaded load(UUID policyId, LocalDate today) {
         var policy = policies.findById(policyId)
                 .orElseThrow(() -> ApiException.notFound("POLICY_NOT_FOUND", "Policy " + policyId + " not found"));
-        return new Loaded(policy, versions.findByPolicy(policyId), cancellations.findOpen(policyId).orElse(null),
+        return new Loaded(policy, versions.findByPolicyIdOrderByVersionNumber(policyId), cancellations.findOpen(policyId).orElse(null),
                 today);
     }
 

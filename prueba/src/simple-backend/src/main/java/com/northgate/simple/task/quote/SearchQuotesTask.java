@@ -10,6 +10,8 @@ import com.northgate.simple.bean.model.QuoteFilter;
 import com.northgate.simple.bean.response.QuoteResponse;
 import com.northgate.simple.mapper.QuoteMapper;
 import com.northgate.simple.repository.QuoteRepository;
+import com.northgate.simple.repository.QuoteSpecifications;
+import org.springframework.data.domain.PageRequest;
 import com.northgate.simple.repository.UserRepository;
 
 @Component
@@ -27,7 +29,9 @@ public class SearchQuotesTask {
 
     public PageResult<QuoteResponse> execute(QuoteFilter filter, int page, int size) {
         var now = clock.instant();
-        var result = quotes.search(filter, page, size, now);
+        var found = quotes.findAll(QuoteSpecifications.of(filter, now),
+                PageRequest.of(page, size, QuoteSpecifications.sort(filter)));
+        var result = PageResult.of(found.getContent(), page, size, found.getTotalElements());
         var names = users.fullNames(result.content().stream()
                 .flatMap(q -> Stream.of(q.createdBy(), q.reviewedBy())).toList());
         return result.map(q -> QuoteMapper.toResponse(q, names, now));

@@ -9,6 +9,7 @@ import com.northgate.simple.bean.response.MovementResponse;
 import com.northgate.simple.exception.ApiException;
 import com.northgate.simple.mapper.MovementMapper;
 import com.northgate.simple.repository.MovementRepository;
+import org.springframework.data.domain.PageRequest;
 import com.northgate.simple.repository.PolicyRepository;
 
 @Component
@@ -26,6 +27,7 @@ public class ListMovementsTask {
         if (policies.findById(policyId).isEmpty()) {
             throw ApiException.notFound("POLICY_NOT_FOUND", "Policy " + policyId + " not found");
         }
-        return movements.findByPolicy(policyId, page, size).map(MovementMapper::toResponse);
+        var found = movements.findByPolicyIdOrderByCreatedAtAscIdAsc(policyId, PageRequest.of(page, size));
+        return PageResult.of(found.getContent(), page, size, found.getTotalElements()).map(MovementMapper::toResponse);
     }
 }

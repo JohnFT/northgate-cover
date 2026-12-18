@@ -44,12 +44,10 @@ public class ReviewQuoteTask {
             throw ApiException.conflict("QUOTE_EXPIRED", "The quote is no longer open");
         }
         var decision = approve ? ReviewStatus.APPROVED : ReviewStatus.REJECTED;
-        quotes.updateReview(quoteId, decision.name(), now, actor, reason.strip());
-        long version = quotes.nextVersion(quoteId);
-        var reviewed = quotes.findById(quoteId).orElseThrow();
+        quote.review(decision.name(), now, actor, reason.strip());
         events.quote(approve ? "QuoteApproved" : "QuoteRejected",
-                approve ? "quote.quote.approved" : "quote.quote.rejected", quoteId, version,
-                EventMapper.quoteReviewed(reviewed));
+                approve ? "quote.quote.approved" : "quote.quote.rejected", quoteId, quote.nextVersion(),
+                EventMapper.quoteReviewed(quote));
         return getQuote.execute(quoteId);
     }
 }

@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 import com.northgate.simple.bean.entity.Movement;
 import com.northgate.simple.bean.event.EventEnvelope;
-import com.northgate.simple.bean.event.OutboxEvent;
+import com.northgate.simple.bean.entity.OutboxEvent;
 import com.northgate.simple.config.SimpleProperties;
 import com.northgate.simple.mapper.EventMapper;
 import com.northgate.simple.marshaller.EventMarshaller;
@@ -56,7 +56,7 @@ public class EventRecorder {
     }
 
     private void write(EventEnvelope envelope) {
-        outbox.insert(new OutboxEvent(envelope.eventId(), prefix + envelope.routingKey(), events.marshal(envelope),
+        outbox.save(new OutboxEvent(envelope.eventId(), prefix + envelope.routingKey(), events.marshal(envelope),
                 envelope.occurredAt()));
     }
 }

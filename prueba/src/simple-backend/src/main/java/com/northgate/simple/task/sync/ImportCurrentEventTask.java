@@ -15,6 +15,7 @@ import com.northgate.simple.bean.entity.Cancellation;
 import com.northgate.simple.bean.entity.Movement;
 import com.northgate.simple.bean.entity.Policy;
 import com.northgate.simple.bean.entity.PolicyVersion;
+import com.northgate.simple.bean.entity.ProcessedEvent;
 import com.northgate.simple.bean.entity.Quote;
 import com.northgate.simple.bean.event.EventEnvelope;
 import com.northgate.simple.bean.model.Enums.Origin;
@@ -63,61 +64,62 @@ public class ImportCurrentEventTask {
     /** @return true when the event changed this schema */
     @Transactional
     public boolean execute(EventEnvelope event) {
-        if (outbox.contains(event.eventId()) || !processed.record(event.eventId(), event.routingKey(), clock.instant())) {
+        if (outbox.existsById(event.eventId()) || processed.existsById(event.eventId())) {
             return false;
         }
+        processed.save(new ProcessedEvent(event.eventId(), event.routingKey(), clock.instant()));
         JsonNode p = event.payload();
         UUID id = event.aggregateId();
         long version = event.aggregateVersion();
         switch (event.routingKey()) {
             case "quote.quote.created" -> {
-                quotes.insert(new Quote(id, text(p, "businessName"), text(p, "businessIdType"),
+                quotes.save(new Quote(id, text(p, "businessName"), text(p, "businessIdType"),
                         text(p, "businessIdNumber"), text(p, "businessType"), decimal(p, "insuredValue"),
                         decimal(p, "annualPremium"), text(p, "currency"), text(p, "marketId"),
                         p.get("marketVersion").asInt(), date(p, "startDate"), "OPEN", text(p, "reviewStatus"), null,
                         null, null, null, event.occurredAt(), uuid(p, "createdBy"), instant(p, "expiredAt"), null,
                         Origin.CURRENT.name()));
-                quotes.setVersion(id, version);
             }
             case "quote.quote.approved", "quote.quote.rejected" -> {
-                quotes.updateReview(id, text(p, "reviewStatus"), event.occurredAt(), uuid(p, "reviewedBy"),
+                var quote = quote(id);
+                quote.review(text(p, "reviewStatus"), event.occurredAt(), uuid(p, "reviewedBy"),
                         text(p, "reviewReason"));
-                quotes.setVersion(id, version);
+                quote.syncVersion(version);
             }
             case "quote.quote.issued" -> {
-                quotes.markIssued(id, uuid(p, "policyId"));
-                quotes.setVersion(id, version);
+                var quote = quote(id);
+                quote.markIssued(uuid(p, "policyId"));
+                quote.syncVersion(version);
             }
             case "policy.policy.issued" -> {
                 var issuedAt = instant(p, "issuedAt");
-                policies.insert(new Policy(id, text(p, "policyNumber"), uuid(p, "quoteId"), text(p, "businessName"),
+                policies.save(new Policy(id, text(p, "policyNumber"), uuid(p, "quoteId"), text(p, "businessName"),
                         text(p, "businessType"), text(p, "currency"), text(p, "marketId"),
                         p.get("marketVersion").asInt(), date(p, "startDate"), date(p, "endDate"), issuedAt,
                         uuid(p, "issuedBy"), text(p, "reason"), Origin.CURRENT.name()));
-                versions.insert(new PolicyVersion(id, 1, decimal(p, "insuredValue"), decimal(p, "annualPremium"),
+                versions.save(new PolicyVersion(id, 1, decimal(p, "insuredValue"), decimal(p, "annualPremium"),
                         date(p, "startDate"), text(p, "reason"), issuedAt, uuid(p, "issuedBy")));
-                policies.setVersion(id, version);
             }
             case "policy.policy.endorsed" -> {
-                versions.insert(new PolicyVersion(id, p.get("versionNumber").asInt(), decimal(p, "newInsuredValue"),
+                versions.save(new PolicyVersion(id, p.get("versionNumber").asInt(), decimal(p, "newInsuredValue"),
                         decimal(p, "newAnnualPremium"), date(p, "effectiveDate"), text(p, "reason"),
                         event.occurredAt(), uuid(p, "performedBy")));
-                policies.setVersion(id, version);
+                policy(id).syncVersion(version);
             }
             case "policy.cancellation.scheduled" -> {
-                cancellations.insert(new Cancellation(uuid(p, "cancellationId"), id, date(p, "effectiveDate"),
+                cancellations.save(new Cancellation(uuid(p, "cancellationId"), id, date(p, "effectiveDate"),
                         text(p, "reason"), instant(p, "requestedAt"), uuid(p, "requestedBy"), null, null, null));
-                policies.setVersion(id, version);
+                policy(id).syncVersion(version);
             }
             case "policy.cancellation.withdrawn" -> {
-                cancellations.markWithdrawn(uuid(p, "cancellationId"), instant(p, "withdrawnAt"),
-                        uuid(p, "withdrawnBy"), text(p, "withdrawalReason"));
-                policies.setVersion(id, version);
+                cancellations.findById(uuid(p, "cancellationId")).orElseThrow(() -> missing("cancellation", id))
+                        .withdraw(instant(p, "withdrawnAt"), uuid(p, "withdrawnBy"), text(p, "withdrawalReason"));
+                policy(id).syncVersion(version);
             }
             case "policy.premium.movements.registered" -> {
                 for (JsonNode m : p.get("movements")) {
                     var versionNumber = m.get("policyVersionNumber");
-                    movements.insert(new Movement(uuid(m, "movementId"), id, text(m, "type"), decimal(m, "amount"),
+                    movements.save(new Movement(uuid(m, "movementId"), id, text(m, "type"), decimal(m, "amount"),
                             text(m, "currency"), date(m, "effectiveDate"),
                             versionNumber == null || versionNumber.isNull() ? null : versionNumber.asInt(),
                             uuid(m, "cancellationId"), uuid(m, "relatedMovementId"), text(m, "reason"),
@@ -130,6 +132,19 @@ public class ImportCurrentEventTask {
             }
         }
         return true;
+    }
+
+    private Quote quote(UUID id) {
+        return quotes.findById(id).orElseThrow(() -> missing("quote", id));
+    }
+
+    private Policy policy(UUID id) {
+        return policies.findById(id).orElseThrow(() -> missing("policy", id));
+    }
+
+    /** Out of order or missing history: fail so the message is retried and then dead-lettered. */
+    private static IllegalStateException missing(String what, UUID id) {
+        return new IllegalStateException("Unknown " + what + " " + id);
     }
 
     private static String text(JsonNode node, String field) {

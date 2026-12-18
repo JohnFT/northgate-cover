@@ -57,17 +57,18 @@ public class WithdrawCancellationTask {
         if (!loaded.today().isBefore(cancellation.effectiveDate())) {
             throw ApiException.conflict("CANCELLATION_ALREADY_EFFECTIVE", "The cancellation is already effective");
         }
-        var original = movements.findCancellationMovement(cancellation.id())
+        var original = movements.findFirstByCancellationIdAndType(cancellation.id(), "CANCELLATION")
                 .orElseThrow(() -> ApiException.conflict("CANCELLATION_MOVEMENT_MISSING",
                         "The cancellation has no refund movement"));
-        cancellations.markWithdrawn(cancellation.id(), now, actor, reason.strip());
+        cancellation.withdraw(now, actor, reason.strip());
+        cancellations.save(cancellation);
         var reversal = new Movement(UUID.randomUUID(), policyId, MovementType.CANCELLATION_REVERSAL.name(),
                 original.amount().negate(), original.currency(), cancellation.effectiveDate(), null,
                 cancellation.id(), original.id(), reason.strip(), now, actor);
-        movements.insert(reversal);
+        movements.save(reversal);
         events.policy("CancellationWithdrawn", "policy.cancellation.withdrawn", policyId,
-                policies.nextVersion(policyId),
-                EventMapper.cancellationWithdrawn(cancellations.findLatest(policyId).orElseThrow()), reversal);
+                loaded.policy().nextVersion(), EventMapper.cancellationWithdrawn(cancellation), reversal);
+        policies.save(loaded.policy());
         return new CommandResponse(getPolicy.summary(policyId), MovementMapper.toResponse(reversal));
     }
 }

@@ -36,9 +36,8 @@ public class ChangePasswordTask {
         if (request.currentPassword().equals(request.newPassword())) {
             throw ApiException.invalid("PASSWORD_NOT_CHANGED", "The new password must be different");
         }
-        users.updatePassword(userId, passwords.encode(request.newPassword()), false);
-        var updated = users.findById(userId).orElseThrow();
-        var token = tokens.issue(updated, false);
-        return new LoginResponse(token.value(), token.expiresAt(), UserMapper.toResponse(updated));
+        user.changePassword(passwords.encode(request.newPassword()), false);
+        var token = tokens.issue(user, false);
+        return new LoginResponse(token.value(), token.expiresAt(), UserMapper.toResponse(user));
     }
 }

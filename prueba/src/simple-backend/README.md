@@ -12,13 +12,15 @@ instead of 38.7k. It is an independent API on port 8090 with its own schema
 | `controller` | HTTP only: validate the body, read the actor from the token, call one task. |
 | `task`       | One use case per class (`CreateQuoteTask`, `EndorsePolicyTask`…). Owns the transaction. |
 | `rules`      | Pure business rules, no Spring or SQL: rating, proration, policy status, markets. |
-| `repository` | One class per table, plain SQL with `NamedParameterJdbcTemplate`. |
-| `bean`       | Data only: `entity` (table rows), `request`, `response`, `model`. |
-| `mapper`     | Row → entity and entity → response. |
-| `marshaller` | Object ↔ JSON (`JsonMarshaller`) and the single error body (`ErrorMarshaller`). |
+| `repository` | Spring Data JPA, one interface per table: derived queries, `Specification` for the quote filters, native SQL only for the dated policy list (LATERAL), the outbox lock (SKIP LOCKED) and the shared number sequence. |
+| `bean`       | `entity` (JPA entities, changes as methods: `review`, `markIssued`, `withdraw`…), `request`, `response`, `model`, `event`. |
+| `mapper`     | Object → object: entity → response, entity → event payload, failure → `ErrorResponse`. |
+| `marshaller` | Object ↔ wire format, both ways: `marshal`/`unmarshal` for JSON (`JsonMarshaller`), events ↔ JSON and ↔ RabbitMQ messages (`EventMarshaller`), `ErrorResponse` → HTTP body (`ErrorMarshaller`). |
+| `listener`   | Entry point for RabbitMQ messages, the messaging counterpart of a controller. |
 | `config`     | Properties, security (HS256 JWT), clock. |
 
-A request always flows `controller → task → rules + repository → mapper → response`.
+A request always flows `controller → task → rules + repository → mapper → response`,
+and a message `listener → marshaller → task → repository`.
 
 ## What is simpler than the main backend
 
@@ -26,8 +28,8 @@ A request always flows `controller → task → rules + repository → mapper �
   `cancellations`, and `premium_movements` (insert only).
 - One schema and no read model: lists are SQL queries; the policy status for the
   day is computed in SQL with the same rule as `PolicyStatusRules`.
-- No outbox, broker, Redis, idempotency keys or e-mail: login returns a token, a new
-  user gets a temporary password in the response and must change it.
+- No Redis, idempotency keys or e-mail: login returns a token, a new user gets a
+  temporary password in the response and must change it.
 - Markets (EUR, USD, COP) come from `application.yml`.
 
 ## Run
@@ -64,3 +66,20 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock ./gradlew test
 Unit tests for the rules, and `ApiFlowTest` over HTTP against PostgreSQL
 (Testcontainers): login, quote, review, issue, endorse, cancel, withdraw, roles,
 temporary password and the error shape.
+
+## Two-way sync with the main backend
+
+Off by default; `SIMPLE_SYNC_ENABLED=true` turns it on (RabbitMQ settings as the main backend).
+
+- **Main → simple.** Queue `northgate.simple.sync` (bound to `quote.#`, `policy.#`).
+  `ImportCurrentEventTask` applies each event with the same ids and `origin = CURRENT`,
+  once (`processed_events`).
+- **Simple → main.** Every task writes its events to `simple.outbox` in its own
+  transaction, in the main backend's envelope and payloads, numbered with the
+  same aggregate versions. `RelayOutboxTask` publishes them with routing keys
+  prefixed `simple.` to the queue `northgate.sync.from-simple`, which the main
+  backend imports.
+- **No loops.** The main backend re-emits what it imports with the same event id;
+  when that echo comes back, it is skipped because the id is in `simple.outbox`.
+- Policy numbers come from the main backend's `write_model.policy_number_seq`, so
+  they never collide.

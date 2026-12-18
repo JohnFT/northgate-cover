@@ -54,13 +54,13 @@ public class CancelPolicyTask {
         String reason = request.reason().strip();
         var cancellation = new Cancellation(UUID.randomUUID(), policyId, request.effectiveDate(), reason, now, actor,
                 null, null, null);
-        cancellations.insert(cancellation);
+        cancellations.save(cancellation);
         var movement = new Movement(UUID.randomUUID(), policyId, MovementType.CANCELLATION.name(),
                 result.refund().negate(), result.currency(), request.effectiveDate(), null, cancellation.id(), null,
                 reason, now, actor);
-        movements.insert(movement);
+        movements.save(movement);
         events.policy("CancellationScheduled", "policy.cancellation.scheduled", policyId,
-                policies.nextVersion(policyId), EventMapper.cancellationScheduled(cancellation), movement);
+                policies.findById(policyId).orElseThrow().nextVersion(), EventMapper.cancellationScheduled(cancellation), movement);
         return new CommandResponse(getPolicy.summary(policyId), MovementMapper.toResponse(movement));
     }
 }

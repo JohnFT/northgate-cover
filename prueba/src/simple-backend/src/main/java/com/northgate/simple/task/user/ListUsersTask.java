@@ -20,7 +20,7 @@ public class ListUsersTask {
     }
 
     public List<UserResponse> execute() {
-        return users.findAll().stream().map(UserMapper::toResponse).toList();
+        return users.findAllByOrderByUsername().stream().map(UserMapper::toResponse).toList();
     }
 
     public UserResponse one(UUID id) {

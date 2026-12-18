@@ -66,7 +66,7 @@ public class CreateQuoteTask {
                 (premium.manualReviewRequired() ? ReviewStatus.PENDING : ReviewStatus.NOT_REQUIRED).name(),
                 null, null, null, request.reason().strip(), now, actor, now.plus(Duration.ofDays(validity)), null,
                 Origin.SIMPLE.name());
-        quotes.insert(quote);
+        quotes.save(quote);
         events.quote("QuoteCreated", "quote.quote.created", quote.id(), 1, EventMapper.quoteCreated(quote));
         return QuoteMapper.toResponse(quote, users.fullNames(List.of(actor)), now);
     }

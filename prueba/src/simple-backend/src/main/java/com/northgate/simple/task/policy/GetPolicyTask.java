@@ -39,8 +39,8 @@ public class GetPolicyTask {
     public PolicyDetailResponse execute(UUID policyId) {
         var today = LocalDate.now(clock);
         var row = find(policyId, today);
-        var latest = cancellations.findLatest(policyId).orElse(null);
-        return PolicyMapper.toDetail(row, versions.findByPolicy(policyId), latest, cancellationStatus(latest, today),
+        var latest = cancellations.findFirstByPolicyIdOrderByRequestedAtDesc(policyId).orElse(null);
+        return PolicyMapper.toDetail(row, versions.findByPolicyIdOrderByVersionNumber(policyId), latest, cancellationStatus(latest, today),
                 users.fullNames(Arrays.asList(row.policy().issuedBy())));
     }
 
@@ -50,8 +50,9 @@ public class GetPolicyTask {
     }
 
     private PolicyRow find(UUID policyId, LocalDate today) {
-        return policies.findListed(policyId, today)
+        var policy = policies.findById(policyId)
                 .orElseThrow(() -> ApiException.notFound("POLICY_NOT_FOUND", "Policy " + policyId + " not found"));
+        return PolicyRow.of(policy, policies.findListing(policyId, today).orElseThrow());
     }
 
     private static String cancellationStatus(Cancellation cancellation, LocalDate today) {

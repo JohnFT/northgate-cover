@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.northgate.simple.bean.response.UserResponse;
 import com.northgate.simple.exception.ApiException;
+import com.northgate.simple.mapper.UserMapper;
 import com.northgate.simple.repository.UserRepository;
 
 /** Enables or disables a user. Administrators cannot disable themselves. */
@@ -26,8 +27,9 @@ public class SetUserActiveTask {
         if (!active && id.equals(actor)) {
             throw ApiException.conflict("CANNOT_DISABLE_SELF", "You cannot disable your own user");
         }
-        read.one(id);
-        users.setActive(id, active);
-        return read.one(id);
+        var user = users.findById(id)
+                .orElseThrow(() -> ApiException.notFound("USER_NOT_FOUND", "User " + id + " not found"));
+        user.setActive(active);
+        return UserMapper.toResponse(user);
     }
 }

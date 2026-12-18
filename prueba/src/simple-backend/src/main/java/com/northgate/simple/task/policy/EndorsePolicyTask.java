@@ -51,18 +51,18 @@ public class EndorsePolicyTask {
         }
         var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var result = simulate.execute(policyId, request.insuredValue(), request.effectiveDate());
-        var previous = versions.findByPolicy(policyId).getLast();
+        var previous = versions.findByPolicyIdOrderByVersionNumber(policyId).getLast();
         int next = previous.versionNumber() + 1;
         String reason = request.reason().strip();
         var version = new PolicyVersion(policyId, next, result.proposed().insuredValue(),
                 result.proposed().annualPremium(), request.effectiveDate(), reason, now, actor);
-        versions.insert(version);
+        versions.save(version);
         var movement = new Movement(UUID.randomUUID(), policyId, MovementType.ENDORSEMENT.name(),
                 result.financialImpact(), result.currency(), request.effectiveDate(), next, null, null, reason, now,
                 actor);
-        movements.insert(movement);
+        movements.save(movement);
         var policy = policies.findById(policyId).orElseThrow();
-        events.policy("PolicyEndorsed", "policy.policy.endorsed", policyId, policies.nextVersion(policyId),
+        events.policy("PolicyEndorsed", "policy.policy.endorsed", policyId, policy.nextVersion(),
                 EventMapper.policyEndorsed(policy, previous, version), movement);
         return new CommandResponse(getPolicy.summary(policyId), MovementMapper.toResponse(movement));
     }

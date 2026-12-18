@@ -44,7 +44,7 @@ public class CreateUserTask {
                 request.lastName().strip(), passwords.encode(temporary),
                 request.roles().stream().distinct().map(Enum::name).collect(Collectors.joining(",")), true, true,
                 clock.instant());
-        users.insert(user);
+        users.save(user);
         return new TemporaryPasswordResponse(UserMapper.toResponse(user), temporary);
     }
 

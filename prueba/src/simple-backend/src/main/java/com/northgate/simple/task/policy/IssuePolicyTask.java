@@ -22,6 +22,7 @@ import com.northgate.simple.mapper.MovementMapper;
 import com.northgate.simple.task.sync.EventRecorder;
 import com.northgate.simple.mapper.QuoteMapper;
 import com.northgate.simple.repository.MovementRepository;
+import com.northgate.simple.repository.PolicyNumberRepository;
 import com.northgate.simple.repository.PolicyRepository;
 import com.northgate.simple.repository.PolicyVersionRepository;
 import com.northgate.simple.repository.QuoteRepository;
@@ -37,10 +38,13 @@ public class IssuePolicyTask {
     private final MovementRepository movements;
     private final GetPolicyTask getPolicy;
     private final EventRecorder events;
+    private final PolicyNumberRepository policyNumbers;
     private final Clock clock;
 
     public IssuePolicyTask(QuoteRepository quotes, PolicyRepository policies, PolicyVersionRepository versions,
-            MovementRepository movements, GetPolicyTask getPolicy, EventRecorder events, Clock clock) {
+            MovementRepository movements, GetPolicyTask getPolicy, EventRecorder events,
+            PolicyNumberRepository policyNumbers, Clock clock) {
+        this.policyNumbers = policyNumbers;
         this.events = events;
         this.quotes = quotes;
         this.policies = policies;
@@ -66,22 +70,22 @@ public class IssuePolicyTask {
         if (quote.startDate().isBefore(today)) {
             throw ApiException.conflict("POLICY_START_DATE_IN_PAST", "Policy cannot start in the past");
         }
-        var policy = new Policy(UUID.randomUUID(), policies.nextPolicyNumber(today.getYear()), quote.id(),
+        var policy = new Policy(UUID.randomUUID(), policyNumbers.next(today.getYear()), quote.id(),
                 quote.businessName(), quote.businessType(), quote.currency(), quote.marketId(),
                 quote.marketVersion(), quote.startDate(), ProrationRules.termEnd(quote.startDate()), now, actor,
                 reason.strip(), Origin.SIMPLE.name());
-        policies.insert(policy);
+        policies.save(policy);
         var first = new PolicyVersion(policy.id(), 1, quote.insuredValue(), quote.annualPremium(),
                 quote.startDate(), reason.strip(), now, actor);
-        versions.insert(first);
+        versions.save(first);
         var movement = new Movement(UUID.randomUUID(), policy.id(), MovementType.ISSUE.name(), quote.annualPremium(),
                 quote.currency(), quote.startDate(), 1, null, null, reason.strip(), now, actor);
-        movements.insert(movement);
-        quotes.markIssued(quote.id(), policy.id());
+        movements.save(movement);
+        quote.markIssued(policy.id());
         events.policy("PolicyIssued", "policy.policy.issued", policy.id(), 1, EventMapper.policyIssued(policy, first),
                 movement);
-        events.quote("QuoteIssued", "quote.quote.issued", quote.id(), quotes.nextVersion(quote.id()),
-                EventMapper.quoteIssued(quotes.findById(quote.id()).orElseThrow()));
+        events.quote("QuoteIssued", "quote.quote.issued", quote.id(), quote.nextVersion(),
+                EventMapper.quoteIssued(quote));
         return new CommandResponse(getPolicy.summary(policy.id()), MovementMapper.toResponse(movement));
     }
 }

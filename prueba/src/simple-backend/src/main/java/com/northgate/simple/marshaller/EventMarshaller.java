@@ -8,7 +8,7 @@ import org.springframework.amqp.core.MessageProperties;
 import org.springframework.stereotype.Component;
 
 import com.northgate.simple.bean.event.EventEnvelope;
-import com.northgate.simple.bean.event.OutboxEvent;
+import com.northgate.simple.bean.entity.OutboxEvent;
 
 /**
  * Integration events ↔ their wire formats: the envelope ↔ JSON text (stored in

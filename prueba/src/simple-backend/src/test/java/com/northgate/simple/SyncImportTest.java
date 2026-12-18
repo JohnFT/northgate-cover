@@ -13,7 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.northgate.simple.bean.event.EventEnvelope;
-import com.northgate.simple.bean.event.OutboxEvent;
+import com.northgate.simple.bean.entity.OutboxEvent;
 import com.northgate.simple.marshaller.EventMarshaller;
 import com.northgate.simple.marshaller.JsonMarshaller;
 import com.northgate.simple.task.sync.ImportCurrentEventTask;

@@ -26,6 +26,13 @@ spring:
           enabled: true
           max-attempts: 3
           initial-interval: 500ms
+  jpa:
+    # Flyway owns the schema; Hibernate only maps it.
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate.default_schema: simple
   flyway:
     schemas: simple
     default-schema: simple

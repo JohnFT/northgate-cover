@@ -39,7 +39,7 @@ public class BootstrapAdminTask implements ApplicationRunner {
         if (users.count() > 0 || admin.password() == null || admin.password().isBlank()) {
             return;
         }
-        users.insert(new User(UUID.randomUUID(), admin.username(), null, "Northgate", "Admin",
+        users.save(new User(UUID.randomUUID(), admin.username(), null, "Northgate", "Admin",
                 passwords.encode(admin.password()), "ADMIN,AGENT,UNDERWRITER", true, false, clock.instant()));
         LOG.info("Created administrator '{}'", admin.username());
     }
