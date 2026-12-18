@@ -26,7 +26,7 @@ src/api/
 
 src/api/bff/
 ├── index.ts               createBff(): infrastructure, then each module, then the /api router:
-│                          correlation id → no-store → cookies → CSRF → JSON → /auth → /quotes, /policies, /operations
+│                          correlation id → no-store → cookies → CSRF → JSON → /auth, /content → /quotes, /policies, /operations
 │                          (authenticate) → /docs → 404 → errors
 ├── core/
 │   ├── config.ts          environment variables → BffConfig
@@ -48,6 +48,12 @@ src/api/bff/
 │   ├── validators/        auth.validation.ts (Zod: loginBody, changePasswordBody)
 │   ├── docs/              auth.openapi.ts
 │   └── tests/
+├── content/
+│   ├── index.ts           createContentModule(): router; localeOf and pageContent for SSR
+│   ├── content.routes.ts  /api/content/pages/:page (public)
+│   ├── catalogs/          en.ts, es.ts: every text of every page (typed by shared/contracts/content-catalog.contract.ts)
+│   ├── services/          content.service.ts: language (query, cookie, Accept-Language), formats, page permissions
+│   ├── controllers/  validators/  docs/  tests/
 ├── quotes/
 │   ├── index.ts           createQuotesModule(): router, service for other modules, OpenAPI
 │   ├── quotes.routes.ts   /api/quotes: search, get, create, approve, reject, issue
@@ -158,6 +164,8 @@ The built server loads `swagger-ui-express` and `swagger-ui-dist` from
 | `BFF_SERVICE_KEY` | unset (forgotten passwords answer 503) | Shared secret with the backend (same variable there) to issue temporary passwords |
 | `BFF_SMTP_URL` | unset: emails are printed to the console (required when `NODE_ENV=production`) | `smtp://127.0.0.1:1025` for Mailpit (`docker compose up mailpit`, inbox at http://localhost:8025) |
 | `BFF_MAIL_FROM` | `Northgate Cover <no-reply@northgate.local>` | Sender of the emails |
+| `BFF_DEFAULT_LOCALE` | `es` | Page language when the browser asks for none served (`es`, `en`) |
+| `BFF_CURRENCY` | `EUR` | Currency of new quotations; must match the backend market |
 | `PORT` | `4000` | Port of the built server |
 
 ## BFF endpoints (`/api`)
@@ -170,6 +178,7 @@ The built server loads `swagger-ui-express` and `swagger-ui-dist` from
 | POST | `/api/auth/logout` | ✔ | 204; ends the BFF and backend sessions |
 | GET | `/api/auth/session` | | 200 `{ user, sessionExpiresAt }` or 401 |
 | POST | `/api/auth/change-password` | ✔ | Session, `{ currentPassword, newPassword }`. 204: the backend ends every session of the user, the cookie is cleared, sign in again. 400 `INVALID_PASSWORD`, `PASSWORD_POLICY_VIOLATION`, `PASSWORD_REUSE_NOT_ALLOWED`; limited like login |
+| GET | `/api/content/pages/{page}` | | Public. The page's texts in the language (`?locale=`, then the `ng-locale` cookie, then `Accept-Language`), the formats (`es-ES`/`en-GB`, currency, UTC) and which page actions the user's permissions allow (all false signed out) |
 | GET | `/api/quotes` | | `QUOTE_READ`. 200 page of quotes; query `status`, `reviewStatus`, `businessType`, `businessName`, `page`, `size` (1–100) |
 | GET | `/api/quotes/{id}` | | `QUOTE_READ`. 200 quote, or 404 while not yet projected |
 | POST | `/api/quotes` | ✔ | `QUOTE_CREATE`, `Idempotency-Key`. 201 `{ quoteId, aggregateVersion }` and `Location` |
@@ -204,6 +213,31 @@ twice. Permissions are checked against the session (they are re-read on every
 refresh), and the backend authorizes every call again. Backend 4xx Problem
 Details (404, 409...) reach the browser unchanged.
 
+## Pages
+
+Angular holds no texts. Each page asks the BFF for its content with
+`injectPageContent(page)` (TanStack Query, `src/app/core/content/`): in the
+server render the query calls the BFF in process (`REQUEST_CONTEXT.content`),
+and TanStack hands the result to the browser through `TransferState`, so the
+browser renders the same texts without asking again. The query is keyed by
+page, language and user; changing the language (`LocaleService`, cookie
+`ng-locale`, `<html lang>`) fetches the new texts and keeps the old ones on
+screen meanwhile. Pages format money, counts and dates with the `money`,
+`count` and `day` pipes and fill `{placeholders}` with `fill`.
+
+What a page offers (buttons, links, sections) follows `content.permissions`,
+computed by the BFF from the session (`PAGE_PERMISSIONS` in
+`shared/contracts/content.contract.ts`). Route guards and the loads that start
+before the content arrives still read the session. The backend authorizes
+every call regardless.
+
+Styles are Tailwind CSS 4 (`src/styles.css`, PostCSS in `.postcssrc.json`):
+utilities in the templates, theme colors as CSS variables that follow the
+shell's light, dark or system theme (`bg-surface`, `text-ink`, `border-line`,
+`text-muted`, `bg-soft`, and the `dark:` variant), and a few shared classes
+(`btn`, `input`, `field`, `card`, `chip`, `alert`, `notice`, `skeleton`,
+`data-table`).
+
 ## Tests
 
 ```bash
@@ -227,5 +261,8 @@ Without Docker the run fails (it never skips silently).
   the HTML), auth and permission guards, Swagger.
 - Done: BFF modules for quotations (risk review is approve/reject), policies
   and operations, against every business endpoint of the backend.
-- Next: the Angular pages that use them; a dashboard module if a page needs
-  several backend calls aggregated (in its service).
+- Done: Angular pages for sign-in, password recovery and change, dashboard,
+  quotations, risk review, policies and records, with texts, formats and
+  permissions from the BFF in Spanish and English, styled with Tailwind.
+- Next: a user API for the create-user page (a preview today); the workspace
+  data could move to TanStack Query like the page content.

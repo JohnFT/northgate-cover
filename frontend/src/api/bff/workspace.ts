@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
-import type { SsrRequestContext } from '../../app/core/auth/ssr-request-context';
+import type { WorkspaceData } from '../../app/core/auth/ssr-request-context';
 import {
   quoteKeys,
   quoteQueries,
@@ -28,7 +28,7 @@ export async function workspace(
   session: Session,
   quotes: QuotesService,
   policies: PoliciesService,
-): Promise<SsrRequestContext> {
+): Promise<WorkspaceData> {
   const { user, accessToken } = session;
   // Signed in with a temporary password: the backend refuses everything but
   // changing it (403 PASSWORD_CHANGE_REQUIRED), and Angular redirects there.

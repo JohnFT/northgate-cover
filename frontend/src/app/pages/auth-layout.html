@@ -1,21 +1,32 @@
-@let panel = panels[mode()];
-<section>
-  <header>
-    <a routerLink="/login"><app-brand /></a>
-    Commercial Platform
+<section class="flex flex-col justify-between px-[clamp(20px,6vw,48px)] py-8">
+  <header class="flex flex-wrap items-center justify-between gap-2.5 text-xs">
+    <a routerLink="/login" class="text-zinc-900"><app-brand [name]="common().brand" /></a>
+    <span class="flex items-center gap-3">
+      {{ common().platform }}
+      <app-language-picker [common]="common()" />
+    </span>
   </header>
-  <main><ng-content /></main>
-  <footer>© 2026 Northgate Cover</footer>
+  <main class="mx-auto my-10 flex w-full max-w-[380px] flex-col gap-7">
+    <ng-content />
+  </main>
+  <footer class="border-t border-zinc-200 pt-4 text-xs">{{ common().footer }}</footer>
 </section>
-<aside>
-  <div>
-    <span>{{ panel.badge }}</span> <code>{{ panel.tag }}</code>
-    <p>{{ panel.copy }}</p>
-    <dl>
-      @for (stat of panel.stats; track stat[0]) {
+<aside
+  class="m-4 hidden min-h-[640px] items-end overflow-hidden rounded-2xl bg-zinc-900 bg-[url('/northgate.png')] bg-cover bg-center text-white lg:flex"
+>
+  <div class="w-full bg-zinc-900/90 p-8 text-xs">
+    <span class="inline-block rounded-full bg-zinc-200 px-2.5 py-1 font-semibold text-zinc-900">{{
+      panel().badge
+    }}</span>
+    <code class="ml-2 inline-block rounded-full bg-white/10 px-2.5 py-1 text-zinc-50">{{
+      panel().tag
+    }}</code>
+    <p class="my-5 text-xl leading-snug font-semibold text-balance">{{ panel().copy }}</p>
+    <dl class="grid grid-cols-3 gap-4 border-t border-white/15 pt-4">
+      @for (stat of panel().stats; track stat.label) {
         <div>
-          <dt>{{ stat[0] }}</dt>
-          <dd>{{ stat[1] }}</dd>
+          <dt class="text-zinc-50/80">{{ stat.label }}</dt>
+          <dd class="mt-0.5 text-base font-semibold">{{ stat.value }}</dd>
         </div>
       }
     </dl>

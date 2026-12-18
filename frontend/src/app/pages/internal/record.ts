@@ -1,6 +1,5 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -12,14 +11,15 @@ import type {
   PolicyIssuedResult,
   QuoteCommandResult,
 } from '@shared/contracts/quote.contract';
+import { FORMAT_PIPES } from '../../core/content/format.pipes';
+import { injectPageContent } from '../../core/content/page-content';
 import { initialData } from './render-data';
 import { ProjectionTracker } from './projection-tracker';
 
 @Component({
   selector: 'app-record',
-  imports: [FormsModule, RouterLink, CurrencyPipe, DatePipe, TitleCasePipe],
+  imports: [FormsModule, RouterLink, ...FORMAT_PIPES],
   templateUrl: './record.html',
-  styleUrls: ['./workspace.scss', './record-fields.scss'],
 })
 export class RecordPage {
   protected readonly auth = inject(AuthService);
@@ -30,13 +30,17 @@ export class RecordPage {
   private readonly destroy = inject(DestroyRef);
   protected readonly create = this.route.data['create'] === true;
   protected readonly policy = this.route.data['policy'] === true;
+  protected readonly kind = this.create ? 'create' : this.policy ? 'policy' : 'quote';
+  protected readonly content = injectPageContent('record', (t) => t.titles[this.kind]);
   protected readonly types = BUSINESS_TYPES;
   protected readonly quote = signal<QuoteView | null>(null);
   protected readonly details = signal<PolicyDetails | null>(null);
   protected readonly loading = signal(false);
   protected readonly failed = signal(false);
   protected readonly busy = signal(false);
-  protected readonly error = signal('');
+  protected readonly error = signal<'required' | 'permissions' | 'invalid' | 'unconfirmed' | null>(
+    null,
+  );
   protected name = '';
   protected type: BusinessType = 'OFFICE';
   protected amount: number | null = null;
@@ -45,6 +49,7 @@ export class RecordPage {
   protected reason = '';
   private readonly id =
     this.route.params['id'] ||
+    // Decided before the page content arrives, so from the session
     (this.create && this.auth.hasPermission('QUOTE_READ') ? this.route.queryParams['from'] : null);
   private previous = '';
   private key = '';
@@ -97,11 +102,11 @@ export class RecordPage {
   protected submit() {
     if (this.busy()) return;
     const q = this.quote();
-    if (!this.create && (!q || !this.eligible(q) || !this.auth.hasPermission('POLICY_ISSUE')))
+    if (!this.create && (!q || !this.eligible(q) || !this.content()?.permissions.issuePolicy))
       return;
     const reason = this.reason.trim();
     if (!reason || (this.create && !this.name.trim())) {
-      this.error.set('Please fill in the required fields.');
+      this.error.set('required');
       return;
     }
     const body = this.create
@@ -120,7 +125,7 @@ export class RecordPage {
       this.key = crypto.randomUUID();
     }
     this.busy.set(true);
-    this.error.set('');
+    this.error.set(null);
     this.http
       .post<QuoteCommandResult | PolicyIssuedResult>(
         this.create ? '/api/quotes' : '/api/quotes/' + this.id + '/issue',
@@ -138,10 +143,10 @@ export class RecordPage {
           this.busy.set(false);
           this.error.set(
             e.status === 403
-              ? 'Your session or permissions changed. Refresh the page.'
+              ? 'permissions'
               : e.status >= 400 && e.status < 500
-                ? e.error?.detail || 'Check the entered details and quotation status.'
-                : 'Unable to confirm the operation. Retry without changing the form to check the same request.',
+                ? 'invalid'
+                : 'unconfirmed',
           );
         },
       });

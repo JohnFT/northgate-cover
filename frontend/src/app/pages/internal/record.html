@@ -1,141 +1,187 @@
-<a routerLink="/">← Dashboard</a>
-<h1>{{ create ? 'New quotation' : policy ? 'Policy details' : 'Quotation details' }}</h1>
-@if (loading()) {
-  <div class="skeleton"></div>
-} @else if (failed()) {
-  <p role="alert">Could not retrieve this record. <button (click)="load()">Retry</button></p>
-} @else {
-  @if (details(); as d) {
-    <section>
-      <header>
-        <h2>{{ d.summary.businessName }}</h2>
-        <span>{{ d.summary.status.replaceAll('_', ' ') | titlecase }}</span>
-      </header>
-      <dl>
-        <dt>Policy number</dt>
-        <dd>{{ d.summary.policyNumber }}</dd>
-        <dt>Coverage</dt>
-        <dd>{{ d.summary.coverageStartDate }} – {{ d.summary.coverageEndDate }}</dd>
-        <dt>Annual premium</dt>
-        <dd>
-          @if (d.summary.currentAnnualPremium; as m) {
-            {{ m.amount | currency: m.currency : 'code' }}
-          } @else {
-            Unavailable
-          }
-        </dd>
-        <dt>Issued (UTC)</dt>
-        <dd>{{ d.summary.issuedAt | date: 'medium' : 'UTC' }}</dd>
-        @if (d.summary.scheduledCancellationDate) {
-          <dt>Cancellation effective</dt>
-          <dd>{{ d.summary.scheduledCancellationDate }}</dd>
-        }
-        @if (auth.hasPermission('QUOTE_READ')) {
-          <dt>Quotation</dt>
+@if (content(); as c) {
+  @let t = c.texts;
+  @let can = c.permissions;
+  @let f = c.format;
+  <a class="link text-[13px]" routerLink="/">{{ t.back }}</a>
+  <h1 class="mt-2 mb-5 text-[26px] font-semibold tracking-tight">{{ t.headings[kind] }}</h1>
+  @if (loading()) {
+    <div class="skeleton"></div>
+  } @else if (failed()) {
+    <p role="alert" class="alert flex items-center gap-3">
+      {{ t.failed }}
+      <button class="btn px-2.5 py-1" (click)="load()">{{ c.common.actions.retry }}</button>
+    </p>
+  } @else {
+    @if (details(); as d) {
+      <section class="card mb-5">
+        <header
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4"
+        >
+          <h2 class="text-base font-semibold tracking-tight">{{ d.summary.businessName }}</h2>
+          <span class="chip">{{ c.common.policyStatus[d.summary.status] }}</span>
+        </header>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 p-5 text-[13px]">
+          <dt class="text-muted">{{ t.policy.number }}</dt>
+          <dd>{{ d.summary.policyNumber }}</dd>
+          <dt class="text-muted">{{ t.policy.coverage }}</dt>
           <dd>
-            <a [routerLink]="['/quotes', d.summary.quoteId]">{{ d.summary.quoteId }}</a>
+            {{ d.summary.coverageStartDate | day: f }} – {{ d.summary.coverageEndDate | day: f }}
           </dd>
-        }
-      </dl>
-    </section>
-  }
-  @if (!create && quote(); as q) {
-    <section>
-      <header>
-        <h2>{{ q.businessName }}</h2>
-        <span>{{ q.status | titlecase }}</span>
-      </header>
-      <dl>
-        <dt>Business type</dt>
-        <dd>{{ q.businessType.replaceAll('_', ' ') | titlecase }}</dd>
-        <dt>Risk review</dt>
-        <dd>{{ q.reviewStatus.replaceAll('_', ' ') | titlecase }}</dd>
-        @if (q.reviewStatus === 'REJECTED') {
-          <dt>Rejection reason</dt>
-          <dd>Unavailable in the quotation record. Contact the risk review team.</dd>
-        }
-        <dt>Insured value</dt>
-        <dd>{{ q.insuredValue.amount | currency: q.insuredValue.currency : 'code' }}</dd>
-        <dt>Annual premium</dt>
-        <dd>{{ q.annualPremium.amount | currency: q.annualPremium.currency : 'code' }}</dd>
-        <dt>Coverage start</dt>
-        <dd>{{ q.startDate }}</dd>
-        <dt>Created (UTC)</dt>
-        <dd>{{ q.createdAt | date: 'medium' : 'UTC' }}</dd>
-        <dt>Expires (UTC)</dt>
-        <dd>{{ q.expiresAt | date: 'medium' : 'UTC' }}</dd>
-        @if (q.policyId && auth.hasPermission('POLICY_READ')) {
-          <dt>Policy</dt>
-          <dd><a [routerLink]="['/policies', q.policyId]">View policy →</a></dd>
-        }
-      </dl>
-    </section>
-    @if (
-      auth.hasPermission('QUOTE_CREATE') &&
-      (q.status === 'EXPIRED' ||
-        q.reviewStatus === 'REJECTED' ||
-        q.startDate < q.evaluatedAt.slice(0, 10))
-    ) {
-      <a class="primary" routerLink="/quotes/new" [queryParams]="{ from: q.quoteId }"
-        >Create replacement quotation</a
-      >
+          <dt class="text-muted">{{ t.policy.annualPremium }}</dt>
+          <dd>
+            {{
+              d.summary.currentAnnualPremium
+                ? (d.summary.currentAnnualPremium | money: f)
+                : c.common.unavailable
+            }}
+          </dd>
+          <dt class="text-muted">{{ t.policy.issued }}</dt>
+          <dd>{{ d.summary.issuedAt | day: f : 'time' }}</dd>
+          @if (d.summary.scheduledCancellationDate) {
+            <dt class="text-muted">{{ t.policy.cancellation }}</dt>
+            <dd>{{ d.summary.scheduledCancellationDate | day: f }}</dd>
+          }
+          @if (can.readQuotes) {
+            <dt class="text-muted">{{ t.policy.quote }}</dt>
+            <dd>
+              <a class="link" [routerLink]="['/quotes', d.summary.quoteId]">{{
+                d.summary.quoteId
+              }}</a>
+            </dd>
+          }
+        </dl>
+      </section>
     }
-  }
-  @if (create || (quote() && eligible(quote()!) && auth.hasPermission('POLICY_ISSUE'))) {
-    <section>
-      <header>
-        <h2>{{ create ? 'Business and coverage' : 'Issue policy' }}</h2>
-      </header>
-      <form #form="ngForm" (ngSubmit)="form.valid && submit()">
-        <fieldset [disabled]="busy()">
-          @if (create) {
-            <label
-              >Business name<input name="businessName" required maxlength="255" [(ngModel)]="name"
-            /></label>
-            <label
-              >Business type<select name="businessType" [(ngModel)]="type">
-                @for (t of types; track t) {
-                  <option [value]="t">{{ t.replaceAll('_', ' ') | titlecase }}</option>
-                }
-              </select></label
-            >
-            <label
-              >Insured value<input
-                name="amount"
-                type="number"
-                min="0.01"
-                step="0.01"
-                required
-                [(ngModel)]="amount"
-            /></label>
-            <label
-              >Coverage start (today to 60 days ahead)<input
-                name="start"
-                type="date"
-                [(ngModel)]="start"
-                required
-            /></label>
-            <label
-              >Validity in days (optional)<input
-                name="days"
-                type="number"
-                min="1"
-                max="30"
-                step="1"
-                [(ngModel)]="days"
-            /></label>
+    @if (!create && quote(); as q) {
+      <section class="card mb-5">
+        <header
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4"
+        >
+          <h2 class="text-base font-semibold tracking-tight">{{ q.businessName }}</h2>
+          <span class="chip">{{ c.common.quoteStatus[q.status] }}</span>
+        </header>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 p-5 text-[13px]">
+          <dt class="text-muted">{{ t.quote.businessType }}</dt>
+          <dd>{{ c.common.businessType[q.businessType] }}</dd>
+          <dt class="text-muted">{{ t.quote.review }}</dt>
+          <dd>
+            <span class="chip" [attr.data-state]="q.reviewStatus">{{
+              c.common.reviewStatus[q.reviewStatus]
+            }}</span>
+          </dd>
+          @if (q.reviewStatus === 'REJECTED') {
+            <dt class="text-muted">{{ t.quote.rejectionReason }}</dt>
+            <dd>{{ t.quote.rejectionUnavailable }}</dd>
           }
-          <label
-            >Reason<textarea name="reason" maxlength="500" required [(ngModel)]="reason"></textarea>
-          </label>
-          @if (error()) {
-            <p role="alert">{{ error() }}</p>
+          <dt class="text-muted">{{ t.quote.insuredValue }}</dt>
+          <dd>{{ q.insuredValue | money: f }}</dd>
+          <dt class="text-muted">{{ t.quote.annualPremium }}</dt>
+          <dd>{{ q.annualPremium | money: f }}</dd>
+          <dt class="text-muted">{{ t.quote.start }}</dt>
+          <dd>{{ q.startDate | day: f }}</dd>
+          <dt class="text-muted">{{ t.quote.created }}</dt>
+          <dd>{{ q.createdAt | day: f : 'time' }}</dd>
+          <dt class="text-muted">{{ t.quote.expires }}</dt>
+          <dd>{{ q.expiresAt | day: f : 'time' }}</dd>
+          @if (q.policyId && can.readPolicies) {
+            <dt class="text-muted">{{ t.quote.policy }}</dt>
+            <dd>
+              <a class="link" [routerLink]="['/policies', q.policyId]">{{ t.quote.viewPolicy }}</a>
+            </dd>
           }
-          <button class="primary" [disabled]="busy() || form.invalid">
-            {{ busy() ? 'Saving…' : create ? 'Create quotation' : 'Issue policy' }}
-          </button>
-        </fieldset>
-      </form>
-    </section>
+        </dl>
+      </section>
+      @if (
+        can.createQuote &&
+        (q.status === 'EXPIRED' ||
+          q.reviewStatus === 'REJECTED' ||
+          q.startDate < q.evaluatedAt.slice(0, 10))
+      ) {
+        <a
+          class="btn btn-primary mb-5"
+          routerLink="/quotes/new"
+          [queryParams]="{ from: q.quoteId }"
+          >{{ t.replacement }}</a
+        >
+      }
+    }
+    @if (create || (quote() && eligible(quote()!) && can.issuePolicy)) {
+      <section class="card">
+        <header class="border-b border-line px-5 py-4">
+          <h2 class="text-base font-semibold tracking-tight">
+            {{ create ? t.form.createHeading : t.form.issueHeading }}
+          </h2>
+        </header>
+        <form #form="ngForm" (ngSubmit)="form.valid && submit()" class="p-5">
+          <fieldset class="grid gap-4 sm:grid-cols-2" [disabled]="busy()">
+            @if (create) {
+              <label class="field"
+                >{{ t.form.businessName
+                }}<input
+                  class="input"
+                  name="businessName"
+                  required
+                  maxlength="255"
+                  [(ngModel)]="name"
+              /></label>
+              <label class="field"
+                >{{ t.form.businessType
+                }}<select class="input" name="businessType" [(ngModel)]="type">
+                  @for (type of types; track type) {
+                    <option [value]="type">{{ c.common.businessType[type] }}</option>
+                  }
+                </select></label
+              >
+              <label class="field"
+                >{{ t.form.insuredValue | fill: { currency: f.currency }
+                }}<input
+                  class="input"
+                  name="amount"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  [(ngModel)]="amount"
+              /></label>
+              <label class="field"
+                >{{ t.form.start
+                }}<input class="input" name="start" type="date" [(ngModel)]="start" required
+              /></label>
+              <label class="field"
+                >{{ t.form.validity
+                }}<input
+                  class="input"
+                  name="days"
+                  type="number"
+                  min="1"
+                  max="30"
+                  step="1"
+                  [(ngModel)]="days"
+              /></label>
+            }
+            <label class="field sm:col-span-2"
+              >{{ t.form.reason
+              }}<textarea
+                class="input min-h-24"
+                name="reason"
+                maxlength="500"
+                required
+                [(ngModel)]="reason"
+              ></textarea>
+            </label>
+            @if (error(); as e) {
+              <p role="alert" class="alert sm:col-span-2">
+                {{ e === 'required' ? t.form.required : t.errors[e] }}
+              </p>
+            }
+            <div class="sm:col-span-2">
+              <button class="btn btn-primary px-6" [disabled]="busy() || form.invalid">
+                {{ busy() ? t.form.saving : create ? t.form.create : t.form.issue }}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+    }
   }
 }

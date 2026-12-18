@@ -1,82 +1,116 @@
-<h1>Policies</h1>
-<p>Search by exact policy number or the beginning of a business name.</p>
-<form class="filters" (ngSubmit)="search()">
-  <label>Business name<input name="name" type="search" maxlength="100" [(ngModel)]="name" /></label>
-  <label
-    >Policy number<input name="number" type="search" maxlength="100" [(ngModel)]="number"
-  /></label>
-  <label
-    >Status<select name="status" [(ngModel)]="status">
-      <option value="">All statuses</option>
-      @for (s of statuses; track s) {
-        <option [value]="s">{{ s.replaceAll('_', ' ') | titlecase }}</option>
-      }
-    </select></label
-  >
-  <button class="primary" [disabled]="data() === undefined">Search</button>
-</form>
-@if (status === 'ACTIVE') {
-  <p>Active coverage includes policies scheduled for future cancellation.</p>
-}
-@if (data(); as page) {
-  <section>
-    <div class="scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>Policy number</th>
-            <th>Business name</th>
-            <th>Annual premium</th>
-            <th>Coverage start</th>
-            <th>Coverage end</th>
-            <th>Status</th>
-            <th>Cancellation date</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (p of page.content; track p.policyId) {
-            <tr (click)="router.navigate(['/policies', p.policyId])">
-              <td>
-                <a [routerLink]="['/policies', p.policyId]" (click)="$event.stopPropagation()">{{
-                  p.policyNumber
-                }}</a>
-              </td>
-              <td>{{ p.businessName }}</td>
-              <td>
-                @if (p.currentAnnualPremium; as m) {
-                  {{ m.amount | currency: m.currency : 'code' }}
-                } @else {
-                  Unavailable
-                }
-              </td>
-              <td>{{ p.coverageStartDate }}</td>
-              <td>{{ p.coverageEndDate }}</td>
-              <td>
-                <span>{{ p.status.replaceAll('_', ' ') | titlecase }}</span>
-              </td>
-              <td>{{ p.scheduledCancellationDate || '—' }}</td>
-            </tr>
-          } @empty {
+@if (content(); as c) {
+  @let t = c.texts;
+  @let f = c.format;
+  <h1 class="text-[26px] font-semibold tracking-tight">{{ t.heading }}</h1>
+  <p class="mt-1.5 mb-6 text-muted">{{ t.intro }}</p>
+  <form class="mb-5 flex flex-wrap items-end gap-3" (ngSubmit)="search()">
+    <label class="field min-w-44 flex-[2]"
+      >{{ t.filters.name
+      }}<input class="input" name="name" type="search" maxlength="100" [(ngModel)]="name"
+    /></label>
+    <label class="field min-w-32 flex-1"
+      >{{ t.filters.number
+      }}<input class="input" name="number" type="search" maxlength="100" [(ngModel)]="number"
+    /></label>
+    <label class="field min-w-32 flex-1"
+      >{{ t.filters.status
+      }}<select class="input" name="status" [(ngModel)]="status">
+        <option value="">{{ t.filters.allStatuses }}</option>
+        @for (s of statuses; track s) {
+          <option [value]="s">{{ c.common.policyStatus[s] }}</option>
+        }
+      </select></label
+    >
+    <button class="btn btn-primary px-6" [disabled]="data() === undefined">
+      {{ c.common.actions.search }}
+    </button>
+  </form>
+  @if (status === 'ACTIVE') {
+    <p class="mb-4 text-muted">{{ t.activeNote }}</p>
+  }
+  @if (data(); as page) {
+    <section class="card">
+      <div class="overflow-auto">
+        <table class="data-table">
+          <thead>
             <tr>
-              <td colspan="7">No matching policies.</td>
+              <th>{{ t.columns.number }}</th>
+              <th>{{ t.columns.businessName }}</th>
+              <th>{{ t.columns.annualPremium }}</th>
+              <th>{{ t.columns.start }}</th>
+              <th>{{ t.columns.end }}</th>
+              <th>{{ t.columns.status }}</th>
+              <th>{{ t.columns.cancellation }}</th>
             </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    <footer>
-      <strong>{{ page.totalElements }} policies</strong
-      ><button [disabled]="!page.page" (click)="load(page.page - 1)">Previous</button>
-      @if (page.totalPages) {
-        {{ page.page + 1 }} / {{ page.totalPages }}
-      }
-      <button [disabled]="page.page + 1 >= page.totalPages" (click)="load(page.page + 1)">
-        Next
-      </button>
-    </footer>
-  </section>
-} @else if (data() === null) {
-  <p role="alert">Policies unavailable. <button (click)="load()">Retry</button></p>
-} @else {
-  <div class="skeleton"></div>
+          </thead>
+          <tbody>
+            @for (p of page.content; track p.policyId) {
+              <tr
+                class="cursor-pointer hover:bg-soft"
+                (click)="router.navigate(['/policies', p.policyId])"
+              >
+                <td>
+                  <a
+                    class="link"
+                    [routerLink]="['/policies', p.policyId]"
+                    (click)="$event.stopPropagation()"
+                    >{{ p.policyNumber }}</a
+                  >
+                </td>
+                <td>{{ p.businessName }}</td>
+                <td>
+                  {{
+                    p.currentAnnualPremium
+                      ? (p.currentAnnualPremium | money: f)
+                      : c.common.unavailable
+                  }}
+                </td>
+                <td>{{ p.coverageStartDate | day: f }}</td>
+                <td>{{ p.coverageEndDate | day: f }}</td>
+                <td>
+                  <span class="chip">{{ c.common.policyStatus[p.status] }}</span>
+                </td>
+                <td>
+                  {{
+                    p.scheduledCancellationDate
+                      ? (p.scheduledCancellationDate | day: f)
+                      : c.common.none
+                  }}
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="text-muted">{{ t.empty }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 text-[13px]">
+        <strong class="mr-auto">{{
+          t.total | fill: { count: page.totalElements | count: f }
+        }}</strong>
+        <button class="btn" [disabled]="!page.page" (click)="load(page.page - 1)">
+          {{ c.common.actions.previous }}
+        </button>
+        @if (page.totalPages) {
+          {{ c.common.pageOf | fill: { page: page.page + 1, pages: page.totalPages } }}
+        }
+        <button
+          class="btn"
+          [disabled]="page.page + 1 >= page.totalPages"
+          (click)="load(page.page + 1)"
+        >
+          {{ c.common.actions.next }}
+        </button>
+      </footer>
+    </section>
+  } @else if (data() === null) {
+    <p role="alert" class="alert flex items-center gap-3">
+      {{ t.unavailable }}
+      <button class="btn px-2.5 py-1" (click)="load()">{{ c.common.actions.retry }}</button>
+    </p>
+  } @else {
+    <div class="skeleton"></div>
+  }
 }

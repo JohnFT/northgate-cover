@@ -2,6 +2,7 @@ import cookieParser from 'cookie-parser';
 import express, { Router, type Request, type Response } from 'express';
 
 import { createAuthModule } from './auth';
+import { createContentModule } from './content';
 import { loadBffConfig, type BffConfig } from './core/config';
 import { swaggerRoutes } from './core/docs';
 import { HttpClient } from './core/http-client';
@@ -13,6 +14,7 @@ import { createPoliciesModule } from './policies';
 import { createQuotesModule } from './quotes';
 import { workspace } from './workspace';
 import type { SsrRequestContext } from '../../app/core/auth/ssr-request-context';
+import type { Locale, PageId } from '@shared/contracts/content.contract';
 
 export { loadBffConfig, type BffConfig };
 
@@ -44,6 +46,10 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
   const quotes = createQuotesModule({ backend });
   const policies = createPoliciesModule({ backend });
   const operations = createOperationsModule({ backend });
+  const content = createContentModule({
+    settings: config.content,
+    userOf: async (req) => (await auth.controller.sessionForRender(req))?.user ?? null,
+  });
   const { csrfProtection, authenticate } = auth.guards;
 
   // /api. Middleware scope: all of /api here; per module at its mount
@@ -51,6 +57,7 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
   const router = Router()
     .use(correlationId, noStore, cookieParser(), csrfProtection, express.json({ limit: '16kb' }))
     .use('/auth', auth.router) // public endpoints; /session authenticates itself
+    .use('/content', content.router) // public: the login pages need their texts
     .use('/quotes', authenticate, quotes.router)
     .use('/policies', authenticate, policies.router)
     .use('/operations', authenticate, operations.router);
@@ -59,7 +66,7 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
     router.use(
       '/docs',
       swaggerRoutes(
-        [auth.openApi, quotes.openApi, policies.openApi, operations.openApi],
+        [auth.openApi, content.openApi, quotes.openApi, policies.openApi, operations.openApi],
         (req, res, next) => {
           auth.controller.ensureCsrfCookie(req, res);
           next();
@@ -74,8 +81,16 @@ export function createBff(config: BffConfig, overrides: { mailer?: Mailer } = {}
     router,
     async pageContext(req) {
       const session = await auth.controller.sessionForRender(req);
-      if (!session) return { user: null };
-      return workspace(req, session, quotes.service, policies.service);
+      const user = session?.user ?? null;
+      const locale = content.localeOf(req);
+      // The page asks for its own content while rendering (TanStack Query)
+      const page = {
+        locale,
+        content: async <P extends PageId>(id: P, requested: Locale) =>
+          content.pageContent(id, requested, user?.permissions ?? []),
+      };
+      if (!session) return { user: null, ...page };
+      return { ...(await workspace(req, session, quotes.service, policies.service)), ...page };
     },
     ensureCsrfCookie: (req, res) => auth.controller.ensureCsrfCookie(req, res),
     close: async () => {

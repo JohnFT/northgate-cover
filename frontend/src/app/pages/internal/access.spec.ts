@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthService } from '../../core/auth/auth.service';
+import { provideTestContent, settle } from '../../core/content/content.testing';
 import { routes } from '../../app.routes';
 
 for (const canAssign of [true, false]) {
@@ -10,6 +11,7 @@ for (const canAssign of [true, false]) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
+        provideTestContent(),
         provideHttpClient(),
         {
           provide: AuthService,
@@ -24,6 +26,7 @@ for (const canAssign of [true, false]) {
     });
     const path = '/admin/users/new';
     const harness = await RouterTestingHarness.create(path);
+    await settle(harness);
     expect(TestBed.inject(Router).url).toBe(canAssign ? path : '/');
     expect(harness.routeNativeElement?.textContent).toContain(
       canAssign ? 'Provisioning summary' : 'Welcome, Test',

@@ -1,11 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideTestContent, settle } from '../../core/content/content.testing';
 import { CreateUser } from './create-user';
 
-it('previews role permissions and restores a customized preset', () => {
-  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+it('previews role permissions and restores a customized preset', async () => {
+  TestBed.configureTestingModule({
+    providers: [provideRouter([]), provideHttpClient(), provideTestContent()],
+  });
   const fixture = TestBed.createComponent(CreateUser);
-  fixture.detectChanges();
+  await settle(fixture);
   const root: HTMLElement = fixture.nativeElement;
   const count = () => root.querySelectorAll('input[type=checkbox]:checked').length;
   expect(count()).toBe(7);

@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
+import { LOCALES, type Locale } from '@shared/contracts/content.contract';
+
 /** Everything the BFF reads from the environment, loaded once at startup. */
 export interface BffConfig {
   readonly server: {
@@ -25,6 +27,12 @@ export interface BffConfig {
      * call (issuing temporary passwords). Unset: forgotten passwords are off.
      */
     readonly serviceKey?: string;
+  };
+  readonly content: {
+    /** BFF_DEFAULT_LOCALE (es, en): language when the browser asks for none we serve. */
+    readonly defaultLocale: Locale;
+    /** BFF_CURRENCY: currency of new quotations; must match the backend market (EUR). */
+    readonly currency: string;
   };
   readonly services: {
     /** Spring backend (BFF_BACKEND_URL), on the private network. */
@@ -64,6 +72,10 @@ export function loadBffConfig(): BffConfig {
       loginRateLimit: { max: 10, windowMs: 60_000 },
       serviceKey: env('BFF_SERVICE_KEY'),
     },
+    content: {
+      defaultLocale: envChoice('BFF_DEFAULT_LOCALE', LOCALES, 'es'),
+      currency: envCurrency('BFF_CURRENCY', 'EUR'),
+    },
     services: {
       northgate: {
         baseUrl: (env('BFF_BACKEND_URL') ?? 'http://127.0.0.1:8080').replace(/\/$/, ''),
@@ -96,6 +108,23 @@ function requiredInProduction(name: string): string | undefined {
 function envBoolean(name: string, fallback: boolean): boolean {
   const value = env(name);
   return value === undefined ? fallback : value.toLowerCase() === 'true';
+}
+
+function envChoice<T extends string>(name: string, choices: readonly T[], fallback: T): T {
+  const value = env(name);
+  if (value === undefined) return fallback;
+  if (!(choices as readonly string[]).includes(value)) {
+    throw new Error(`${name} must be one of ${choices.join(', ')}`);
+  }
+  return value as T;
+}
+
+function envCurrency(name: string, fallback: string): string {
+  const value = env(name) ?? fallback;
+  if (!/^[A-Z]{3}$/.test(value)) {
+    throw new Error(`${name} must be an ISO 4217 code such as EUR`);
+  }
+  return value;
 }
 
 function envList(name: string, fallback: string): string[] {

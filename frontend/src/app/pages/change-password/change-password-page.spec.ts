@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import type { SessionView } from '@shared/contracts/session.contract';
 import { routes } from '../../app.routes';
 import { AuthService } from '../../core/auth/auth.service';
+import { provideTestContent, settle } from '../../core/content/content.testing';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -32,7 +33,12 @@ describe('Change password page', () => {
 
   async function signIn(passwordChangeRequired: boolean) {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTestContent(),
+      ],
     });
     http = TestBed.inject(HttpTestingController);
     const login = TestBed.inject(AuthService).login('ada', 'secret');
@@ -46,6 +52,7 @@ describe('Change password page', () => {
     await signIn(true);
 
     const harness = await RouterTestingHarness.create('/quotes');
+    await settle(harness);
 
     expect(TestBed.inject(Router).url).toBe('/change-password');
     expect(harness.routeNativeElement?.textContent).toContain('Temporary password');
@@ -55,6 +62,7 @@ describe('Change password page', () => {
     await signIn(false);
 
     const harness = await RouterTestingHarness.create('/change-password');
+    await settle(harness);
 
     expect(TestBed.inject(Router).url).toBe('/change-password');
     expect(harness.routeNativeElement?.textContent).toContain('Current password');
@@ -63,6 +71,7 @@ describe('Change password page', () => {
   it('validates, shows backend errors and signs in again after the change', async () => {
     await signIn(true);
     const harness = await RouterTestingHarness.create('/change-password');
+    await settle(harness);
     const page = harness.routeNativeElement!;
     const fill = (field: string, value: string) => {
       const input = page.querySelector<HTMLInputElement>(`[formControlName="${field}"]`)!;
@@ -108,8 +117,7 @@ describe('Change password page', () => {
       .flush(null, { status: 204, statusText: 'No Content' });
     const router = TestBed.inject(Router);
     await vi.waitFor(() => expect(router.url).toBe('/login?passwordChanged=1'), { timeout: 2000 });
-    await harness.fixture.whenStable();
-    harness.detectChanges();
+    await settle(harness);
 
     expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
     expect(harness.routeNativeElement?.textContent).toContain('Your password was changed');

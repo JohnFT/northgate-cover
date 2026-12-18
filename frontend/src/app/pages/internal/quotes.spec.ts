@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { AuthService } from '../../core/auth/auth.service';
+import { provideTestContent, settle } from '../../core/content/content.testing';
 
 for (const path of ['/quotes', '/risk-review']) {
   it('queries and paginates ' + path, async () => {
@@ -13,6 +14,7 @@ for (const path of ['/quotes', '/risk-review']) {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter(routes),
+        provideTestContent(),
         {
           provide: AuthService,
           useValue: {
@@ -26,6 +28,7 @@ for (const path of ['/quotes', '/risk-review']) {
     });
     const http = TestBed.inject(HttpTestingController);
     const harness = await RouterTestingHarness.create(path);
+    await settle(harness);
     const page = harness.routeNativeElement!;
     const request = () => http.expectOne((r) => r.url === '/api/quotes' && r.method === 'GET');
     const first = request();

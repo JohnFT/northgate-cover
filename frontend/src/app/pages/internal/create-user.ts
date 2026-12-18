@@ -1,16 +1,23 @@
 import { Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import type { PageTexts } from '@shared/contracts/content.contract';
+import { FillPipe } from '../../core/content/format.pipes';
+import { injectPageContent } from '../../core/content/page-content';
+
+type Texts = PageTexts<'createUser'>;
+type Permission = keyof Texts['permissions'];
+
 // Mirrors identity/api/models/Role.java until the BFF exposes the role catalog.
-const groups = [
-  { name: 'Quotations', items: ['QUOTE_READ', 'QUOTE_CREATE', 'POLICY_ISSUE'] },
+const GROUPS: readonly { key: keyof Texts['groups']; items: readonly Permission[] }[] = [
+  { key: 'quotes', items: ['QUOTE_READ', 'QUOTE_CREATE', 'POLICY_ISSUE'] },
   {
-    name: 'Policies & financial',
+    key: 'policies',
     items: ['POLICY_READ', 'POLICY_ENDORSE', 'POLICY_CANCEL', 'POLICY_WITHDRAW_CANCELLATION'],
   },
-  { name: 'Risk management', items: ['QUOTE_APPROVE', 'QUOTE_REJECT'] },
+  { key: 'risk', items: ['QUOTE_APPROVE', 'QUOTE_REJECT'] },
   {
-    name: 'Administration',
+    key: 'administration',
     items: [
       'USER_CREATE',
       'USER_READ',
@@ -22,56 +29,50 @@ const groups = [
     ],
   },
   {
-    name: 'Security',
+    key: 'security',
     items: ['CREDENTIALS_CREATE', 'PASSWORD_CHANGE', 'CREDENTIALS_UNLOCK', 'SESSION_REVOKE'],
   },
-  {
-    name: 'Audit & operations',
-    items: ['AUDIT_READ', 'OUTBOX_READ', 'OUTBOX_REPLAY', 'PROJECTION_ADMINISTER'],
-  },
+  { key: 'audit', items: ['AUDIT_READ', 'OUTBOX_READ', 'OUTBOX_REPLAY', 'PROJECTION_ADMINISTER'] },
 ];
-const all = groups.flatMap((g) => g.items);
-const roles = [
+const ALL = GROUPS.flatMap((g) => g.items);
+const ROLES: readonly {
+  key: 'agent' | 'analyst' | 'administrator';
+  permissions: readonly Permission[];
+}[] = [
+  { key: 'agent', permissions: [...GROUPS[0].items, ...GROUPS[1].items] },
   {
-    name: 'Insurance Agent',
-    description: 'Quotations, issuance, endorsements and cancellations.',
-    permissions: [...groups[0].items, ...groups[1].items],
-  },
-  {
-    name: 'Risk Analyst',
-    description: 'Review, approve or reject flagged quotations.',
+    key: 'analyst',
     permissions: ['QUOTE_READ', 'QUOTE_CREATE', 'POLICY_READ', 'QUOTE_APPROVE', 'QUOTE_REJECT'],
   },
-  {
-    name: 'Administrator',
-    description: 'Full platform access, security, audit and operations.',
-    permissions: all,
-  },
+  { key: 'administrator', permissions: ALL },
 ];
+
 @Component({
   selector: 'app-create-user',
-  imports: [RouterLink],
+  imports: [RouterLink, FillPipe],
   templateUrl: './create-user.html',
-  styleUrl: './create-user.scss',
 })
 export class CreateUser {
-  protected readonly groups = groups;
-  protected readonly roles = roles;
-  protected readonly total = all.length;
+  protected readonly content = injectPageContent('createUser', (t) => t.title);
+  protected readonly groups = GROUPS;
+  protected readonly roles = ROLES;
+  protected readonly total = ALL.length;
   protected readonly name = signal('');
   protected readonly invited = signal(false);
-  protected readonly role = signal(roles[0]);
-  protected readonly enabled = signal(new Set(roles[0].permissions));
+  protected readonly role = signal(ROLES[0]);
+  protected readonly enabled = signal(new Set<Permission>(ROLES[0].permissions));
   protected readonly customized = computed(
     () =>
       this.enabled().size !== this.role().permissions.length ||
       this.role().permissions.some((p) => !this.enabled().has(p)),
   );
-  protected select(role: (typeof roles)[number]) {
+
+  protected select(role: (typeof ROLES)[number]) {
     this.role.set(role);
     this.enabled.set(new Set(role.permissions));
   }
-  protected toggle(permission: string) {
+
+  protected toggle(permission: Permission) {
     const next = new Set(this.enabled());
     if (next.has(permission)) next.delete(permission);
     else next.add(permission);

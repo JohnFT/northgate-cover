@@ -1,7 +1,13 @@
 import { provideHttpClient, withFetch, withXsrfConfiguration } from '@angular/common/http';
-import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import {
+  ApplicationConfig,
+  inject,
+  provideAppInitializer,
+  provideBrowserGlobalErrorListeners,
+} from '@angular/core';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query';
 
 import { routes } from './app.routes';
 import { AuthService } from './core/auth/auth.service';
@@ -16,5 +22,8 @@ export const appConfig: ApplicationConfig = {
       withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
     ),
     provideAppInitializer(() => inject(AuthService).initialize()),
+    // One client per injector: each server render gets its own cache, which
+    // the browser receives through TransferState (page content)
+    provideTanStackQuery(() => new QueryClient()),
   ],
 };

@@ -1,4 +1,3 @@
-import { CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -10,25 +9,29 @@ import {
   type QuoteView,
 } from '@shared/contracts/quote.contract';
 import { BUSINESS_TYPES, type Page } from '@shared/contracts/common.contract';
+import { FORMAT_PIPES } from '../../core/content/format.pipes';
+import { injectPageContent } from '../../core/content/page-content';
 import { initialData } from './render-data';
 
 @Component({
   selector: 'app-quotes',
-  imports: [CurrencyPipe, DatePipe, TitleCasePipe, FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, ...FORMAT_PIPES],
   templateUrl: './quotes.html',
-  styleUrl: './quotes.scss',
 })
 export class Quotes {
   private readonly http = inject(HttpClient);
   private readonly destroy = inject(DestroyRef);
   protected readonly review = !!inject(ActivatedRoute).snapshot.data['review'];
+  protected readonly content = injectPageContent('quotes', (t) =>
+    this.review ? t.reviewTitle : t.title,
+  );
   protected readonly statuses = QUOTE_STATUSES;
   protected readonly reviews = QUOTE_REVIEW_STATUSES;
   protected readonly types = BUSINESS_TYPES;
   protected readonly page = signal<Page<QuoteView> | null>(null);
   protected readonly selected = signal<QuoteView | null>(null);
   protected readonly loading = signal(false);
-  protected readonly error = signal('');
+  protected readonly error = signal<'denied' | 'unavailable' | null>(null);
   protected name = '';
   protected status = '';
   protected reviewStatus = '';
@@ -45,7 +48,7 @@ export class Quotes {
     const first = initialData('quotes');
     if (first === undefined) this.load();
     else if (first) this.page.set(first);
-    else this.error.set('Unable to load quotations.');
+    else this.error.set('unavailable');
   }
   protected search() {
     if (this.loading()) return;
@@ -65,7 +68,7 @@ export class Quotes {
     if (this.loading()) return;
     this.loading.set(true);
     this.selected.set(null);
-    this.error.set('');
+    this.error.set(null);
     this.page.set(null);
     const params = {
       ...this.filters,
@@ -83,7 +86,7 @@ export class Quotes {
         },
         error: (err) => {
           this.loading.set(false);
-          this.error.set(err.status === 403 ? 'Access denied.' : 'Unable to load quotations.');
+          this.error.set(err.status === 403 ? 'denied' : 'unavailable');
         },
       });
   }
