@@ -533,10 +533,115 @@ aws iam detach-role-policy --role-name northgate-ec2 \
   --policy-arn arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly
 aws iam delete-role --role-name northgate-ec2
 for r in backend simple-backend frontend; do aws ecr delete-repository --repository-name northgate-$r --force; done
+# only if you did step 15 (continuous deployment):
+aws ssm delete-document --name northgate-update
+aws iam delete-role-policy --role-name northgate-github-deploy --policy-name northgate-deploy
+aws iam delete-role --role-name northgate-github-deploy
 ```
 
 The following month, check under **Billing → Bills** that there are no more
 charges.
+
+## Step 15. Continuous deployment from GitHub (optional)
+
+**What it does:** every merge into `main` runs the tests, builds the images and
+deploys them to this machine by itself
+([.github/workflows/deploy.yml](../../.github/workflows/deploy.yml)). Same
+result as step 12, without your Mac.
+
+```
+merge into main ─► CI (tests + regression) ─► 3 ARM images to ECR ─► SSM: update.sh <commit> ─► check /login
+```
+
+**Why it is safe:**
+- GitHub gets temporary AWS credentials through OIDC, and only for this
+  repository's `main` branch. No access keys are stored in GitHub.
+- Those credentials can push `northgate-*` images and run **one** SSM document,
+  `northgate-update`, on **this** instance. The document only runs
+  `update.sh <tag>`, and the tag must be 7 to 40 hex characters, so no other
+  command can get through.
+- SSH stays closed to the Internet: SSM uses the AWS API, not port 22.
+- Every run is recorded in SSM and CloudTrail.
+
+Run these in the terminal from the previous steps (step 13 recovers the
+variables):
+
+```sh
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+REPO=JohnFT/northgate-cover        # your GitHub owner/repository
+echo "ACCOUNT=$ACCOUNT INSTANCE=$INSTANCE IP=$IP"
+```
+
+**15.1 Let SSM reach the machine.** Adds the AWS-managed SSM policy to the
+machine's role and restarts the agent so it picks it up:
+
+```sh
+aws iam attach-role-policy --role-name northgate-ec2 \
+  --policy-arn arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+ssh -i ~/.ssh/northgate.pem ec2-user@$IP 'sudo systemctl restart amazon-ssm-agent'
+sleep 60
+aws ssm describe-instance-information --query 'InstanceInformationList[].[InstanceId,PingStatus]' --output text
+```
+
+You should see `i-0123456789abcdef0  Online`. If the list is empty, wait a
+minute and repeat the last command.
+
+**15.2 The only command GitHub may run:**
+
+```sh
+aws ssm create-document --name northgate-update --document-type Command \
+  --document-format JSON --content file://deploy/ec2/github/ssm-update-document.json
+```
+
+**15.3 Trust GitHub (once per AWS account):**
+
+```sh
+aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com \
+  --client-id-list sts.amazonaws.com
+```
+
+If it answers *"EntityAlreadyExists"*, it was already there: go on.
+
+**15.4 The role GitHub assumes, with only those permissions:**
+
+```sh
+sed -e "s/ACCOUNT_ID/$ACCOUNT/" -e "s#GITHUB_REPO#$REPO#" \
+  deploy/ec2/github/github-trust-policy.json > /tmp/northgate-trust.json
+sed -e "s/ACCOUNT_ID/$ACCOUNT/g" -e "s/REGION/$AWS_REGION/g" -e "s/INSTANCE_ID/$INSTANCE/" \
+  deploy/ec2/github/github-deploy-policy.json > /tmp/northgate-deploy.json
+aws iam create-role --role-name northgate-github-deploy \
+  --assume-role-policy-document file:///tmp/northgate-trust.json --query Role.Arn --output text
+aws iam put-role-policy --role-name northgate-github-deploy --policy-name northgate-deploy \
+  --policy-document file:///tmp/northgate-deploy.json
+```
+
+`create-role` prints `arn:aws:iam::123456789012:role/northgate-github-deploy`.
+
+**15.5 Tell GitHub where to deploy.** These are identifiers, not secrets:
+
+```sh
+gh variable set AWS_DEPLOY_ROLE_ARN --repo $REPO --body "arn:aws:iam::$ACCOUNT:role/northgate-github-deploy"
+gh variable set AWS_REGION --repo $REPO --body "$AWS_REGION"
+gh variable set EC2_INSTANCE_ID --repo $REPO --body "$INSTANCE"
+gh variable set PUBLIC_URL --repo $REPO --body "http://$IP"
+```
+
+**15.6 Protect `main`** (GitHub → Settings → Branches → Add branch ruleset for
+`main`): require a pull request, and require the CI checks to pass. Then only
+reviewed, green code reaches production.
+
+**15.7 First deploy:** merge a pull request into `main`, or run it by hand:
+`gh workflow run Deploy --repo $REPO --ref main`. Follow it with
+`gh run watch --repo $REPO`. Each deploy is tagged with the full commit id;
+to go back, run step 12's `update.sh` with an older tag.
+
+**If it fails:**
+- *"Not authorized to perform sts:AssumeRoleWithWebIdentity"*: the run is not
+  on `main`, or `REPO` in 15.4 does not match the repository.
+- *"InvalidInstanceId"*: SSM does not see the machine yet. Repeat 15.1.
+- *"AccessDeniedException ... ssm:SendCommand"*: `INSTANCE` was empty in 15.4.
+  Rerun 15.4 with the variable set.
+- The SSM step prints the `update.sh` output, the same as step 10.
 
 ## Files in this folder
 
@@ -548,6 +653,9 @@ charges.
 | `update.sh` | Server | Logs in to ECR, pulls the images and starts or updates |
 | `ec2-trust-policy.json` | Your Mac, step 4 | Lets the EC2 machine use the role |
 | `../aws/push-images.sh` | Your Mac | Builds the images and pushes them to ECR |
+| `github/ssm-update-document.json` | AWS, step 15 | The only command GitHub may run on the machine |
+| `github/github-trust-policy.json` | AWS, step 15 | Lets only this repository's `main` assume the deploy role |
+| `github/github-deploy-policy.json` | AWS, step 15 | Push `northgate-*` images and run that document on this instance |
 
 ## Next step: domain and HTTPS
 
