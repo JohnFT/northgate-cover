@@ -247,9 +247,9 @@ With the preview running:
 - `prueba/tests/e2e/run-in-docker.sh`: Playwright drives a real browser
   through the main flows (quote, risk review, issue, endorse, withdraw the
   endorsement, cancel, withdraw the cancellation, movements) against both
-  backends and at phone size. It checks the amounts, compares screenshots of
-  key panels and runs an axe-core WCAG 2.1 AA scan on each main screen. See
-  [prueba/tests/e2e](prueba/tests/e2e/README.md).
+  backends and at phone size. It checks the amounts and compares screenshots
+  of key panels. `--grep @a11y` runs the axe-core WCAG 2.1 AA scan of every
+  main screen instead. See [prueba/tests/e2e](prueba/tests/e2e/README.md).
 - [Manual test cases](prueba/tests/casos-manuales.md): browser walkthroughs
   with the expected result.
 
@@ -258,15 +258,27 @@ each requirement to the test that proves it.
 
 ### Continuous integration and regression
 
-[.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push to
-`main` or `develop` and on every pull request:
+[.github/workflows/ci.yml](.github/workflows/ci.yml) runs only for what is
+about to reach `main`, to stay within the free Actions minutes: on every pull
+request into `main` (and each push to it), on the deploy after the merge
+([deploy.yml](.github/workflows/deploy.yml) runs it before building) and by
+hand (*Actions → CI → Run workflow*). Pushes to `develop` or feature branches
+do not start it.
 
 1. In parallel: main backend tests, simple backend tests, BFF tests, Angular
    tests and the production build of the frontend.
 2. Regression: when those pass, it starts the whole stack with `./preview.sh`
-   and runs `preview/check.mjs`, `preview/sync-check.mjs` and the Playwright
-   browser tests against it, so a change that breaks the frontend, the BFF, a
-   backend, the sync between them or the look of a key screen fails the build.
+   and runs, as separate steps:
+   - `preview/check.mjs` and `preview/sync-check.mjs`;
+   - the Playwright main flows against both backends and at phone size, with
+     screenshot comparison;
+   - **accessibility**: an axe-core WCAG 2.1 A/AA scan of every main screen
+     (sign-in, dashboard, lists, risk review, markets, users, each wizard
+     step, quotation, policy tabs, endorsement and cancellation forms). A
+     serious or critical violation fails the build.
+
+   A change that breaks the frontend, the BFF, a backend, the sync between
+   them, the look of a key screen or its accessibility fails the build.
    Service logs and the Playwright report are kept when it fails.
 
 ## Main user flows and business rules

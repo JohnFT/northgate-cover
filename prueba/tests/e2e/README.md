@@ -33,11 +33,25 @@ Playwright draws screenshot masks in the wrong place.
 
 ## Accessibility
 
-`expectAccessible` runs [axe-core](https://github.com/dequelabs/axe-core) with
-the WCAG 2.0/2.1 A and AA rules on the sign-in page, the quotation wizard, the
-quotation record, the policy, and the endorsement and cancellation forms. A
-serious or critical violation fails the test and names the rule and the
-elements.
+[`accessibility.spec.ts`](specs/accessibility.spec.ts), tagged `@a11y`, runs
+[axe-core](https://github.com/dequelabs/axe-core) with the WCAG 2.0/2.1 A and
+AA rules on every main screen, on desktop and phone (the simple backend serves
+the same pages, so that project skips it):
+
+- sign-in, dashboard, quotations, policies, risk review, markets, create user,
+  change password;
+- each of the five wizard steps and the quotation record;
+- the policy with each tab (overview, endorsements, movements, history);
+- the endorsement and cancellation forms, filled in, with their calculation.
+
+A serious or critical violation fails the test and names the rule and the
+elements. CI runs it as its own step, *Accessibility (axe-core, WCAG 2.1 AA)*,
+after the flows.
+
+```sh
+prueba/tests/e2e/run-in-docker.sh --grep @a11y          # accessibility only
+prueba/tests/e2e/run-in-docker.sh --grep-invert @a11y   # flows only
+```
 
 ## Screenshots for the documentation
 

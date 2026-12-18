@@ -135,6 +135,7 @@ Browser tests of the main flows, with the preview running (`./preview.sh`):
 ```sh
 prueba/tests/e2e/run-in-docker.sh                     # both backends + phone, same image and fonts as CI
 prueba/tests/e2e/run-in-docker.sh --project simple    # only the simple backend
+prueba/tests/e2e/run-in-docker.sh --grep @a11y        # accessibility scan (axe-core)
 (cd prueba/tests/e2e && npm ci && npx playwright install chromium && npx playwright test)  # on the Mac, no screenshot checks
 ```
 
