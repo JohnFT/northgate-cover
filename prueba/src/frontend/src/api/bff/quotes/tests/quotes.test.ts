@@ -80,6 +80,11 @@ describe('BFF quotes (/api/quotes)', () => {
     await browser.request('GET', '/risk-review');
     expect(backend.requests[1].path).toContain('reviewStatus=PENDING');
     expect(backend.requests[1].path).toContain('status=OPEN');
+    await browser.request('GET', '/risk-review?view=history');
+    expect(decodeURIComponent(backend.requests[2].path)).toContain(
+      'reviewStatus=APPROVED,REJECTED',
+    );
+    expect(backend.requests[2].path).not.toContain('status=');
   });
 
   it('skips SSR quote requests without read permission', async () => {

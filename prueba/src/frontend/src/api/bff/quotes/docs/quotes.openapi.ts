@@ -102,7 +102,13 @@ export const quotesOpenApi: OpenApiModuleDocs = {
         parameters: [
           { name: 'status', in: 'query', schema: status },
           { name: 'readyToIssue', in: 'query', schema: { type: 'boolean' } },
-          { name: 'reviewStatus', in: 'query', schema: reviewStatus },
+          {
+            name: 'reviewStatus',
+            in: 'query',
+            description:
+              'Repeat or comma-separate values. Completed decisions alone sort by reviewedAt descending.',
+            schema: { type: 'array', items: reviewStatus },
+          },
           { name: 'businessType', in: 'query', schema: businessType },
           { name: 'businessIdNumber', in: 'query', schema: { type: 'string' } },
           { name: 'businessName', in: 'query', schema: { type: 'string', maxLength: 255 } },

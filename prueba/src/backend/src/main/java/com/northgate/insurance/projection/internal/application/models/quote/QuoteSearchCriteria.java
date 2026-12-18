@@ -1,12 +1,14 @@
 package com.northgate.insurance.projection.internal.application.models.quote;
 
+import java.util.Set;
+
 /**
  * Optional filters; {@code null} means "any". The status filter is evaluated
  * at the query instant (EXPIRED is derived).
  */
 public record QuoteSearchCriteria(
         QuoteStatus status,
-        QuoteReviewStatus reviewStatus,
+        Set<QuoteReviewStatus> reviewStatuses,
         String businessType,
         String businessNamePrefix,
         String businessIdNumber,
@@ -14,7 +16,7 @@ public record QuoteSearchCriteria(
 
     public QuoteSearchCriteria(QuoteStatus status, QuoteReviewStatus reviewStatus,
             String businessType, String businessNamePrefix) {
-        this(status, reviewStatus, businessType, businessNamePrefix, null, false);
+        this(status, reviewStatus == null ? null : Set.of(reviewStatus), businessType, businessNamePrefix, null, false);
     }
 
     public static QuoteSearchCriteria any() {
@@ -22,9 +24,15 @@ public record QuoteSearchCriteria(
     }
 
     public QuoteSearchCriteria {
+        reviewStatuses = reviewStatuses == null ? Set.of() : Set.copyOf(reviewStatuses);
         businessIdNumber = blankToNull(businessIdNumber);
         businessType = blankToNull(businessType);
         businessNamePrefix = blankToNull(businessNamePrefix);
+    }
+
+    public boolean reviewHistory() {
+        return !reviewStatuses.isEmpty()
+                && Set.of(QuoteReviewStatus.APPROVED, QuoteReviewStatus.REJECTED).containsAll(reviewStatuses);
     }
 
     private static String blankToNull(String value) {

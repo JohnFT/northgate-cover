@@ -1,3 +1,4 @@
+import { reviewFilters } from '@shared/contracts/quote.contract';
 import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import type { WorkspaceData } from '../../app/core/auth/ssr-request-context';
@@ -61,7 +62,10 @@ export async function workspace(
           quotes.search(
             caller,
             path === '/risk-review'
-              ? { status: 'OPEN', reviewStatus: 'PENDING', size: 10 }
+              ? {
+                  ...reviewFilters[req.query['view'] === 'history' ? 'history' : 'pending'],
+                  size: 10,
+                }
               : { ...quoteSearchQuery.parse(req.query), page: 0, size: 10 },
           ),
         ),
@@ -82,7 +86,9 @@ export async function workspace(
           policies.search(caller, { ...policySearchQuery.parse(req.query), page: 0, size: 10 }),
         ),
       };
-    const id = policyIdParam.safeParse(path.match(/^\/policies\/([^/]+)(?:\/(?:endorse|cancel))?$/)?.[1]);
+    const id = policyIdParam.safeParse(
+      path.match(/^\/policies\/([^/]+)(?:\/(?:endorse|cancel))?$/)?.[1],
+    );
     if (id.success)
       return { user, policy: await optional(() => policies.findById(caller, id.data, {})) };
   }

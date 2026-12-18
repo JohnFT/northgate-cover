@@ -81,6 +81,16 @@ describe('quote validators', () => {
     expect(parse(quoteSearchQuery, {})).toEqual({});
   });
 
+  it('validates each repeated or comma-separated review status', () => {
+    const statuses = ['APPROVED', 'REJECTED'];
+    for (const reviewStatus of [statuses, statuses.join(',')]) {
+      expect(parse(quoteSearchQuery, { reviewStatus })).toEqual({ reviewStatus: statuses });
+    }
+    expect(rejected(() => parse(quoteSearchQuery, { reviewStatus: 'APPROVED,UNKNOWN' }))).toContain(
+      'reviewStatus',
+    );
+  });
+
   it('rejects repeated, out-of-range or non-integer query parameters', () => {
     expect(rejected(() => parse(quoteSearchQuery, { status: ['OPEN', 'ISSUED'] }))).toContain(
       'must not be repeated',

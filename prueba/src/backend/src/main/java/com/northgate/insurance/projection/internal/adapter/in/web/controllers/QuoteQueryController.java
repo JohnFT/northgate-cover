@@ -1,6 +1,10 @@
 package com.northgate.insurance.projection.internal.adapter.in.web.controllers;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 import org.springframework.http.MediaType;
@@ -71,8 +75,8 @@ public class QuoteQueryController {
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
     public PageResponse<QuoteViewResponse> search(
             @Parameter(description = "OPEN, ISSUED or EXPIRED") @RequestParam(required = false) String status,
-            @Parameter(description = "NOT_REQUIRED, PENDING, APPROVED or REJECTED")
-            @RequestParam(required = false) String reviewStatus,
+            @Parameter(description = "NOT_REQUIRED, PENDING, APPROVED or REJECTED. Repeat or comma-separate values. APPROVED/REJECTED alone sort by reviewedAt DESC, quoteId DESC.")
+            @RequestParam(required = false) List<String> reviewStatus,
             @Parameter(description = "Only open quotes eligible for issuance today")
             @RequestParam(required = false) Boolean readyToIssue,
             @Parameter(description = "OFFICE, RETAIL_SHOP, RESTAURANT or WORKSHOP")
@@ -89,7 +93,11 @@ public class QuoteQueryController {
 
         var criteria = new QuoteSearchCriteria(
                 QueryParameters.enumValue("status", status, QuoteStatus.class),
-                QueryParameters.enumValue("reviewStatus", reviewStatus, QuoteReviewStatus.class),
+                reviewStatus == null ? null : reviewStatus.stream()
+                        .flatMap(value -> Arrays.stream(value.split(",")))
+                        .map(value -> QueryParameters.enumValue("reviewStatus", value, QuoteReviewStatus.class))
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toSet()),
                 QueryParameters.text("businessType", businessType),
                 QueryParameters.text("businessName", businessName),
                 QueryParameters.text("businessIdNumber", businessIdNumber),

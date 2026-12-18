@@ -186,9 +186,9 @@ public class QuoteReadModelRepositoryAdapter
             parameters.addValue("today", now.atZone(java.time.ZoneOffset.UTC).toLocalDate());
         }
 
-        if (criteria.reviewStatus() != null) {
-            where.append(" AND review_status = :reviewStatus");
-            parameters.addValue("reviewStatus", criteria.reviewStatus().name());
+        if (!criteria.reviewStatuses().isEmpty()) {
+            where.append(" AND review_status IN (:reviewStatus)");
+            parameters.addValue("reviewStatus", criteria.reviewStatuses().stream().map(Enum::name).toList());
         }
 
         if (criteria.businessType() != null) {
@@ -212,7 +212,8 @@ public class QuoteReadModelRepositoryAdapter
 
         var content = namedJdbcTemplate.query(
                 "SELECT " + COLUMNS + " FROM read_model.quote_summary" + where
-                        + " ORDER BY created_at DESC, quote_id DESC LIMIT :limit OFFSET :offset",
+                        + (criteria.reviewHistory() ? " ORDER BY reviewed_at DESC" : " ORDER BY created_at DESC")
+                        + ", quote_id DESC LIMIT :limit OFFSET :offset",
                 parameters,
                 QuoteSummaryEntityMapper.ROW_MAPPER)
                 .stream()

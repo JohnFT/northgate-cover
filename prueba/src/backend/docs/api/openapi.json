@@ -1244,12 +1244,15 @@
             }
           },
           {
-            "description" : "NOT_REQUIRED, PENDING, APPROVED or REJECTED",
+            "description" : "NOT_REQUIRED, PENDING, APPROVED or REJECTED. Repeat or comma-separate values. APPROVED/REJECTED alone sort by reviewedAt DESC, quoteId DESC.",
             "in" : "query",
             "name" : "reviewStatus",
             "required" : false,
             "schema" : {
-              "type" : "string"
+              "items" : {
+                "type" : "string"
+              },
+              "type" : "array"
             }
           },
           {
