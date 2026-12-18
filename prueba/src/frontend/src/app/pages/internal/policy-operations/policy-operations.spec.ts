@@ -408,6 +408,8 @@ it('explains a zero adjustment when both annual premiums reach the minimum', asy
     },
 
     currency: 'EUR',
+    effectiveDate: '2026-04-01',
+    termEnd: '2027-02-18',
     termDays: 365,
     remainingDays: 324,
     currentInsuredValue: 45000,
@@ -424,7 +426,8 @@ it('explains a zero adjustment when both annual premiums reach the minimum', asy
     '55.50',
     '24.00',
     '2.10 ‰',
-    '324 / 365 days',
+    '324 remaining days (',
+    '/ 365 days in the term',
   ])
     expect(page.textContent).toContain(fragment);
 });

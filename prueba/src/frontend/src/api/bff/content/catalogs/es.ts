@@ -542,6 +542,8 @@ export const es: Catalog = {
         newPremium: 'Nueva prima anual',
         remaining: 'Plazo restante',
         days: '{n} días',
+        remainingSpan: '{n} días restantes (del {from} al {to})',
+        termSpan: '{n} días del periodo',
         net: 'Ajuste neto de prima',
         prorated: 'Prorrateado por la cobertura restante.',
         confirm: 'Confirmar endoso',
