@@ -2,7 +2,13 @@
 @let t = c.texts;
 @let f = c.format;
 @let data = items();
-<div class="overflow-auto">
+<!-- Scrolls sideways on narrow screens: focusable so keyboard users can scroll it (WCAG 2.1.1). -->
+<div
+  class="overflow-auto"
+  tabindex="0"
+  role="region"
+  [attr.aria-label]="store.review ? t.reviewHeading : t.heading"
+>
   <table class="data-table">
     <thead
       app-table-header
