@@ -129,6 +129,13 @@ Each one runs on its own (Docker needed for Testcontainers; with Colima see the
 (cd prueba/src/frontend && npm run test:bff && npm test)
 ```
 
+Browser tests of the main flows, with the preview running (`./preview.sh`):
+
+```sh
+prueba/tests/e2e/run-in-docker.sh           # same image and fonts as CI
+(cd prueba/tests/e2e && npm ci && npx playwright install chromium && npx playwright test)  # on the Mac, no screenshot checks
+```
+
 ## 4. Using Swagger
 
 ### Main backend — `:8080/swagger-ui.html`
