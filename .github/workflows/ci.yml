@@ -1,12 +1,13 @@
 # Continuous integration and regression tests.
 # Runs every test suite in parallel, then starts the whole stack in Docker
 # (./preview.sh) and runs the end-to-end checks against it.
+# Only for what is about to reach main, to save Actions minutes: pull requests
+# into main, the deploy on merge (deploy.yml reuses this file) and manual runs.
 name: CI
 
 on:
-  push:
-    branches: [main, develop]
   pull_request:
+    branches: [main]
   workflow_dispatch:
   workflow_call: # reused by deploy.yml before deploying
 
@@ -91,13 +92,20 @@ jobs:
         with:
           node-version: "24"
       - name: Start the stack (both backends, BFF, PostgreSQL, RabbitMQ, Redis, Mailpit)
+        id: stack
         run: ./preview.sh
       - name: Sign-in, queries, server-rendered pages, sign-out
         run: node preview/check.mjs
       - name: Two-way sync between the backends
         run: node preview/sync-check.mjs
       - name: Main user flows in the browser (Playwright, with screenshots)
-        run: prueba/tests/e2e/run-in-docker.sh
+        run: prueba/tests/e2e/run-in-docker.sh --grep-invert @a11y
+        env:
+          CI: "true"
+      - name: Accessibility (axe-core, WCAG 2.1 AA)
+        # Also when a flow failed: the two results are independent.
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: prueba/tests/e2e/run-in-docker.sh --grep @a11y --reporter=list --output test-results/a11y
         env:
           CI: "true"
       - name: Playwright report

@@ -23,10 +23,14 @@
         <div
           class="grid grid-cols-[auto_1fr] items-center gap-x-4 py-2 sm:grid-cols-[auto_2fr_3fr]"
         >
-          <span class="row-span-2 rounded-full bg-soft p-2 sm:row-span-1"
-            ><app-path-icon [path]="row[0]"
-          /></span>
-          <dt class="text-muted">{{ row[1] }}</dt>
+          <!-- The icon sits inside the term (only <dt>/<dd> may be in a <dl> group);
+               display: contents keeps both as cells of the grid. -->
+          <dt class="contents">
+            <span class="row-span-2 rounded-full bg-soft p-2 sm:row-span-1" aria-hidden="true"
+              ><app-path-icon [path]="row[0]"
+            /></span>
+            <span class="text-muted">{{ row[1] }}</span>
+          </dt>
           <dd class="font-semibold">{{ row[2] }}</dd>
         </div>
       }

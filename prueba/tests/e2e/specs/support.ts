@@ -67,38 +67,44 @@ export function volatile(page: Page): Locator[] {
   ];
 }
 
-/** Creates a quotation through the five-step wizard and returns to its detail page. */
+/** The five steps of the quotation wizard, for createQuoteInWizard's onStep. */
+export type WizardStep = 'business' | 'coverage' | 'simulation' | 'review' | 'result';
+
+/**
+ * Creates a quotation through the five-step wizard. onStep runs as each step
+ * appears (before it is filled), for screenshots or checks.
+ */
 export async function createQuoteInWizard(
   page: Page,
   quote: { name: string; type: 'Office' | 'Retail shop' | 'Restaurant' | 'Workshop'; insuredValue: number },
-  onReview?: () => Promise<void>,
+  onStep: (step: WizardStep) => Promise<void> = async () => {},
 ): Promise<void> {
   await page.goto('/quotes/new');
   await expect(page.getByRole('heading', { name: 'Business information' })).toBeVisible();
   await page.waitForTimeout(1000); // let the server-rendered page hydrate
-  await expectAccessible(page, 'new quotation wizard');
+  await onStep('business');
   await page.getByRole('textbox', { name: 'Business name' }).fill(quote.name);
   await page.getByRole('textbox', { name: /Identification number/ }).fill(`E2E${runId()}`);
   await page.getByRole('radio', { name: new RegExp(`^${quote.type}`) }).check();
   await page.getByRole('button', { name: 'Continue' }).click();
 
   await expect(page.getByRole('heading', { name: 'Coverage information' })).toBeVisible();
-  // Regression: nothing may cover the empty date's "dd/mm/yyyy" text.
-  const startField = page.locator('label').filter({ has: page.getByRole('textbox', { name: /Coverage start date/ }) });
-  await expect.soft(startField).toHaveScreenshot('start-date-field.png', { timeout: 10_000 });
+  await onStep('coverage');
   await page.getByRole('textbox', { name: /Insured value/ }).pressSequentially(String(quote.insuredValue));
   await page.getByRole('textbox', { name: /Coverage start date/ }).fill(day(0));
   await page.getByRole('button', { name: 'Continue' }).click();
 
   await expect(page.getByRole('heading', { name: 'Simulation & comparison' })).toBeVisible();
+  await onStep('simulation');
   await page.getByRole('button', { name: 'Continue to review' }).click();
 
   await expect(page.getByRole('heading', { name: 'Review your quotation' })).toBeVisible();
   await page.getByRole('textbox', { name: /Reason \/ note/ }).fill('E2E test quotation');
-  if (onReview) await onReview();
+  await onStep('review');
   await page.getByRole('button', { name: 'Create quotation' }).click();
 
   await expect(page.getByText('The quotation has been successfully created.')).toBeVisible();
+  await onStep('result');
 }
 
 /**

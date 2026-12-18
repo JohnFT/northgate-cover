@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { baseUrl, createQuoteInWizard, expectAccessible, day, euros, prorated, runId, signIn, volatile } from './support';
+import { baseUrl, createQuoteInWizard, day, euros, prorated, runId, signIn, volatile } from './support';
 
 // The main user flows of the exercise, in the browser, in order:
 // sign-in → quote → issue → endorse → withdraw endorsement → cancel →
@@ -22,7 +22,6 @@ test('sign-in page', async () => {
   await page.context().addCookies([{ name: 'ng-locale', value: 'en', url: baseUrl() }]);
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
-  await expectAccessible(page, 'sign-in');
   await expect.soft(page).toHaveScreenshot('login.png', { fullPage: true });
 
   await page.getByRole('textbox', { name: 'Username or work email' }).fill('admin');
@@ -34,16 +33,22 @@ test('sign-in page', async () => {
 });
 
 test('R01 + R03: quote a restaurant and issue the policy', async () => {
-  await createQuoteInWizard(page, { name: `E2E Café ${runId()}`, type: 'Restaurant', insuredValue: 100000 }, async () => {
-    const review = page.getByRole('group').filter({ has: page.getByRole('heading', { name: 'Review your quotation' }) });
-    await expect.soft(review).toHaveScreenshot('quote-review.png', { mask: volatile(page), timeout: 10_000 });
+  await createQuoteInWizard(page, { name: `E2E Café ${runId()}`, type: 'Restaurant', insuredValue: 100000 }, async (step) => {
+    if (step === 'coverage') {
+      // Regression: nothing may cover the empty date's "dd/mm/yyyy" text.
+      const startField = page.locator('label').filter({ has: page.getByRole('textbox', { name: /Coverage start date/ }) });
+      await expect.soft(startField).toHaveScreenshot('start-date-field.png', { timeout: 10_000 });
+    }
+    if (step === 'review') {
+      const review = page.getByRole('group').filter({ has: page.getByRole('heading', { name: 'Review your quotation' }) });
+      await expect.soft(review).toHaveScreenshot('quote-review.png', { mask: volatile(page), timeout: 10_000 });
+    }
   });
   await expect(page.getByText('€340.00').first()).toBeVisible(); // R01.1: 100,000 × 3.40‰
   await page.getByRole('link', { name: 'View quotation' }).click();
   await expect(page).toHaveURL(/\/quotes\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { name: `E2E Café ${runId()}` })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Ready to issue').first()).toBeVisible();
-  await expectAccessible(page, 'quotation record');
   await page.getByRole('textbox', { name: /^Reason/ }).fill('Customer accepted the quote');
   await page.getByRole('button', { name: 'Issue policy' }).click();
 
@@ -52,7 +57,6 @@ test('R01 + R03: quote a restaurant and issue the policy', async () => {
   await row.getByRole('link', { name: /POL-/ }).click();
   await expect(page.getByRole('heading', { name: `E2E Café ${runId()}` })).toBeVisible();
   policyUrl = page.url();
-  await expectAccessible(page, 'policy');
   // Tab labels stay whole on a phone (the bar scrolls instead of breaking words).
   const tabs = page.locator('div').filter({ has: page.getByRole('button', { name: 'Movements' }) }).filter({ has: page.getByRole('button', { name: 'History' }) }).last();
   await expect.soft(tabs).toHaveScreenshot('policy-tabs.png', { timeout: 10_000 });
@@ -70,7 +74,6 @@ test('R04: endorse the insured value, with the backend simulation', async () => 
   // Every amount comes from POST /policies/{id}/endorsements/simulation.
   await expect(page.getByText('€150,000.00 × 3.40 ‰ = €510.00')).toBeVisible();
   await expect(page.getByText(`+${euros(endorsementImpact)}`)).toBeVisible();
-  await expectAccessible(page, 'create endorsement');
   const calculation = page.locator('section, div').filter({ has: page.getByRole('heading', { name: 'How it is calculated' }) }).last();
   await expect.soft(calculation).toHaveScreenshot('endorsement-calculation.png', { mask: volatile(page), timeout: 10_000 });
 
@@ -118,7 +121,6 @@ test('R05: schedule a cancellation with a prorated refund', async () => {
 
   const refund = prorated(340, 0, 60); // back to €340 after the withdrawn endorsement
   await expect(page.getByText(new RegExp(`Annual premium €340\\.00 × \\d+ / \\d+ = ${euros(refund)}`))).toBeVisible();
-  await expectAccessible(page, 'schedule cancellation');
   const estimate = page.locator('section, div').filter({ has: page.getByRole('heading', { name: 'Estimated refund', level: 2 }) }).last();
   await expect.soft(estimate).toHaveScreenshot('cancellation-estimate.png', { mask: volatile(page), timeout: 10_000 });
 
