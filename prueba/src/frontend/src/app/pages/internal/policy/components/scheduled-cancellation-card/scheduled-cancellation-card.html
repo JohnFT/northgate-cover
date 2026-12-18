@@ -1,0 +1,55 @@
+@let c = content();
+@let t = c.texts;
+@let w = t.wizard;
+@let x = t.detail;
+@let u = t.screen;
+@let o = t.operations;
+@let can = c.permissions;
+@let f = c.format;
+@let d = details();
+@let s = d.summary;
+@let latest = d.versions[d.versions.length - 1];
+@let name = s.businessName;
+@let date = s.scheduledCancellationDate | day: f;
+@let id = s.policyId;
+<div class="grid gap-4 xl:grid-cols-2">
+  <summary-card
+    [heading]="x.policyOverview"
+    [rows]="[
+      [t.quote.insuredValue, s.currentInsuredValue ?? latest?.insuredValue | money: f],
+      [t.policy.annualPremium, s.currentAnnualPremium ?? latest?.annualPremium | money: f],
+      [u.cover, (s.coverageStartDate | day: f) + ' – ' + (s.coverageEndDate | day: f)],
+    ]"
+  />
+  <summary-card
+    [heading]="u.scheduled"
+    [hint]="u.scheduledHint | fill: { name: name }"
+    [rows]="[
+      [o.effectiveDate, date],
+      [u.refund, refund() ? (refund() | money: f) : '—'],
+    ]"
+  >
+    @if (can.withdrawCancellation) {
+      <a class="btn btn-primary w-full mt-2" [routerLink]="['/policies', id, 'withdraw']">{{
+        u.withdraw
+      }}</a>
+    }
+    <info-note>{{ u.limit | fill: { date: date } }} </info-note></summary-card
+  >
+</div>
+<div class="lg:row-span-2">
+  <summary-card
+    [heading]="x.policyInformation"
+    [rows]="[
+      [u.insured, name],
+      [u.product, u.property],
+      [u.term, u.annual],
+      [w.currency, s.currency],
+    ]"
+  />
+  <summary-card class="mt-5" [heading]="x.versions" [hint]="x.versionsHint"
+    ><button class="btn border-ink w-full" (click)="history.emit()">
+      {{ u.versions }}
+    </button></summary-card
+  >
+</div>

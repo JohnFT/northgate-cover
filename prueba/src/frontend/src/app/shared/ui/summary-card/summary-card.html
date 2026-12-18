@@ -1,0 +1,14 @@
+<h2 class="text-2xl font-bold tracking-tight">{{ heading() }}</h2>
+@if (hint()) {
+  <p class="mt-1 mb-3">{{ hint() }}</p>
+}
+<ng-content select="[top]" />
+<dl class="divide-y divide-line mt-2">
+  @for (row of rows(); track $index) {
+    <div class="flex justify-between gap-4 py-2.5">
+      <dt [class.font-bold]="left()">{{ row[0] }}</dt>
+      <dd class="text-right max-w-[65%]" [class.font-bold]="!left()">{{ row[1] }}</dd>
+    </div>
+  }
+</dl>
+<ng-content />

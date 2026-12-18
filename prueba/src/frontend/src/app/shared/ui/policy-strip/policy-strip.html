@@ -1,0 +1,13 @@
+@let s = policy(); @let u = labels();
+<div class="card flex flex-wrap items-center gap-6 p-4 mb-5">
+  <strong class="text-xl border-r border-line pr-6">NorthGate Cover</strong>
+  <div class="grow">
+    {{ u.policy }}<b class="block text-base">{{ s.policyNumber }}</b>
+  </div>
+  <div class="grow">
+    {{ u.insured }}<b class="block text-base">{{ s.businessName }}</b>
+  </div>
+  @if (status()) {
+    <div>{{ u.status }}<br /><status-chip [label]="s.status" /></div>
+  }
+</div>

@@ -1,0 +1,57 @@
+@let c = content();
+@let t = c.texts;
+@let u = t.screen;
+@let o = t.operations;
+@let f = c.format;
+@let d = details();
+@let s = d.summary;
+@let name = s.businessName;
+@if (cmd().done(); as accepted) {
+  @let r = accepted.result;
+  @let fresh = cmd().refreshed();
+  <page-header [title]="u.withdrawn" [lead]="u.withdrawnLead | fill: { name: name }" />
+  <result-banner [heading]="u.withdrawn" [message]="u.activeLead | fill: { name: name }" />
+  <div class="grid gap-5 lg:grid-cols-[3fr_2fr]">
+    @if ('reversalAmount' in r) {
+      <summary-card
+        [heading]="u.withdrawSummary"
+        [hint]="u.withdrawSummaryHint"
+        [left]="true"
+        [rows]="[
+          [u.policy, s.policyNumber],
+          [u.previousStatus, u.scheduled],
+          [u.newStatus, c.common.policyStatus.ACTIVE],
+          [u.originalDate, r.cancellationEffectiveDate | day: f],
+        ]"
+      />
+      <summary-card
+        [heading]="u.restored"
+        [hint]="u.restoredHint"
+        [rows]="[
+          [u.end, s.coverageEndDate | day: f],
+          [u.reversal, u.recorded],
+        ]"
+      />
+    }
+  </div>
+  <footer class="flex flex-wrap justify-end gap-4 mt-8 border-t border-line pt-6">
+    @if (!fresh) {
+      <button disabled class="btn">{{ o.updating }}</button>
+      @if (!cmd().syncing()) {
+        <button class="btn" (click)="retry.emit(r.aggregateVersion)">
+          {{ c.common.actions.retry }}
+        </button>
+      }
+    } @else {
+      <a
+        class="btn border-ink px-6 py-3"
+        [routerLink]="['/policies', s.policyId]"
+        fragment="movements"
+        >{{ o.viewMovements }}</a
+      >
+      <a class="btn btn-primary px-6 py-3" [routerLink]="['/policies', s.policyId]">{{
+        u.backPolicy
+      }}</a>
+    }
+  </footer>
+}

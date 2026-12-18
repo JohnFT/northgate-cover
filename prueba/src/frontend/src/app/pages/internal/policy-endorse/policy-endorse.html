@@ -1,0 +1,120 @@
+@if (content(); as c) {
+  @let t = c.texts;
+
+  @let f = c.format;
+  <div class="mx-auto max-w-[1320px] [overflow-wrap:anywhere]">
+    @let u = t.screen;
+    <a class="link" [routerLink]="['/policies', store.id]">← {{ t.headings.policy }}</a>
+    <app-policy-load-status [content]="c" />
+    @if (store.details(); as d) {
+      @let s = d.summary;
+      @let o = t.operations;
+      @let name = s.businessName;
+
+      @let p = cmd.preview();
+      @let failed = cmd.previewError();
+      @if (!cmd.done()) {
+        <page-header
+          [title]="failed ? u.failure : u.endorse"
+          [lead]="(failed ? u.errorLead : u.endorseLead) | fill: { name: name }"
+        />
+        @if (failed) {
+          <policy-strip [policy]="s" [labels]="u" />
+        }
+      }
+      @if (cmd.done()) {
+        <app-endorse-result [content]="c" [details]="d" [cmd]="cmd" (retry)="cmd.refresh($event)" />
+      } @else if (!cmd.allowed()) {
+        <p class="alert">{{ o.closed }}</p>
+      } @else {
+        <form data-testid="policy-operations" (ngSubmit)="cmd.submit()" class="mb-6">
+          <div class="grid gap-5 lg:grid-cols-12">
+            <fieldset
+              class="card grid gap-5 p-5 sm:p-6 lg:col-span-7"
+              [disabled]="cmd.busy() || cmd.syncing()"
+            >
+              <div>
+                <h2 class="text-2xl font-bold tracking-tight">
+                  {{ u.endorseInfo }}
+                </h2>
+                <p class="mt-1 text-muted">
+                  {{ u.endorseHint }}
+                </p>
+              </div>
+              <label class="field text-base font-semibold"
+                >{{ o.insuredValue | fill: { currency: s.currency } }}
+                <input
+                  class="input py-2.5 text-lg"
+                  type="text"
+                  inputmode="decimal"
+                  [appCurrency]="s.currency"
+                  [locale]="f.locale"
+                  min="0.01"
+                  step="0.01"
+                  name="insuredValue"
+                  required
+                  [(ngModel)]="cmd.insuredValue"
+                  (ngModelChange)="cmd.simulate()"
+                />
+                <span class="text-sm font-normal text-muted">{{
+                  u.currentValue
+                    | fill
+                      : {
+                          amount:
+                            ((p && 'currentInsuredValue' in p
+                              ? { amount: p.currentInsuredValue, currency: p.currency }
+                              : s.currentInsuredValue
+                            ) | money: f),
+                        }
+                }}</span></label
+              >
+              <label class="field text-base font-semibold"
+                >{{ o.effectiveDate }}
+                <input
+                  class="input py-2.5 text-lg"
+                  type="date"
+                  required
+                  name="effectiveDate"
+                  [min]="cmd.minDate()"
+                  [max]="s.coverageEndDate"
+                  [(ngModel)]="cmd.effectiveDate"
+                  (ngModelChange)="cmd.simulate()"
+                />
+              </label>
+              <reason-select
+                [label]="t.form.reason"
+                [other]="u.other"
+                [choices]="[u.expand, u.reduce, u.correct, u.client]"
+                (changed)="cmd.reason = $event"
+              />
+            </fieldset>
+            <app-endorse-simulation-panel
+              [content]="c"
+              [preview]="cmd.preview()"
+              [calculating]="cmd.calculating()"
+              [previewError]="cmd.previewError()"
+              (retry)="cmd.simulate()"
+            />
+          </div>
+          @if (cmd.error(); as message) {
+            <p role="alert" class="alert mt-4">{{ message }}</p>
+          }
+          <footer class="mt-5 flex flex-wrap justify-end gap-4 border-t border-line pt-5">
+            <a
+              class="btn border-ink px-6 py-3 text-base"
+              [routerLink]="['/policies', s.policyId]"
+              >{{ u.abort }}</a
+            >
+            <button
+              class="btn btn-primary px-6 py-3 text-base"
+              type="submit"
+              [disabled]="cmd.busy() || cmd.syncing() || !p"
+            >
+              {{ u.confirm }}
+            </button>
+          </footer>
+        </form>
+      }
+    }
+  </div>
+}

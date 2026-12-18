@@ -1,6 +1,6 @@
 @if (content(); as c) {
   @let t = c.texts;
-  @let w = t.wizard;
+
   @let x = t.detail;
   @let can = c.permissions;
   @let f = c.format;
@@ -55,235 +55,87 @@
       }
     </div>
   </ng-template>
-
   <div class="mx-auto max-w-[1320px] [overflow-wrap:anywhere]">
     @let u = t.screen;
-    @if (operation) {
-      <a class="link" [routerLink]="['/policies', id]">← {{ t.headings.policy }}</a>
+    @if (store.details()?.summary?.status === 'CANCELLATION_SCHEDULED') {
+      <a class="link" routerLink="/policies">← {{ t.headings.policy }}</a>
     } @else {
       <a class="link" routerLink="/">{{ t.back }}</a>
     }
-    @if (loading()) {
-      <h1 class="mt-2 text-3xl font-bold tracking-tight">{{ t.headings.policy }}</h1>
-      <div class="skeleton mt-6"></div>
-    } @else if (failed()) {
-      <h1 class="mt-2 text-3xl font-bold tracking-tight">{{ t.headings.policy }}</h1>
-      <p role="alert" class="alert mt-6 flex items-center gap-3">
-        {{ t.failed }}
-        <button class="btn px-2.5 py-1" (click)="load()">{{ c.common.actions.retry }}</button>
-      </p>
-    } @else {
-      @if (details(); as d) {
-        @let s = d.summary;
-        <!-- Before the start date no version is in force yet: show the latest one -->
-        @let latest = d.versions[d.versions.length - 1];
+    <app-policy-load-status [content]="c" />
+    @if (store.details(); as d) {
+      @let s = d.summary;
 
-        @if (operation) {
-          <app-policy-operations [operation]="operation" [details]="d" [content]="c" />
-        } @else {
-          @let scheduled =
-            s.status === 'CANCELLATION_SCHEDULED' && d.latestCancellation?.status === 'SCHEDULED';
-          <header class="mt-3 mb-8 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h1 class="text-3xl font-bold tracking-tight">{{ s.businessName }}</h1>
-              <p class="mt-2 text-base text-muted">
-                {{ x.policySubtitle | fill: { number: s.policyNumber } }} ·
-                {{ c.common.businessType[s.businessType] }}
-                <span
-                  class="chip ml-2 data-[state=ACTIVE]:bg-green-50 data-[state=ACTIVE]:text-green-800"
-                  [attr.data-state]="s.status"
-                  >{{ c.common.policyStatus[s.status] }}</span
-                >
-              </p>
-            </div>
-            <div class="flex flex-wrap gap-3">
-              @if (s.status === 'ACTIVE' && !s.scheduledCancellationDate) {
-                @if (can.endorsePolicy) {
-                  <a
-                    class="btn btn-primary px-5 py-3"
-                    [routerLink]="['/policies', s.policyId, 'endorse']"
-                    ><ng-container
-                      [ngTemplateOutlet]="icon"
-                      [ngTemplateOutletContext]="{ $implicit: icons.plus }"
-                    />{{ u.endorse }}</a
-                  >
-                }
-                @if (can.cancelPolicy) {
-                  <a
-                    class="btn border-ink px-5 py-3"
-                    [routerLink]="['/policies', s.policyId, 'cancel']"
-                    ><ng-container
-                      [ngTemplateOutlet]="icon"
-                      [ngTemplateOutletContext]="{ $implicit: icons.reset }"
-                    />{{ u.cancelPolicy }}</a
-                  >
-                }
-              } @else if (scheduled && can.withdrawCancellation) {
-                <button class="btn" (click)="withdraw = !withdraw">
-                  {{ t.operations.tabs.withdraw }}
-                </button>
-              }
-            </div>
-          </header>
-          @if (scheduled) {
-            <p class="mb-4 rounded-lg bg-soft p-4">
-              {{ t.operations.scheduled | fill: { date: (s.scheduledCancellationDate | day: f) } }}
-              @if (refund(); as amount) {
-                {{ t.operations.refund }} · <strong>{{ amount | money: f }}</strong>
-              } @else if (refundFailed()) {
-                <span role="alert">{{ t.operations.movements.failed }}</span>
-                <button class="btn" (click)="loadRefund(d.latestCancellation!.cancellationId)">
-                  {{ c.common.actions.retry }}
-                </button>
-              } @else {
-                {{ u.loading }}
-              }
+      @let name = s.businessName;
+      @let date = s.scheduledCancellationDate | day: f;
+
+      @let scheduled =
+        s.status === 'CANCELLATION_SCHEDULED' && d.latestCancellation?.status === 'SCHEDULED';
+      @if (scheduled) {
+        <page-header
+          [title]="u.scheduled"
+          [lead]="u.scheduledLead | fill: { name: name, date: date }"
+        />
+        <policy-strip [policy]="s" [labels]="u" />
+      } @else {
+        <header class="mt-3 mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 class="text-3xl font-bold tracking-tight">{{ s.businessName }}</h1>
+            <p class="mt-2 text-base text-muted">
+              {{ x.policySubtitle | fill: { number: s.policyNumber } }} ·
+              {{ c.common.businessType[s.businessType] }}
+              <span
+                class="chip ml-2 data-[state=ACTIVE]:bg-green-50 data-[state=ACTIVE]:text-green-800"
+                [attr.data-state]="s.status"
+                >{{ c.common.policyStatus[s.status] }}</span
+              >
             </p>
-          }
-          @if (withdraw && can.withdrawCancellation && (scheduled || refund())) {
-            <app-policy-operations
-              operation="withdraw"
-              [details]="d"
-              [content]="c"
-              [refund]="refund()"
-              (updated)="details.set($event)"
-            />
-          }
-          <div class="grid gap-5 lg:grid-cols-[minmax(0,1.75fr)_minmax(345px,1fr)]">
-            <section class="card grid gap-5 p-5">
-              <div>
-                <h2 class="text-xl font-semibold tracking-tight">{{ x.policyOverview }}</h2>
-                <p class="text-muted">{{ u.overviewHint }}</p>
-              </div>
-              <ng-container
-                [ngTemplateOutlet]="tiles"
-                [ngTemplateOutletContext]="{
-                  $implicit: [
-                    [
-                      icons.shield,
-                      t.quote.insuredValue,
-                      s.currentInsuredValue ?? latest?.insuredValue | money: f,
-                    ],
-                    [
-                      icons.coins,
-                      t.policy.annualPremium,
-                      s.currentAnnualPremium ?? latest?.annualPremium | money: f,
-                    ],
-                    [icons.calendar, t.quote.start, s.coverageStartDate | day: f],
-                    [icons.calendar, w.end, s.coverageEndDate | day: f],
-                  ],
-                }"
-              />
-            </section>
-            <section class="card p-5">
-              <h2 class="text-xl font-semibold tracking-tight">{{ x.policyInformation }}</h2>
-              <p class="mb-3 text-muted">{{ x.policyHint }}</p>
-              <ng-container
-                [ngTemplateOutlet]="rows"
-                [ngTemplateOutletContext]="{
-                  $implicit: [
-                    [
-                      icons[s.businessType],
-                      t.quote.businessType,
-                      c.common.businessType[s.businessType],
-                    ],
-                    [icons.coins, w.currency, s.currency],
-                    [icons.id, x.market, d.marketId + ' v' + d.marketVersion],
-                    [icons.file, t.policy.issued, s.issuedAt | day: f : 'time'],
-                  ],
-                }"
-              />
-            </section>
-            <div class="min-w-0" id="movements">
-              <div class="mb-5 flex overflow-auto border-b border-line">
-                @for (k of tabs; track k) {
-                  <button
-                    class="cursor-pointer border-b-[3px] px-4 py-3 text-base sm:px-6"
-                    [class.border-transparent]="tab !== k"
-                    [class.font-semibold]="tab === k"
-                    [class.text-muted]="tab !== k"
-                    [attr.aria-pressed]="tab === k"
-                    (click)="tab = k"
-                  >
-                    {{ u[k] }}
-                  </button>
-                }
-              </div>
-              @if (tab === 'movements') {
-                <app-policy-movements [policy]="s" [content]="c" />
-              } @else {
-                <section class="card p-5">
-                  <h2 class="mb-3 text-xl font-semibold">{{ u[tab] }}</h2>
-                  @if (tab === 'overview') {
-                    <ng-container
-                      [ngTemplateOutlet]="rows"
-                      [ngTemplateOutletContext]="{
-                        $implicit: [
-                          [icons.hash, t.policy.number, s.policyNumber],
-                          [icons.coins, x.netPremium, s.netPremium | money: f],
-                          [icons.file, t.form.reason, d.issueReason],
-                        ],
-                      }"
-                    />
-                    @if (can.readQuotes) {
-                      <a class="btn" [routerLink]="['/quotes', s.quoteId]">{{ t.policy.quote }}</a>
-                    }
-                  } @else {
-                    @for (v of d.versions; track v.versionNumber) {
-                      @if (tab === 'history' || v.versionNumber > 1) {
-                        <p class="border-t border-line py-3">
-                          <strong>{{ x.version | fill: { n: v.versionNumber } }}</strong> ·
-                          {{ v.effectiveDate | day: f }} · {{ v.reason }}
-                          @if (tab === 'endorsements' && d.versions[$index - 1]; as prev) {
-                            <br />{{ t.quote.insuredValue }} · {{ prev.insuredValue | money: f }} →
-                            {{ v.insuredValue | money: f }} <br />{{ t.policy.annualPremium }} ·
-                            {{ prev.annualPremium | money: f }} → {{ v.annualPremium | money: f }}
-                          } @else {
-                            <br />{{ v.insuredValue | money: f }} · {{ v.annualPremium | money: f }}
-                          }
-                        </p>
-                      }
-                    }
-                    @if (tab === 'endorsements' && d.versions.length < 2) {
-                      <p>{{ u.empty }}</p>
-                    }
-                    @if (tab === 'history' && d.latestCancellation; as cancel) {
-                      <p>
-                        {{ t.policy.cancellation }} · {{ cancel.effectiveDate | day: f }} ·
-                        {{ cancel.reason }}
-                      </p>
-                      @if (cancel.withdrawnAt) {
-                        <p>
-                          {{ t.operations.done.withdraw }}
-                          {{ cancel.withdrawnAt | day: f : 'time' }} · {{ cancel.withdrawalReason }}
-                        </p>
-                      }
-                    }
-                  }
-                </section>
-              }
-            </div>
-            <aside class="card p-5">
-              <h2 class="text-xl font-semibold tracking-tight">{{ x.versions }}</h2>
-              <p class="mb-4 text-muted">{{ x.versionsHint }}</p>
-              @for (v of d.versions; track v.versionNumber) {
-                <div class="mt-3 rounded-lg border border-line px-4 py-3">
-                  <div class="flex flex-wrap justify-between gap-1">
-                    <strong>{{ x.version | fill: { n: v.versionNumber } }}</strong><span
-                      class="text-sm text-muted"
-                      >{{ x.effective | fill: { date: (v.effectiveDate | day: f) } }}</span
-                    >
-                  </div>
-                  <p class="my-1">
-                    {{ v.insuredValue | money: f }} · {{ v.annualPremium | money: f }}
-                  </p>
-                  <span class="text-sm text-muted">{{ u[versionStatus(s, v)] }}</span>
-                </div>
-              }
-            </aside>
           </div>
-        }
+          <div class="flex flex-wrap gap-3">
+            @if (s.status === 'ACTIVE' && !s.scheduledCancellationDate) {
+              @if (can.endorsePolicy) {
+                <a
+                  class="btn btn-primary px-5 py-3"
+                  [routerLink]="['/policies', s.policyId, 'endorse']"
+                  ><ng-container
+                    [ngTemplateOutlet]="icon"
+                    [ngTemplateOutletContext]="{ $implicit: icons.plus }"
+                  />{{ u.endorse }}</a
+                >
+              }
+              @if (can.cancelPolicy) {
+                <a
+                  class="btn border-ink px-5 py-3"
+                  [routerLink]="['/policies', s.policyId, 'cancel']"
+                  ><ng-container
+                    [ngTemplateOutlet]="icon"
+                    [ngTemplateOutletContext]="{ $implicit: icons.reset }"
+                  />{{ u.cancelPolicy }}</a
+                >
+              }
+            }
+          </div>
+        </header>
       }
+      <div class="grid gap-5 lg:grid-cols-[minmax(0,1.75fr)_minmax(345px,1fr)]">
+        @if (scheduled) {
+          <app-scheduled-cancellation-card
+            [content]="c"
+            [details]="d"
+            [refund]="store.refund()"
+            (history)="history.tab = 'history'; panel.scrollIntoView()"
+          />
+        } @else {
+          <app-policy-overview-card [content]="c" [details]="d" [tiles]="tiles" />
+          <app-policy-info-card [content]="c" [details]="d" [rows]="rows" />
+        }
+        <div #panel class="min-w-0" id="movements">
+          <app-policy-history-tabs [content]="c" [details]="d" [rows]="rows" #history />
+        </div>
+        @if (!scheduled) {
+          <app-policy-versions-card [content]="c" [details]="d" />
+        }
+      </div>
     }
   </div>
 }

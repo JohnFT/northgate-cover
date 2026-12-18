@@ -87,7 +87,9 @@ export async function workspace(
         ),
       };
     const id = policyIdParam.safeParse(
-      path.match(/^\/policies\/([^/]+)(?:\/(?:endorse|cancel))?$/)?.[1],
+      path.match(
+        /^\/policies\/([^/]+)(?:\/(?:endorse|cancel|withdraw|endorsements\/\d+|movements\/[^/]+))?$/,
+      )?.[1],
     );
     if (id.success)
       return { user, policy: await optional(() => policies.findById(caller, id.data, {})) };

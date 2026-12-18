@@ -1,0 +1,54 @@
+@let c = content();
+@let t = c.texts;
+
+@let u = t.screen;
+@let f = c.format;
+@let p = preview();
+<section class="card p-5 sm:p-6 lg:col-span-5" aria-live="polite">
+  <h2 class="text-2xl font-bold tracking-tight">{{ u.refund }}</h2>
+  <p class="mt-1 mb-5 text-muted">{{ u.refundHint }}</p>
+  @if (calculating()) {
+    <p role="status">{{ u.loading }}</p>
+  } @else if (previewError(); as message) {
+    <div role="alert" class="grid justify-items-center gap-5 py-5 text-center">
+      <span class="rounded-full bg-soft p-5 text-5xl" aria-hidden="true">⚠</span>
+      <h3 class="text-2xl font-bold">{{ u.failed }}</h3>
+      <p class="text-lg">{{ message }}</p>
+      <button type="button" class="btn w-full border-ink py-3" (click)="retry.emit()">
+        {{ u.retry }}
+      </button>
+    </div>
+  } @else if (p) {
+    <dl class="divide-y divide-line text-base">
+      <div class="flex flex-wrap justify-between gap-2 py-4">
+        <dt class="text-muted">{{ t.policy.annualPremium }}</dt>
+        <dd class="font-bold">
+          {{ { amount: p.annualPremium, currency: p.currency } | money: f }}
+        </dd>
+      </div>
+      <div class="flex flex-wrap justify-between gap-2 py-4">
+        <dt class="text-muted">{{ t.wizard.end }}</dt>
+        <dd class="font-bold">{{ p.termEnd | day: f }}</dd>
+      </div>
+      <div class="flex flex-wrap justify-between gap-2 py-4">
+        <dt class="text-muted">{{ u.coverage }}</dt>
+        <dd class="font-bold">{{ u.days | fill: { n: p.remainingDays } }}</dd>
+      </div>
+    </dl>
+    <app-premium-calculation [content]="c" [preview]="p" />
+    <div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-soft p-4">
+      <div>
+        <h3 class="text-lg font-bold">{{ u.refund }}</h3>
+        <p class="text-sm text-muted">{{ u.final }}</p>
+      </div>
+      <strong class="text-3xl tracking-tight">{{
+        {
+          amount: p.refund,
+          currency: p.currency,
+        } | money: f
+      }}</strong>
+    </div>
+  } @else {
+    <p class="text-muted">{{ u.prompt }}</p>
+  }
+</section>

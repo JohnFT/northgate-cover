@@ -1,0 +1,114 @@
+@if (content(); as c) {
+  @let t = c.texts;
+
+  @let f = c.format;
+  <div class="mx-auto max-w-[1320px] [overflow-wrap:anywhere]">
+    @let u = t.screen;
+    <a class="link" [routerLink]="['/policies', store.id]">← {{ t.headings.policy }}</a>
+    <app-policy-load-status [content]="c" />
+    @if (store.details(); as d) {
+      @let s = d.summary;
+
+      @let o = t.operations;
+      @let name = s.businessName;
+      @let date = s.scheduledCancellationDate | day: f;
+
+      @if (!cmd.done()) {
+        <page-header [title]="u.withdraw" [lead]="u.withdrawLead | fill: { name: name }" />
+      }
+      @if (cmd.done()) {
+        <app-withdraw-result
+          [content]="c"
+          [details]="d"
+          [cmd]="cmd"
+          (retry)="cmd.refresh($event)"
+        />
+      } @else if (!cmd.allowed()) {
+        <p class="alert">{{ o.closed }}</p>
+      } @else {
+        <form data-testid="policy-operations" (ngSubmit)="cmd.submit()" class="mb-6">
+          <div class="grid gap-5 lg:grid-cols-12">
+            <fieldset
+              class="card grid gap-5 p-5 sm:p-6 lg:col-span-6"
+              [disabled]="cmd.busy() || cmd.syncing()"
+            >
+              <div>
+                <h2 class="text-2xl font-bold tracking-tight">
+                  {{ u.cancelInfo }}
+                </h2>
+                <p class="mt-1 text-muted">
+                  {{ u.withdrawHint }}
+                </p>
+              </div>
+              <label class="field text-base font-semibold"
+                >{{ u.policy }}<input readonly class="input text-lg" [value]="s.policyNumber"
+              /></label>
+              <label class="field text-base font-semibold"
+                >{{ u.date }}<input readonly class="input text-lg" [value]="date"
+              /></label>
+              <reason-select
+                [label]="t.form.reason"
+                [other]="u.other"
+                [choices]="[u.client, u.mistake]"
+                (changed)="cmd.reason = $event"
+              />
+            </fieldset>
+            <summary-card
+              class="lg:col-span-6"
+              [heading]="u.impact"
+              [hint]="u.impactHint"
+              [rows]="[[u.until, s.coverageEndDate | day: f]]"
+            >
+              <div top class="py-4 border-b border-line">
+                <b>{{ u.transition }}</b>
+                <div class="mt-3 flex flex-wrap items-center justify-around gap-2">
+                  <span class="chip">{{ s.status }}</span> → <span class="chip">ACTIVE</span>
+                </div>
+              </div>
+              <div
+                class="flex flex-wrap justify-between gap-2 items-center border-t border-line pt-4"
+              >
+                <div>
+                  <b>{{ u.estimate }}</b>
+                  <p>{{ u.ledger }}</p>
+                </div>
+                <strong class="text-2xl">{{
+                  store.refund() ? (store.refund() | money: f) : '—'
+                }}</strong>
+              </div>
+            </summary-card>
+          </div>
+          <confirm-checkbox
+            [label]="u.check"
+            [disabled]="cmd.busy()"
+            (changed)="cmd.confirming = $event"
+          />
+          <info-note>{{ u.limit | fill: { date: date } }}</info-note>
+          @if (cmd.error(); as message) {
+            <p role="alert" class="alert mt-4">{{ message }}</p>
+          }
+          <footer class="mt-5 flex flex-wrap justify-end gap-4 border-t border-line pt-5">
+            <a
+              class="btn border-ink px-6 py-3 text-base"
+              [routerLink]="['/policies', s.policyId]"
+              >{{ u.back }}</a
+            >
+            <button
+              class="btn btn-primary px-6 py-3 text-base"
+              type="submit"
+              [disabled]="
+                cmd.busy() ||
+                cmd.syncing() ||
+                !store.refund() ||
+                !cmd.confirming ||
+                !cmd.reason.trim()
+              "
+            >
+              {{ u.withdraw }}
+            </button>
+          </footer>
+        </form>
+      }
+    }
+  </div>
+}

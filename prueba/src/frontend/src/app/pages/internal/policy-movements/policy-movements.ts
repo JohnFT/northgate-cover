@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
@@ -22,7 +23,7 @@ import { FORMAT_PIPES } from '../../../core/content/format.pipes';
  */
 @Component({
   selector: 'app-policy-movements',
-  imports: [...FORMAT_PIPES],
+  imports: [RouterLink, ...FORMAT_PIPES],
   templateUrl: './policy-movements.html',
 })
 export class PolicyMovements {
@@ -33,7 +34,6 @@ export class PolicyMovements {
   /** Undefined while loading, null when the read failed. */
   protected readonly page = signal<Page<PremiumMovement> | null | undefined>(undefined);
 
-  protected expanded: string | null = null;
   constructor() {
     const browser = isPlatformBrowser(inject(PLATFORM_ID));
     // A new summary object means the projection moved: read the ledger again.

@@ -1,0 +1,28 @@
+<label class="field text-base font-semibold"
+  >{{ label() }}
+  <select
+    #select
+    class="input text-lg"
+    required
+    name="reason"
+    (change)="choice = select.value; changed.emit(choice === other() ? '' : choice)"
+  >
+    <option value="" disabled selected>—</option>
+    @for (item of choices(); track item) {
+      <option [value]="item">{{ item }}</option>
+    }
+    <option [value]="other()">{{ other() }}</option>
+  </select></label
+>
+@if (choice === other()) {
+  <label class="field mt-3"
+    >{{ other()
+    }}<input
+      #custom
+      required
+      maxlength="500"
+      name="customReason"
+      class="input"
+      (input)="changed.emit(custom.value)"
+  /></label>
+}
