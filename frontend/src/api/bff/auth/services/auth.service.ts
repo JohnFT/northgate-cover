@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import type { DistributedLock, LockTimings } from '../../core/redis';
 import { BffError } from '../../shared/errors';
+import type { ChangePasswordRequest } from '@shared/contracts/session.contract';
 import type { AuthRepository, IssuedTokens } from '../repositories/auth.repository';
 import type { Session, SessionRepository } from '../repositories/session.repository';
 
@@ -41,6 +42,20 @@ export class AuthService {
       // The BFF session is gone either way; the backend one expires on its own.
       console.warn(`[bff] backend logout failed (correlationId=${correlationId})`, error);
     });
+  }
+
+  /**
+   * The backend revokes every session of the user on success, this one
+   * included, so the BFF session ends too (no backend logout: its refresh
+   * token is already revoked). On failure the session is kept.
+   */
+  async changePassword(
+    session: Session,
+    request: ChangePasswordRequest,
+    correlationId: string,
+  ): Promise<void> {
+    await this.northgate.changePassword(session.accessToken, request, correlationId);
+    await this.sessions.delete(session.id);
   }
 
   /** The session with a usable access token, or null when it no longer exists. */

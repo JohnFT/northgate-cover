@@ -84,7 +84,7 @@ describe('BFF quotes (/api/quotes)', () => {
 
     expect(denied.status).toBe(403);
     expect((await denied.json()).code).toBe('ACCESS_DENIED');
-    expect(backend.quoteRequests).toHaveLength(0);
+    expect(backend.requests).toHaveLength(0);
   });
 
   it('searches with the validated query and the session token, and returns only documented fields', async () => {
@@ -111,7 +111,7 @@ describe('BFF quotes (/api/quotes)', () => {
     expect(text).not.toContain('internalNote');
     expect(text).not.toContain('eyJ');
 
-    const [sent] = backend.quoteRequests;
+    const [sent] = backend.requests;
     expect(sent.path).toBe('/api/quotes?status=OPEN&page=0');
     expect(sent.headers.authorization).toMatch(/^Bearer eyJ/);
     expect(sent.headers.correlationId).toBe(correlationId);
@@ -126,7 +126,7 @@ describe('BFF quotes (/api/quotes)', () => {
       400,
     );
     expect((await browser.request('GET', '/api/quotes/not-a-uuid')).status).toBe(400);
-    expect(backend.quoteRequests).toHaveLength(0);
+    expect(backend.requests).toHaveLength(0);
   });
 
   it('gets a quote, and passes the backend 404 Problem Details through', async () => {
@@ -160,7 +160,7 @@ describe('BFF quotes (/api/quotes)', () => {
     expect((await command(browser, '/api/quotes', { ...newQuote, validityDays: 31 })).status).toBe(
       400,
     );
-    expect(backend.quoteRequests).toHaveLength(0);
+    expect(backend.requests).toHaveLength(0);
 
     const created = await command(browser, '/api/quotes', newQuote);
     const body = await created.json();
@@ -180,10 +180,7 @@ describe('BFF quotes (/api/quotes)', () => {
     expect(retry.status).toBe(201);
     expect((await retry.json()).quoteId).toBe(first.quoteId);
     expect(backend.quotes.size).toBe(1);
-    expect(backend.quoteRequests.map((request) => request.headers.idempotencyKey)).toEqual([
-      key,
-      key,
-    ]);
+    expect(backend.requests.map((request) => request.headers.idempotencyKey)).toEqual([key, key]);
   });
 
   it('approves, rejects and issues; backend conflicts pass through', async () => {

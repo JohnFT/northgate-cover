@@ -4,11 +4,9 @@ import { callerOf } from '../../auth';
 import { HEADERS } from '../../shared/constants';
 import type { CreateQuoteRequest, QuoteDecisionRequest } from '@shared/contracts/quote.contract';
 import type { QuotesService } from '../services/quotes.service';
-import {
-  validateIdempotencyKey,
-  validateQuoteId,
-  validateQuoteSearchQuery,
-} from '../validators/quotes.validation';
+import { parse } from '../../core/middlewares';
+import { idempotencyKeyHeader } from '../../core/schemas';
+import { quoteIdParam, quoteSearchQuery } from '../validators/quotes.validation';
 
 /**
  * HTTP in, HTTP out. The body arrives validated (quotes.routes.ts); path,
@@ -18,7 +16,7 @@ export class QuotesController {
   constructor(private readonly quotes: QuotesService) {}
 
   readonly search = async (req: Request, res: Response) => {
-    const search = validateQuoteSearchQuery(req.query as Record<string, unknown>);
+    const search = parse(quoteSearchQuery, req.query);
     res.json(await this.quotes.search(callerOf(res), search));
   };
 
@@ -51,11 +49,11 @@ export class QuotesController {
 }
 
 function idOf(req: Request): string {
-  return validateQuoteId(req.params['id']);
+  return parse(quoteIdParam, req.params['id']);
 }
 
 function keyOf(req: Request): string {
-  return validateIdempotencyKey(req.get(HEADERS.idempotencyKey));
+  return parse(idempotencyKeyHeader, req.get(HEADERS.idempotencyKey));
 }
 
 function decisionOf(req: Request): QuoteDecisionRequest {

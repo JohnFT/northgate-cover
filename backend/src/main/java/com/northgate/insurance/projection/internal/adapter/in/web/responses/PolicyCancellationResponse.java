@@ -17,9 +17,9 @@ public record PolicyCancellationResponse(
         Instant requestedAt,
         UUID requestedBy,
         String reason,
-        Instant withdrawnAt,
-        UUID withdrawnBy,
-        String withdrawalReason) {
+        @Schema(nullable = true) Instant withdrawnAt,
+        @Schema(nullable = true) UUID withdrawnBy,
+        @Schema(nullable = true) String withdrawalReason) {
 
     public static PolicyCancellationResponse of(PolicyCancellationView view) {
         return view == null ? null

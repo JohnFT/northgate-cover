@@ -20,6 +20,15 @@ export interface SessionView {
   readonly sessionExpiresAt: string;
 }
 
+/**
+ * Body of POST /api/auth/change-password. On success every session of the
+ * user ends, this one included: the user signs in again.
+ */
+export interface ChangePasswordRequest {
+  readonly currentPassword: string;
+  readonly newPassword: string;
+}
+
 /** Body of POST /api/auth/login. */
 export interface LoginRequest {
   readonly username: string;

@@ -82,6 +82,22 @@ class OpenApiDocumentationTest extends MessagingIntegrationTest {
         assertThat(doc.at("/components/schemas/PolicySummary/properties").has("projectedAggregateVersion"))
                 .isTrue();
 
+        // Response properties are always present (required); nullable ones say so
+        var quoteView = doc.at("/components/schemas/QuoteView");
+        assertThat(quoteView.get("required").valueStream().map(JsonNode::asString))
+                .containsAll(quoteView.get("properties").propertyNames());
+        assertThat(quoteView.at("/properties/reviewedAt/type").valueStream().map(JsonNode::asString))
+                .contains("null");
+        assertThat(quoteView.at("/properties/quoteId/type").asString()).isEqualTo("string");
+        assertThat(doc.at("/components/schemas/PolicyDetails/properties/latestCancellation/oneOf/1/type")
+                .asString()).isEqualTo("null");
+        // Reached only through a nullable reference (oneOf): still required
+        var cancellation = doc.at("/components/schemas/PolicyCancellation");
+        assertThat(cancellation.get("required").valueStream().map(JsonNode::asString))
+                .containsAll(cancellation.get("properties").propertyNames());
+        assertThat(doc.at("/components/schemas/CreateQuoteRequest/required").size())
+                .isLessThan(doc.at("/components/schemas/CreateQuoteRequest/properties").size());
+
         // Never published: refresh tokens, password hashes, payloads of outbox messages
         assertThat(doc.at("/components/schemas/LoginResponse/properties").has("refreshToken")).isFalse();
         assertThat(raw).doesNotContainIgnoringCase("passwordHash")

@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 
 import type { Request, Response } from 'express';
 
-import type { LoginRequest, SessionView } from '@shared/contracts/session.contract';
+import type {
+  ChangePasswordRequest,
+  LoginRequest,
+  SessionView,
+} from '@shared/contracts/session.contract';
 
 import type { AuthCookies } from '../middlewares/auth.cookies';
 import { sessionOf } from '../middlewares/auth.middlewares';
@@ -40,6 +44,17 @@ export class AuthController {
     if (sessionId) {
       await this.auth.logout(sessionId, res.locals['correlationId'] as string);
     }
+    this.cookies.endSession(res);
+    res.status(204).end();
+  };
+
+  /** 204 and a signed-out browser: the backend ended every session of the user. */
+  readonly changePassword = async (req: Request, res: Response) => {
+    await this.auth.changePassword(
+      sessionOf(res),
+      req.body as ChangePasswordRequest,
+      res.locals['correlationId'] as string,
+    );
     this.cookies.endSession(res);
     res.status(204).end();
   };

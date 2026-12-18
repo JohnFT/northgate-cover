@@ -3,10 +3,7 @@ import { Router } from 'express';
 import { requirePermissions as can } from '../auth';
 import { validateBody as body } from '../core/middlewares';
 import type { QuotesController } from './controllers/quotes.controller';
-import {
-  validateCreateQuoteRequest,
-  validateQuoteDecisionRequest,
-} from './validators/quotes.validation';
+import { createQuoteBody, quoteDecisionBody } from './validators/quotes.validation';
 
 /** Backend permissions. They shape the UI; the backend authorizes every call again. */
 export const QUOTE_PERMISSIONS = {
@@ -18,7 +15,7 @@ export const QUOTE_PERMISSIONS = {
 } as const;
 
 const P = QUOTE_PERMISSIONS;
-const decision = body(validateQuoteDecisionRequest);
+const decision = body(quoteDecisionBody);
 
 /**
  * Mounted at /api/quotes, already behind CSRF (all of /api) and authenticate
@@ -28,7 +25,7 @@ export function quotesRoutes(controller: QuotesController): Router {
   return Router()
     .get('/', can(P.read), controller.search)
     .get('/:id', can(P.read), controller.findById)
-    .post('/', can(P.create), body(validateCreateQuoteRequest), controller.create)
+    .post('/', can(P.create), body(createQuoteBody), controller.create)
     .post('/:id/approve', can(P.approve), decision, controller.approve)
     .post('/:id/reject', can(P.reject), decision, controller.reject)
     .post('/:id/issue', can(P.issuePolicy), decision, controller.issuePolicy);

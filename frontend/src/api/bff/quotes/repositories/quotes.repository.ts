@@ -1,16 +1,13 @@
-import type { HttpClient } from '../../core/http-client';
+import type { components } from '../../core/backend-api';
+import { withQuery, type HttpClient } from '../../core/http-client';
 import type { Caller } from '../../shared/caller';
-import { HEADERS } from '../../shared/constants';
+import type { Page } from '@shared/contracts/common.contract';
 import type {
-  BusinessType,
   CreateQuoteRequest,
-  Page,
   PolicyIssuedResult,
   QuoteCommandResult,
   QuoteDecisionRequest,
-  QuoteReviewStatus,
   QuoteSearchQuery,
-  QuoteStatus,
   QuoteView,
 } from '@shared/contracts/quote.contract';
 
@@ -25,17 +22,12 @@ export class QuotesRepository {
   constructor(private readonly backend: HttpClient) {}
 
   async search(caller: Caller, query: QuoteSearchQuery): Promise<Page<QuoteView>> {
-    const params = new URLSearchParams(
-      Object.entries(query).map(([name, value]) => [name, String(value)]),
-    );
-    const search = params.size > 0 ? `?${params}` : '';
-    return QuoteMapper.toPage(
-      await this.get<PageDto<QuoteViewDto>>(caller, `/api/quotes${search}`),
-    );
+    const page = await this.backend.get<PageDto>(caller, withQuery('/api/quotes', query));
+    return QuoteMapper.toPage(page);
   }
 
   async findById(caller: Caller, quoteId: string): Promise<QuoteView> {
-    return QuoteMapper.toView(await this.get<QuoteViewDto>(caller, quotePath(quoteId)));
+    return QuoteMapper.toView(await this.backend.get<QuoteViewDto>(caller, quotePath(quoteId)));
   }
 
   async create(
@@ -43,26 +35,23 @@ export class QuotesRepository {
     idempotencyKey: string,
     request: CreateQuoteRequest,
   ): Promise<QuoteCommandResult> {
-    const result = await this.command<QuoteCommandResultDto>(
-      caller,
-      '/api/quotes',
+    const result = await this.backend.post<QuoteCommandResultDto>(caller, '/api/quotes', request, {
       idempotencyKey,
-      request,
-    );
+    });
     return QuoteMapper.toCommandResult(result);
   }
 
   async approve(
     caller: Caller,
     quoteId: string,
-    key: string,
+    idempotencyKey: string,
     request: QuoteDecisionRequest,
   ): Promise<QuoteCommandResult> {
-    const result = await this.command<QuoteCommandResultDto>(
+    const result = await this.backend.post<QuoteCommandResultDto>(
       caller,
       `${quotePath(quoteId)}/approve`,
-      key,
       request,
+      { idempotencyKey },
     );
     return QuoteMapper.toCommandResult(result);
   }
@@ -70,14 +59,14 @@ export class QuotesRepository {
   async reject(
     caller: Caller,
     quoteId: string,
-    key: string,
+    idempotencyKey: string,
     request: QuoteDecisionRequest,
   ): Promise<QuoteCommandResult> {
-    const result = await this.command<QuoteCommandResultDto>(
+    const result = await this.backend.post<QuoteCommandResultDto>(
       caller,
       `${quotePath(quoteId)}/reject`,
-      key,
       request,
+      { idempotencyKey },
     );
     return QuoteMapper.toCommandResult(result);
   }
@@ -85,44 +74,16 @@ export class QuotesRepository {
   async issuePolicy(
     caller: Caller,
     quoteId: string,
-    key: string,
+    idempotencyKey: string,
     request: QuoteDecisionRequest,
   ): Promise<PolicyIssuedResult> {
-    const result = await this.command<PolicyIssuedDto>(
+    const result = await this.backend.post<PolicyIssuedDto>(
       caller,
       `${quotePath(quoteId)}/issue`,
-      key,
       request,
+      { idempotencyKey },
     );
     return QuoteMapper.toPolicyIssued(result);
-  }
-
-  private async get<T>(caller: Caller, path: string): Promise<T> {
-    const response = await this.backend.send({
-      path,
-      correlationId: caller.correlationId,
-      headers: { Authorization: `Bearer ${caller.accessToken}` },
-    });
-    return response.json() as Promise<T>;
-  }
-
-  private async command<T>(
-    caller: Caller,
-    path: string,
-    idempotencyKey: string,
-    body: unknown,
-  ): Promise<T> {
-    const response = await this.backend.send({
-      path,
-      correlationId: caller.correlationId,
-      method: 'POST',
-      body,
-      headers: {
-        Authorization: `Bearer ${caller.accessToken}`,
-        [HEADERS.idempotencyKey]: idempotencyKey,
-      },
-    });
-    return response.json() as Promise<T>;
   }
 }
 
@@ -130,55 +91,13 @@ function quotePath(quoteId: string): string {
   return `/api/quotes/${encodeURIComponent(quoteId)}`;
 }
 
-// Backend DTOs. They never reach the browser: QuoteMapper copies the documented fields only.
-
-interface MoneyDto {
-  readonly amount: number;
-  readonly currency: string;
-}
-
-/** GET /api/quotes/{id} response body (read model). */
-interface QuoteViewDto {
-  readonly quoteId: string;
-  readonly businessName: string;
-  readonly businessType: string;
-  readonly insuredValue: MoneyDto;
-  readonly annualPremium: MoneyDto;
-  readonly status: string;
-  readonly reviewStatus: string;
-  readonly manualReviewRequired: boolean;
-  readonly startDate: string;
-  readonly createdAt: string;
-  readonly expiresAt: string;
-  readonly reviewedAt?: string | null;
-  readonly issuedAt?: string | null;
-  readonly policyId?: string | null;
-  readonly marketId: string;
-  readonly marketVersion: number;
-  readonly projectedAggregateVersion: number;
-  readonly projectedAt: string;
-  readonly evaluatedAt: string;
-}
-
-interface PageDto<T> {
-  readonly content: T[];
-  readonly page: number;
-  readonly size: number;
-  readonly totalElements: number;
-  readonly totalPages: number;
-}
-
-/** POST /api/quotes, /approve and /reject response body. */
-interface QuoteCommandResultDto {
-  readonly quoteId: string;
-  readonly aggregateVersion: number;
-}
-
-/** POST /api/quotes/{id}/issue response body. */
-interface PolicyIssuedDto {
-  readonly policyId: string;
-  readonly aggregateVersion: number;
-}
+// Backend DTOs, generated from the backend's OpenAPI (npm run api:generate).
+// They never reach the browser: QuoteMapper copies the documented fields only.
+type QuoteViewDto = components['schemas']['QuoteView'];
+type PageDto = components['schemas']['PageResponseQuoteView'];
+/** POST /api/quotes, /approve and /reject response body (same shape). */
+type QuoteCommandResultDto = components['schemas']['CreateQuoteResponse'];
+type PolicyIssuedDto = components['schemas']['IssuePolicyResponse'];
 
 /** Backend DTOs → the browser's contracts. Copies only the documented fields. */
 const QuoteMapper = {
@@ -186,18 +105,18 @@ const QuoteMapper = {
     return {
       quoteId: dto.quoteId,
       businessName: dto.businessName,
-      businessType: dto.businessType as BusinessType,
+      businessType: dto.businessType,
       insuredValue: { amount: dto.insuredValue.amount, currency: dto.insuredValue.currency },
       annualPremium: { amount: dto.annualPremium.amount, currency: dto.annualPremium.currency },
-      status: dto.status as QuoteStatus,
-      reviewStatus: dto.reviewStatus as QuoteReviewStatus,
+      status: dto.status,
+      reviewStatus: dto.reviewStatus,
       manualReviewRequired: dto.manualReviewRequired,
       startDate: dto.startDate,
       createdAt: dto.createdAt,
       expiresAt: dto.expiresAt,
-      reviewedAt: dto.reviewedAt ?? null,
-      issuedAt: dto.issuedAt ?? null,
-      policyId: dto.policyId ?? null,
+      reviewedAt: dto.reviewedAt,
+      issuedAt: dto.issuedAt,
+      policyId: dto.policyId,
       marketId: dto.marketId,
       marketVersion: dto.marketVersion,
       projectedAggregateVersion: dto.projectedAggregateVersion,
@@ -206,7 +125,7 @@ const QuoteMapper = {
     };
   },
 
-  toPage(dto: PageDto<QuoteViewDto>): Page<QuoteView> {
+  toPage(dto: PageDto): Page<QuoteView> {
     return {
       content: dto.content.map(QuoteMapper.toView),
       page: dto.page,

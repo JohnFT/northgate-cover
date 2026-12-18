@@ -3,7 +3,7 @@ import swaggerUi from 'swagger-ui-express';
 
 /*
  * Swagger UI at /api/docs and the OpenAPI document at /api/docs/openapi.json,
- * assembled from each module's fragment (auth.openapi.ts, quote.openapi.ts).
+ * assembled from each module's fragment (<module>/docs/<module>.openapi.ts).
  * Written by hand: keep the fragments in step with the routes
  * (docs.test.ts checks every documented path). Mounted only when
  * BFF_SWAGGER_ENABLED=true (local development).
@@ -73,6 +73,11 @@ export const sharedComponents = {
     },
   },
   schemas: {
+    Money: {
+      type: 'object',
+      required: ['amount', 'currency'],
+      properties: { amount: { type: 'number' }, currency: { type: 'string', example: 'EUR' } },
+    },
     ProblemDetail: {
       type: 'object',
       required: ['type', 'title', 'status', 'code'],

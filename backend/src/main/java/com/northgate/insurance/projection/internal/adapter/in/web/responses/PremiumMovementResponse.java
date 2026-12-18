@@ -19,9 +19,9 @@ public record PremiumMovementResponse(
         Instant createdAt,
         UUID performedBy,
         String reason,
-        @Schema(description = "Policy version the movement belongs to, if any") Long policyVersionNumber,
-        UUID cancellationId,
-        @Schema(description = "Movement compensated or reversed by this one") UUID relatedMovementId,
+        @Schema(description = "Policy version the movement belongs to, if any", nullable = true) Long policyVersionNumber,
+        @Schema(nullable = true) UUID cancellationId,
+        @Schema(description = "Movement compensated or reversed by this one", nullable = true) UUID relatedMovementId,
         long aggregateVersion) {
 
     public static PremiumMovementResponse of(PremiumMovementRecord record) {

@@ -1,0 +1,173 @@
+import { randomUUID } from 'node:crypto';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { startBffServer, type RunningBff } from '../../testing/bff-server';
+import { Browser } from '../../testing/browser';
+import { FakeBackend } from '../../testing/fake-backend';
+import { testConfig } from '../../testing/test-config';
+
+const ALL_PERMISSIONS = [
+  'POLICY_READ',
+  'POLICY_ENDORSE',
+  'POLICY_CANCEL',
+  'POLICY_WITHDRAW_CANCELLATION',
+];
+
+describe('BFF policies (/api/policies)', () => {
+  let backend: FakeBackend;
+  let bff: RunningBff;
+
+  beforeEach(async () => {
+    backend = new FakeBackend();
+    backend.permissions = ALL_PERMISSIONS;
+    await backend.start();
+    bff = await startBffServer(testConfig(backend.url));
+  });
+
+  afterEach(async () => {
+    await bff.close();
+    await backend.stop();
+  });
+
+  async function signedIn(): Promise<Browser> {
+    const browser = new Browser(bff.baseUrl);
+    expect((await browser.login()).status).toBe(200);
+    return browser;
+  }
+
+  function command(
+    browser: Browser,
+    path: string,
+    body: unknown,
+    key: string = randomUUID(),
+  ): Promise<Response> {
+    return browser.request('POST', path, body, { 'Idempotency-Key': key });
+  }
+
+  function idOf(policy: Record<string, unknown>): string {
+    return (policy['summary'] as Record<string, unknown>)['policyId'] as string;
+  }
+
+  it('requires a session, and the permission, before calling the backend', async () => {
+    expect((await new Browser(bff.baseUrl).request('GET', '/api/policies')).status).toBe(401);
+
+    backend.permissions = ['POLICY_READ'];
+    const reader = await signedIn();
+    const policy = backend.addPolicy();
+    const denied = await command(reader, `/api/policies/${idOf(policy)}/cancel`, {
+      effectiveDate: '2027-09-01',
+      reason: 'Customer request',
+    });
+
+    expect(denied.status).toBe(403);
+    expect((await denied.json()).code).toBe('ACCESS_DENIED');
+    expect(backend.requests).toHaveLength(0);
+  });
+
+  it('searches with the validated query and the session token, and returns only documented fields', async () => {
+    backend.addPolicy();
+    backend.addPolicy({ status: 'CANCELLED' });
+    const browser = await signedIn();
+
+    const response = await browser.request(
+      'GET',
+      '/api/policies?status=ACTIVE&asOf=2027-03-15&ignored=x',
+    );
+    const text = await response.text();
+
+    expect(response.status).toBe(200);
+    const page = JSON.parse(text);
+    expect(page.content).toHaveLength(1);
+    expect(page.content[0].netPremium).toEqual({ amount: 1875.5, currency: 'EUR' });
+    expect(text).not.toContain('internalNote');
+
+    const [sent] = backend.requests;
+    expect(sent.path).toBe('/api/policies?status=ACTIVE&asOf=2027-03-15');
+    expect(sent.headers.authorization).toMatch(/^Bearer eyJ/);
+  });
+
+  it('rejects an invalid query or policy id without calling the backend', async () => {
+    const browser = await signedIn();
+
+    expect((await browser.request('GET', '/api/policies?status=OPEN')).status).toBe(400);
+    expect((await browser.request('GET', '/api/policies?asOf=2027-02-30')).status).toBe(400);
+    expect((await browser.request('GET', '/api/policies?quoteId=nope')).status).toBe(400);
+    expect((await browser.request('GET', '/api/policies/not-a-uuid')).status).toBe(400);
+    expect(
+      (await browser.request('GET', `/api/policies/${randomUUID()}/movements?size=0`)).status,
+    ).toBe(400);
+    expect(backend.requests).toHaveLength(0);
+  });
+
+  it('gets a policy with its versions and movements; the backend 404 passes through', async () => {
+    const policy = backend.addPolicy();
+    const browser = await signedIn();
+
+    const found = await browser.request('GET', `/api/policies/${idOf(policy)}?asOf=2027-03-15`);
+    const details = await found.json();
+    expect(found.status).toBe(200);
+    expect(details.summary.policyId).toBe(idOf(policy));
+    expect(details.versions).toHaveLength(1);
+    expect(details.latestCancellation).toBeNull();
+    expect(details.summary.internalNote).toBeUndefined();
+    expect(details.movements).toBeUndefined();
+
+    const movements = await browser.request('GET', `/api/policies/${idOf(policy)}/movements`);
+    expect((await movements.json()).content[0].type).toBe('ISSUE');
+
+    const missing = await browser.request('GET', `/api/policies/${randomUUID()}`);
+    expect(missing.status).toBe(404);
+    expect((await missing.json()).code).toBe('POLICY_NOT_FOUND');
+  });
+
+  it('endorses: Idempotency-Key and body required, retries replayed, Location set', async () => {
+    const policy = backend.addPolicy();
+    const browser = await signedIn();
+    const path = `/api/policies/${idOf(policy)}/endorsements`;
+    const endorsement = { insuredValue: 300000, effectiveDate: '2027-06-01', reason: 'New oven' };
+
+    expect((await browser.request('POST', path, endorsement)).status).toBe(400); // no key
+    expect((await command(browser, path, { ...endorsement, insuredValue: -1 })).status).toBe(400);
+    expect(backend.requests).toHaveLength(0);
+
+    const key = randomUUID();
+    const created = await command(browser, path, endorsement, key);
+    const retried = await command(browser, path, endorsement, key);
+
+    expect(created.status).toBe(201);
+    expect(created.headers.get('Location')).toBe(`/api/policies/${idOf(policy)}`);
+    expect(await retried.json()).toEqual(await created.json());
+    expect(backend.requests.map((request) => request.headers.idempotencyKey)).toEqual([key, key]);
+  });
+
+  it('schedules and withdraws a cancellation; backend conflicts pass through', async () => {
+    const policy = backend.addPolicy();
+    const browser = await signedIn();
+    const base = `/api/policies/${idOf(policy)}`;
+
+    const notScheduled = await command(browser, `${base}/cancellation/withdraw`, { reason: 'x' });
+    expect(notScheduled.status).toBe(409);
+    expect((await notScheduled.json()).code).toBe('CANCELLATION_NOT_SCHEDULED');
+
+    const cancel = await command(browser, `${base}/cancel`, {
+      effectiveDate: '2027-09-01',
+      reason: 'Business closed',
+    });
+    const cancelled = await cancel.json();
+    expect(cancel.status).toBe(200);
+    expect(cancelled).toMatchObject({ status: 'SCHEDULED', refund: 937.75, currency: 'EUR' });
+
+    const withdraw = await command(browser, `${base}/cancellation/withdraw`, {
+      reason: 'Reopened',
+    });
+    expect(withdraw.status).toBe(200);
+    expect(await withdraw.json()).toMatchObject({
+      cancellationId: cancelled.cancellationId,
+      status: 'WITHDRAWN',
+      cancellationEffectiveDate: '2027-09-01',
+    });
+
+    expect((await command(browser, `${base}/cancel`, { reason: 'No date' })).status).toBe(400);
+  });
+});

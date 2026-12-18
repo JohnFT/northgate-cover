@@ -3,8 +3,7 @@
  * app imports these types and lists.
  */
 
-export const BUSINESS_TYPES = ['OFFICE', 'RETAIL_SHOP', 'RESTAURANT', 'WORKSHOP'] as const;
-export type BusinessType = (typeof BUSINESS_TYPES)[number];
+import type { BusinessType, Money } from './common.contract';
 
 /** EXPIRED is derived from the validity end when the quote is read. */
 export const QUOTE_STATUSES = ['OPEN', 'ISSUED', 'EXPIRED'] as const;
@@ -12,11 +11,6 @@ export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
 
 export const QUOTE_REVIEW_STATUSES = ['NOT_REQUIRED', 'PENDING', 'APPROVED', 'REJECTED'] as const;
 export type QuoteReviewStatus = (typeof QUOTE_REVIEW_STATUSES)[number];
-
-export interface Money {
-  readonly amount: number;
-  readonly currency: string;
-}
 
 /**
  * A projected quote (read model). It may lag behind a command: compare
@@ -42,15 +36,6 @@ export interface QuoteView {
   readonly projectedAggregateVersion: number;
   readonly projectedAt: string;
   readonly evaluatedAt: string;
-}
-
-/** Zero-based page, newest first. */
-export interface Page<T> {
-  readonly content: readonly T[];
-  readonly page: number;
-  readonly size: number;
-  readonly totalElements: number;
-  readonly totalPages: number;
 }
 
 /** Query of GET /api/quotes. Every field is optional. */

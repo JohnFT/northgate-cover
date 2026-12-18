@@ -7,6 +7,8 @@ import { swaggerRoutes } from './core/docs';
 import { HttpClient } from './core/http-client';
 import { correlationId, errorHandler, noStore, notFound } from './core/middlewares';
 import { RedisConnection } from './core/redis';
+import { createOperationsModule } from './operations';
+import { createPoliciesModule } from './policies';
 import { createQuotesModule } from './quotes';
 import { randomUUID } from 'node:crypto';
 import type { SsrRequestContext } from '../../app/core/auth/ssr-request-context';
@@ -36,6 +38,8 @@ export function createBff(config: BffConfig): Bff {
   // Modules
   const auth = createAuthModule({ config, backend, redis });
   const quotes = createQuotesModule({ backend });
+  const policies = createPoliciesModule({ backend });
+  const operations = createOperationsModule({ backend });
   const { csrfProtection, authenticate } = auth.guards;
 
   // /api. Middleware scope: all of /api here; per module at its mount
@@ -43,15 +47,20 @@ export function createBff(config: BffConfig): Bff {
   const router = Router()
     .use(correlationId, noStore, cookieParser(), csrfProtection, express.json({ limit: '16kb' }))
     .use('/auth', auth.router) // public endpoints; /session authenticates itself
-    .use('/quotes', authenticate, quotes.router);
+    .use('/quotes', authenticate, quotes.router)
+    .use('/policies', authenticate, policies.router)
+    .use('/operations', authenticate, operations.router);
 
   if (config.server.swaggerEnabled) {
     router.use(
       '/docs',
-      swaggerRoutes([auth.openApi, quotes.openApi], (req, res, next) => {
-        auth.controller.ensureCsrfCookie(req, res);
-        next();
-      }),
+      swaggerRoutes(
+        [auth.openApi, quotes.openApi, policies.openApi, operations.openApi],
+        (req, res, next) => {
+          auth.controller.ensureCsrfCookie(req, res);
+          next();
+        },
+      ),
     );
   }
 
