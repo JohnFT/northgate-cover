@@ -43,8 +43,9 @@ cd prueba/src/backend && ./gradlew bootRun
 ```
 
 Set `OUTBOX_PUBLISHER_ENABLED=true` and `PROJECTION_CONSUMERS_ENABLED=true` in
-`.env` so queries see new data. Swagger UI needs `OPENAPI_ENABLED=true` and
-`SWAGGER_UI_ENABLED=true`.
+`.env` so queries see new data. Swagger UI (http://localhost:8080/swagger-ui.html)
+needs `OPENAPI_ENABLED=true` and `SWAGGER_UI_ENABLED=true`; it is on in the
+preview. How to sign in from it: [docs/RUNNING.md](../../../docs/RUNNING.md#4-using-swagger).
 
 ## Test
 

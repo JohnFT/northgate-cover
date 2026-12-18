@@ -26,6 +26,14 @@ you keep the volumes. Use test data only.
 | `./preview.sh start` | Resume without rebuilding |
 | `./preview.sh down` | Remove the containers and keep the volumes |
 
+| Swagger UI | URL |
+| --- | --- |
+| BFF | http://127.0.0.1:4201/api/docs |
+| Main backend | http://127.0.0.1:8080/swagger-ui.html |
+| Simple backend | http://127.0.0.1:8081/swagger-ui.html |
+
+How to sign in from each one: [docs/RUNNING.md](docs/RUNNING.md#4-using-swagger).
+
 ## Simple backend and sync
 
 The preview also starts the simple backend on `127.0.0.1:8081`; the main one

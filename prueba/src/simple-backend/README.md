@@ -99,7 +99,12 @@ one. `ApiFlowTest` checks every answer against the main backend's OpenAPI
 ./gradlew bootRun
 ```
 
-The main backend's migrations must have run (users and the policy number sequence). Swagger UI: http://localhost:8081/swagger-ui.html
+The main backend's migrations must have run (users, markets and the policy number sequence),
+so start the main backend at least once first.
+
+Swagger UI: http://localhost:8081/swagger-ui.html (on by default). Run
+`GET /api/auth/csrf`, then `POST /api/auth/login`, and paste the `accessToken` in
+**Authorize**. More in [docs/RUNNING.md](../../../docs/RUNNING.md#4-using-swagger).
 
 ## Endpoints
 

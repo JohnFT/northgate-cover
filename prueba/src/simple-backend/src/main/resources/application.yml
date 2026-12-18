@@ -89,3 +89,19 @@ simple:
     start-window-days: 60
     max-validity-days: 30
     coverage-months: 12
+
+# Swagger UI at /swagger-ui.html (on by default: this API is never public).
+# Copies the XSRF-TOKEN cookie into X-XSRF-TOKEN so login works from the page.
+springdoc:
+  api-docs:
+    enabled: ${OPENAPI_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_UI_ENABLED:true}
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    csrf:
+      enabled: true
+      cookie-name: XSRF-TOKEN
+      header-name: X-XSRF-TOKEN
+  paths-to-match: /api/**
