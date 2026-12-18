@@ -10,6 +10,11 @@ export const QUOTE_STATUSES = ['OPEN', 'ISSUED', 'EXPIRED'] as const;
 export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
 
 export const QUOTE_REVIEW_STATUSES = ['NOT_REQUIRED', 'PENDING', 'APPROVED', 'REJECTED'] as const;
+export const reviewFilters = {
+  pending: { status: 'OPEN', reviewStatus: 'PENDING' },
+  history: { reviewStatus: ['APPROVED', 'REJECTED'] },
+} as const satisfies Record<string, QuoteSearchQuery>;
+
 export type QuoteReviewStatus = (typeof QUOTE_REVIEW_STATUSES)[number];
 
 /**
@@ -45,7 +50,7 @@ export interface QuoteSearchQuery {
   readonly businessIdNumber?: string;
   readonly readyToIssue?: boolean;
   readonly status?: QuoteStatus;
-  readonly reviewStatus?: QuoteReviewStatus;
+  readonly reviewStatus?: QuoteReviewStatus | readonly QuoteReviewStatus[];
   readonly businessType?: BusinessType;
   /** Case-insensitive prefix. */
   readonly businessName?: string;

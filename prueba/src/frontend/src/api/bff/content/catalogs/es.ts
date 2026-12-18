@@ -257,6 +257,13 @@ export const es: Catalog = {
       newQuote: 'Nueva cotización',
       reviewHeading: 'Revisión de riesgos',
       intro: 'Consulta riesgos comerciales, primas anuales y fechas de cobertura.',
+      pending: 'Pendientes',
+      history: 'Historial',
+      historyIntro:
+        'Cotizaciones aprobadas y rechazadas, con las decisiones más recientes primero.',
+      historyEmpty: 'No hay cotizaciones revisadas que coincidan con los filtros.',
+      decision: 'Decisión',
+      reviewedAt: 'Fecha de revisión',
       reviewIntro: 'Cotizaciones abiertas a la espera de una decisión de suscripción.',
       filters: {
         name: 'Negocio',

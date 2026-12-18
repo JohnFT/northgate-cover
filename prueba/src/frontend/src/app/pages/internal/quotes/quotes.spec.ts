@@ -7,7 +7,7 @@ import { routes } from '../../../app.routes';
 import { AuthService } from '../../../core/auth/auth.service';
 import { provideTestContent, settle } from '../../../core/content/content.testing';
 
-for (const path of ['/quotes', '/risk-review']) {
+for (const path of ['/quotes', '/risk-review', '/risk-review?view=history']) {
   it('queries and paginates ' + path, async () => {
     TestBed.configureTestingModule({
       providers: [
@@ -32,17 +32,47 @@ for (const path of ['/quotes', '/risk-review']) {
     const page = harness.routeNativeElement!;
     const request = () => http.expectOne((r) => r.url === '/api/quotes' && r.method === 'GET');
     const first = request();
-    expect(first.request.params.get('reviewStatus')).toBe(
-      path === '/risk-review' ? 'PENDING' : null,
+    const history = path.includes('history');
+    expect(first.request.params.getAll('reviewStatus')).toEqual(
+      history ? ['APPROVED', 'REJECTED'] : path === '/risk-review' ? ['PENDING'] : null,
     );
-    first.flush({ content: [], page: 0, totalPages: 2, totalElements: 11 });
+    expect(first.request.params.get('status')).toBe(path === '/risk-review' ? 'OPEN' : null);
+    const content = history
+      ? ['APPROVED', 'REJECTED'].map((reviewStatus, i) => ({
+          quoteId: String(i),
+          businessName: 'Shop',
+          businessType: 'WORKSHOP',
+          reviewStatus,
+          status: i ? 'EXPIRED' : 'ISSUED',
+          reviewedAt: '2026-10-10T14:00:00Z',
+          insuredValue: { amount: 50000, currency: 'EUR' },
+          annualPremium: { amount: 500, currency: 'EUR' },
+        }))
+      : [];
+    first.flush({ content, page: 0, totalPages: 2, totalElements: 11 });
     harness.detectChanges();
+    if (history) {
+      expect(page.querySelector('a[aria-current=page]')?.textContent).toContain('History');
+      expect(page.querySelector('[data-state=APPROVED]')?.textContent).toContain('Approved');
+      expect(page.querySelector('[data-state=REJECTED]')?.textContent).toContain('Rejected');
+      expect(page.querySelector('a[href="/quotes/0"]')).toBeTruthy();
+      expect(page.querySelector('tbody')?.textContent).toContain('Issued');
+    }
     page.querySelector<HTMLButtonElement>('footer button:last-child')!.click();
     const next = request();
     expect(next.request.params.get('page')).toBe('1');
     next.flush(null, { status: 503, statusText: 'Unavailable' });
     harness.detectChanges();
     expect(page.querySelector('[role=alert]')?.textContent).toContain('Retry');
+    if (path === '/risk-review') {
+      await harness.navigateByUrl('/risk-review?view=history');
+      const switched = request();
+      expect(switched.request.params.has('status')).toBe(false);
+      expect(switched.request.params.get('page')).toBe('0');
+      switched.flush({ content: [], page: 0, totalPages: 0, totalElements: 0 });
+      harness.detectChanges();
+      expect(page.textContent).toContain('No reviewed quotations');
+    }
     http.verify();
   });
 }

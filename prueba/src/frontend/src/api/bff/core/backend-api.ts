@@ -2224,8 +2224,8 @@ export interface operations {
       query?: {
         /** @description OPEN, ISSUED or EXPIRED */
         status?: string;
-        /** @description NOT_REQUIRED, PENDING, APPROVED or REJECTED */
-        reviewStatus?: string;
+        /** @description NOT_REQUIRED, PENDING, APPROVED or REJECTED. Repeat or comma-separate values. APPROVED/REJECTED alone sort by reviewedAt DESC, quoteId DESC. */
+        reviewStatus?: string[];
         /** @description Only open quotes eligible for issuance today */
         readyToIssue?: boolean;
         /** @description OFFICE, RETAIL_SHOP, RESTAURANT or WORKSHOP */

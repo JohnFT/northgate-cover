@@ -77,7 +77,16 @@ export const quoteSearchQuery = z
       .pipe(z.enum(['true', 'false']).optional())
       .transform((v) => (v === undefined ? undefined : v === 'true')),
     status: queryParam().pipe(z.enum(QUOTE_STATUSES).optional()),
-    reviewStatus: queryParam().pipe(z.enum(QUOTE_REVIEW_STATUSES).optional()),
+    reviewStatus: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z
+        .union([z.string(), z.array(z.string())])
+        .transform((value) =>
+          [value].flat().flatMap((part) => part.split(',').map((s) => s.trim())),
+        )
+        .pipe(z.array(z.enum(QUOTE_REVIEW_STATUSES)).min(1))
+        .optional(),
+    ),
     businessType: queryParam().pipe(z.enum(BUSINESS_TYPES).optional()),
     businessIdNumber: queryParam().pipe(z.string().max(20).optional()),
     businessName: queryParam().pipe(z.string().max(255).optional()),

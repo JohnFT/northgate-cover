@@ -255,6 +255,12 @@ export const en: Catalog = {
       newQuote: 'New quotation',
       reviewHeading: 'Risk review',
       intro: 'Browse commercial risks, annual premiums and coverage dates.',
+      pending: 'Pending',
+      history: 'History',
+      historyIntro: 'Approved and rejected quotations, most recent decision first.',
+      historyEmpty: 'No reviewed quotations match your filters.',
+      decision: 'Decision',
+      reviewedAt: 'Reviewed at',
       reviewIntro: 'Open quotations awaiting an underwriting decision.',
       filters: {
         name: 'Business name',

@@ -227,6 +227,12 @@ export interface Catalog {
       readonly newQuote: string;
       readonly reviewHeading: string;
       readonly intro: string;
+      readonly pending: string;
+      readonly history: string;
+      readonly historyIntro: string;
+      readonly historyEmpty: string;
+      readonly decision: string;
+      readonly reviewedAt: string;
       readonly reviewIntro: string;
       readonly filters: {
         readonly name: string;

@@ -1,3 +1,4 @@
+import type { Subscription } from 'rxjs';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
@@ -6,6 +7,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BUSINESS_TYPES, type Page } from '@shared/contracts/common.contract';
 import {
+  reviewFilters,
   QUOTE_REVIEW_STATUSES,
   QUOTE_STATUSES,
   type QuoteView,
@@ -41,12 +43,26 @@ export class Quotes {
   protected type = '';
   private filters: Record<string, string> = {};
 
+  protected readonly views = ['pending', 'history'] as const;
+  protected readonly history = signal(false);
+  private request?: Subscription;
   protected ready = false;
   constructor() {
-    const params = inject(ActivatedRoute).snapshot.queryParams;
-    this.ready = params['readyToIssue'] === 'true';
-    this.status = params['status'] || '';
-    this.reviewStatus = params['reviewStatus'] || '';
+    const route = inject(ActivatedRoute);
+    const params = route.snapshot.queryParams;
+    if (this.review) {
+      this.history.set(params['view'] === 'history');
+      route.queryParams.pipe(takeUntilDestroyed(this.destroy)).subscribe((query) => {
+        const history = query['view'] === 'history';
+        if (history === this.history()) return;
+        this.history.set(history);
+        this.load();
+      });
+    } else {
+      this.ready = params['readyToIssue'] === 'true';
+      this.status = params['status'] || '';
+      this.reviewStatus = params['reviewStatus'] || '';
+    }
     this.collect();
     const first = initialData('quotes');
     if (first === undefined) this.load();
@@ -68,7 +84,7 @@ export class Quotes {
   }
 
   protected load(page = 0) {
-    if (this.loading()) return;
+    this.request?.unsubscribe();
     this.loading.set(true);
     this.selected.set(null);
     this.error.set(null);
@@ -77,9 +93,9 @@ export class Quotes {
       ...this.filters,
       page,
       size: 10,
-      ...(this.review ? { status: 'OPEN', reviewStatus: 'PENDING' } : {}),
+      ...(this.review ? reviewFilters[this.history() ? 'history' : 'pending'] : {}),
     };
-    this.http
+    this.request = this.http
       .get<Page<QuoteView>>('/api/quotes', { params })
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({

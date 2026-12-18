@@ -22,7 +22,9 @@
         <h1 class="text-3xl font-bold tracking-tight">
           {{ review ? t.reviewHeading : t.heading }}
         </h1>
-        <p class="mt-1 text-base text-muted">{{ review ? t.reviewIntro : t.intro }}</p>
+        <p class="mt-1 text-base text-muted">
+          {{ history() ? t.historyIntro : review ? t.reviewIntro : t.intro }}
+        </p>
       </div>
       @if (c.permissions.createQuote) {
         <a class="btn btn-primary" routerLink="/quotes/new"
@@ -33,6 +35,23 @@
         >
       }
     </div>
+    @if (review) {
+      <nav class="mt-5 flex overflow-auto border-b border-line" [attr.aria-label]="t.reviewHeading">
+        @for (k of views; track k) {
+          @let active = history() === (k === 'history');
+          <a
+            routerLink="/risk-review"
+            [queryParams]="k === 'history' ? { view: k } : {}"
+            class="cursor-pointer border-b-[3px] px-4 py-3 text-base sm:px-6"
+            [class.border-transparent]="!active"
+            [class.font-semibold]="active"
+            [class.text-muted]="!active"
+            [attr.aria-current]="active ? 'page' : null"
+            >{{ t[k] }}</a
+          >
+        }
+      </nav>
+    }
     <form class="card mt-6 mb-6 flex flex-wrap items-end gap-4 p-6" (ngSubmit)="search()">
       <label class="field min-w-44 flex-[2]"
         >{{ t.filters.name
@@ -105,11 +124,17 @@
             <thead>
               <tr>
                 <th>{{ t.columns.business }}</th>
+                @if (history()) {
+                  <th>{{ t.filters.type }}</th>
+                }
                 <th>{{ t.columns.insuredValue }}</th>
                 <th>{{ t.columns.annualPremium }}</th>
                 <th>{{ t.columns.status }}</th>
-                <th>{{ t.columns.review }}</th>
-                <th>{{ t.columns.start }}</th>
+                <th>{{ history() ? t.decision : t.columns.review }}</th>
+                <th>{{ history() ? t.reviewedAt : t.columns.start }}</th>
+                @if (history()) {
+                  <th>{{ t.details.details }}</th>
+                }
               </tr>
             </thead>
             <tbody>
@@ -126,27 +151,34 @@
                         <a class="link font-semibold" [routerLink]="['/quotes', q.quoteId]">{{
                           q.businessName
                         }}</a>
-                        <small class="block text-xs text-muted">{{
-                          c.common.businessType[q.businessType]
-                        }}</small>
+                        @if (!history()) {
+                          <small class="block text-xs text-muted">{{
+                            c.common.businessType[q.businessType]
+                          }}</small>
+                        }
                       </div>
-                      <button
-                        type="button"
-                        class="ml-auto rounded-md p-1 text-muted hover:bg-soft"
-                        (click)="selected.set(selected() === q ? null : q)"
-                        [attr.aria-expanded]="selected() === q"
-                        [attr.aria-label]="t.details.details"
-                      >
-                        <span
-                          class="block transition-transform"
-                          [class.rotate-180]="selected() === q"
-                          ><ng-container
-                            [ngTemplateOutlet]="icon"
-                            [ngTemplateOutletContext]="{ $implicit: icons.chevron }"
-                        /></span>
-                      </button>
+                      @if (!history()) {
+                        <button
+                          type="button"
+                          class="ml-auto rounded-md p-1 text-muted hover:bg-soft"
+                          (click)="selected.set(selected() === q ? null : q)"
+                          [attr.aria-expanded]="selected() === q"
+                          [attr.aria-label]="t.details.details"
+                        >
+                          <span
+                            class="block transition-transform"
+                            [class.rotate-180]="selected() === q"
+                            ><ng-container
+                              [ngTemplateOutlet]="icon"
+                              [ngTemplateOutletContext]="{ $implicit: icons.chevron }"
+                          /></span>
+                        </button>
+                      }
                     </div>
                   </td>
+                  @if (history()) {
+                    <td>{{ c.common.businessType[q.businessType] }}</td>
+                  }
                   <td>{{ q.insuredValue | money: f }}</td>
                   <td>{{ q.annualPremium | money: f }}</td>
                   <td>
@@ -157,7 +189,14 @@
                       c.common.reviewStatus[q.reviewStatus]
                     }}</span>
                   </td>
-                  <td>{{ q.startDate | day: f }}</td>
+                  @if (history()) {
+                    <td>{{ q.reviewedAt ? (q.reviewedAt | day: f : 'time') : '—' }}</td>
+                    <td>
+                      <a class="link" [routerLink]="['/quotes', q.quoteId]">{{ t.details.open }}</a>
+                    </td>
+                  } @else {
+                    <td>{{ q.startDate | day: f }}</td>
+                  }
                 </tr>
                 @if (selected() === q) {
                   <tr>
@@ -187,7 +226,9 @@
                 }
               } @empty {
                 <tr>
-                  <td colspan="6" class="text-muted">{{ t.empty }}</td>
+                  <td [attr.colspan]="history() ? 8 : 6" class="text-muted">
+                    {{ history() ? t.historyEmpty : t.empty }}
+                  </td>
                 </tr>
               }
             </tbody>

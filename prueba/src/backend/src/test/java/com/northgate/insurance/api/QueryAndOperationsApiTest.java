@@ -117,6 +117,36 @@ class QueryAndOperationsApiTest extends ApplicationIntegrationTest {
     }
 
     @Test
+    void historyIncludesIssuedQuotesAndOrdersByDecisionInsteadOfCreation() throws Exception {
+        String prefix = "History " + UUID.randomUUID().toString().substring(0, 8);
+        LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
+        UUID approved = createQuote(prefix + " A", today, "OFFICE", "600000");
+        UUID rejected = createQuote(prefix + " B", today, "OFFICE", "600000");
+        createQuote(prefix + " C", today, "OFFICE", "600000");
+
+        var reason = Map.of("reason", "Risk assessment");
+        assertThat(api.command(analyst, "/api/quotes/" + rejected + "/reject", reason, UUID.randomUUID())
+                .getStatus()).isEqualTo(200);
+        assertThat(api.command(analyst, "/api/quotes/" + approved + "/approve", reason, UUID.randomUUID())
+                .getStatus()).isEqualTo(200);
+        assertThat(api.command(agent, "/api/quotes/" + approved + "/issue", reason, UUID.randomUUID())
+                .getStatus()).isEqualTo(201);
+        assertThat(api.command(admin, "/api/operations/projections/rebuild", reason, null).getStatus())
+                .isEqualTo(200);
+
+        String query = "/api/quotes?businessName=" + prefix + "&reviewStatus=";
+        assertThat(ids(api.read(api.get(analyst, query + "REJECTED")))).containsExactly(rejected.toString());
+        for (String filter : java.util.List.of("APPROVED,REJECTED", "APPROVED&reviewStatus=REJECTED")) {
+            var page = api.read(api.get(analyst, query + filter));
+            assertThat(ids(page)).containsExactly(approved.toString(), rejected.toString());
+            var first = page.get("content").get(0);
+            assertThat(first.get("status").asString()).isEqualTo("ISSUED");
+            assertThat(first.get("reviewStatus").asString()).isEqualTo("APPROVED");
+            assertThat(first.get("reviewedAt").asString()).isNotBlank();
+        }
+    }
+
+    @Test
     void searchPaginatesWithExactTotalsAndStableOrderAfterARebuild() throws Exception {
 
         String prefix = "Query " + UUID.randomUUID().toString().substring(0, 8);
@@ -186,6 +216,7 @@ class QueryAndOperationsApiTest extends ApplicationIntegrationTest {
     @Test
     void queryParametersAreValidatedAndMissingResourcesAreProblemDetails() throws Exception {
 
+        assertProblem(api.get(agent, "/api/quotes?reviewStatus=PENDING,UNKNOWN"), 400, "VALIDATION_ERROR");
         assertProblem(api.get(agent, "/api/quotes?size=101"), 400, "VALIDATION_ERROR");
         assertProblem(api.get(agent, "/api/quotes?size=0"), 400, "VALIDATION_ERROR");
         assertProblem(api.get(agent, "/api/quotes?page=-1"), 400, "VALIDATION_ERROR");
@@ -227,11 +258,15 @@ class QueryAndOperationsApiTest extends ApplicationIntegrationTest {
     }
 
     private UUID createQuote(String name, LocalDate start) throws Exception {
+        return createQuote(name, start, "WORKSHOP", "40000");
+    }
+
+    private UUID createQuote(String name, LocalDate start, String type, String value) throws Exception {
         var created = api.command(agent, "/api/quotes", Map.of(
                 "businessIdType", "VAT", "businessIdNumber", "ES1234",
                 "businessName", name,
-                "businessType", "WORKSHOP",
-                "insuredValue", new BigDecimal("40000"),
+                "businessType", type,
+                "insuredValue", new BigDecimal(value),
                 "startDate", start.toString(),
                 "reason", "Query test"), UUID.randomUUID());
         assertThat(created.getStatus()).isEqualTo(201);
