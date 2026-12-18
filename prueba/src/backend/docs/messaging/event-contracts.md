@@ -13,6 +13,16 @@ consumer contract (`ProjectedEventKind`). Design rationale: ADR 0004. Machine-re
 | Policy projection queue | `northgate.policy.projection` | durable, bound `policy.#` | DLX `northgate.dlx`, DL key `policy.projection.failed` |
 | Quote DLQ | `northgate.quote.projection.dlq` | durable | bound to `quote.projection.failed` |
 | Policy DLQ | `northgate.policy.projection.dlq` | durable | bound to `policy.projection.failed` |
+| Simple backend import queue | `northgate.sync.from-simple` | durable, bound `simple.#` | DLX `northgate.dlx`, DL key `sync.from-simple.failed`; only with `SIMPLE_SYNC_ENABLED` |
+| Simple backend sync queue | `northgate.simple.sync` | durable, bound `quote.#`, `policy.#` | declared and consumed by the simple backend |
+
+### Sync with the simple backend
+
+`prueba/src/simple-backend` publishes the same envelope and payloads, with the routing key prefixed
+`simple.` so the projections never read them directly. The `sync` module imports each one into the write
+model and the outbox, in one transaction and with the same event id; the outbox publisher then emits it
+under the canonical routing key, and the projections handle it like any local event. Its own users do not
+exist here: their ids are replaced by the technical user `simple-backend-sync` (V30), in rows and payloads.
 
 Declared by the application (`RabbitMQConfiguration`) when it first connects. There is no queue for `user.#`:
 user and identity events are audit-only (ADR 0004, approved 2026-12-17). Historical `user.*` outbox rows are
@@ -41,9 +51,9 @@ Amounts are JSON numbers to be read as decimals (never binary floats), paired wi
 
 | Routing key | eventType | Events per version | Payload fields |
 |---|---|---|---|
-| `quote.quote.created` | `QuoteCreated` | 1 (version 1) | `businessName`, `businessType`, `insuredValue`, `annualPremium`, `currency`, `startDate`, `expiredAt`, `status` (`OPEN`), `reviewStatus`, `marketId`, `marketVersion` |
-| `quote.quote.approved` | `QuoteApproved` | 1 | `reviewStatus` |
-| `quote.quote.rejected` | `QuoteRejected` | 1 | `reviewStatus` |
+| `quote.quote.created` | `QuoteCreated` | 1 (version 1) | `businessName`, `businessType`, `insuredValue`, `annualPremium`, `currency`, `startDate`, `expiredAt`, `status` (`OPEN`), `reviewStatus`, `marketId`, `marketVersion`, `createdBy`, `businessIdType`, `businessIdNumber` (both optional) |
+| `quote.quote.approved` | `QuoteApproved` | 1 | `reviewStatus`, `reviewedBy`, `reviewReason` |
+| `quote.quote.rejected` | `QuoteRejected` | 1 | `reviewStatus`, `reviewedBy`, `reviewReason` |
 | `quote.quote.issued` | `QuoteIssued` | 1 | `policyId`, `status` |
 | `policy.policy.issued` | `PolicyIssued` | 2 (with movements; version 1) | `policyId`, `quoteId`, `policyNumber`, `businessName`, `businessType`, `insuredValue`, `annualPremium`, `currency`, `startDate`, `endDate`, `versionNumber`, `marketId`, `marketVersion`, `issuedAt`, `issuedBy`, `reason` |
 | `policy.policy.endorsed` | `PolicyEndorsed` | 2 | `policyId`, `versionNumber`, `previousVersionNumber`, `previousInsuredValue`, `newInsuredValue`, `previousAnnualPremium`, `newAnnualPremium`, `currency`, `effectiveDate`, `performedBy`, `reason` |

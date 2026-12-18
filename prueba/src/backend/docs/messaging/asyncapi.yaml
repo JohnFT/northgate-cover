@@ -108,10 +108,15 @@ components:
         reviewStatus: { type: string, enum: [NOT_REQUIRED, PENDING] }
         marketId: { type: string }
         marketVersion: { type: integer }
+        createdBy: { type: string, format: uuid }
+        businessIdType: { type: string, enum: [NIT, VAT, EIN, OTHER] }
+        businessIdNumber: { type: string }
     ReviewPayload:
       type: object
       properties:
         reviewStatus: { type: string, enum: [APPROVED, REJECTED] }
+        reviewedBy: { type: string, format: uuid }
+        reviewReason: { type: string }
     QuoteIssuedPayload:
       type: object
       properties:
