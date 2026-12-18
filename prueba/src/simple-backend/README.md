@@ -7,29 +7,34 @@ instead of 38.7k. It is an independent API on port 8090 with its own schema
 
 ## Structure
 
-`defaults` holds the whole application. `v1` holds only what version 1 of the API
-changes, with the same folders; anything it does not define is taken from `defaults`.
+By business module first, then by layer. In each module `common` holds what does not
+depend on the API version, `base` is the default API and `v1` (created only when
+version 1 changes something) holds just the overrides, with the same folders.
 
 ```
 com.northgate.simple
-├── defaults/
-│   ├── controllers/    HTTP only: validate, read the actor, call a task through its interface
-│   ├── interfaces/     one contract per use case (CreateQuoteTaskInterface…)
-│   ├── tasks/          business logic, one use case per class (quote, policy, user, sync)
-│   ├── rules/          pure rules: rating, proration, policy and quote status, markets
-│   ├── repositories/   Spring Data JPA
-│   ├── models/         entity/ (JPA), enums, Market, PremiumBreakdown, filters
-│   ├── beans/          request/ and response/ (the endpoint JSON), event/ (the envelope)
-│   ├── marshallers/    entity → endpoint response (QuoteMarshaller, PolicyMarshaller…)
-│   ├── mappers/        request → entity, entity → event payload
-│   ├── messaging/      RabbitMQ listener and event serialization
-│   ├── config/         security (JWT, Argon2), properties, version routing
-│   └── exceptions/
-└── v1/                 only the overrides of version 1 (same folders)
+├── SimpleApplication.java
+├── config/              security (JWT, Argon2), properties, clock, version routing
+├── shared/              exception/ (errors), dto/ (Money, Reason), model/ (PageResult),
+│                        web/ (Actor, Paging), util/, constants/ (enums)
+├── quotation/
+│   ├── common/          entity/, repository/, model/, service/ (quote status)
+│   └── base/            controller/, interfaces/, task/, dto/{request,response}/,
+│                        marshaller/ (entity → response), mapper/ (request → entity)
+├── policy/              common/ (entities, repositories, proration, status) + base/
+├── ledger/              common/ (premium movements) + base/ (GET movements)
+├── rating/              common/ (markets, premium calculation) + base/ (GET markets)
+├── identity/            common/ (shared users, credentials, tokens) + base/ (auth, users)
+└── sync/                outbox, relay, listener, importer of the main backend's events
 ```
 
-A request flows `controller → interface → task → rules + repository → marshaller → response`,
-and a message `listener → serializer → task → repository`.
+- `task` is one use case: it orchestrates, owns the transaction and is called by a
+  controller through its interface. `common/service` is stateless business logic
+  reused by tasks (premium calculation, proration, statuses).
+- Dependencies, checked by `ArchitectureTest`: `v1 → base → common`, never backwards;
+  a module only uses another module's `common`; `shared` uses no module.
+- A versioned class carries the version in its name (`QuoteV1Controller`) so it never
+  clashes with the default one.
 
 ## Versions
 

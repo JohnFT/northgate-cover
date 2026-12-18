@@ -1,5 +1,11 @@
 package com.northgate.simple;
 
+import com.northgate.simple.sync.entity.OutboxEvent;
+import com.northgate.simple.sync.model.EventEnvelope;
+import com.northgate.simple.sync.serializer.EventSerializer;
+import com.northgate.simple.sync.serializer.JsonSerializer;
+import com.northgate.simple.sync.task.ImportCurrentEventTask;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
@@ -11,12 +17,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-
-import com.northgate.simple.defaults.beans.event.EventEnvelope;
-import com.northgate.simple.defaults.models.entity.OutboxEvent;
-import com.northgate.simple.defaults.messaging.EventSerializer;
-import com.northgate.simple.defaults.messaging.JsonSerializer;
-import com.northgate.simple.defaults.tasks.sync.ImportCurrentEventTask;
 
 /** Events of the main backend, in its exact payload format, applied to the simple schema. */
 class SyncImportTest extends PostgresTestBase {
