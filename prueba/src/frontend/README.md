@@ -9,6 +9,11 @@ described in `../backend/docs/adr/0005-angular-ssr-bff.md`:
 - The backend authorizes every call. What the UI shows from the user's
   permissions is a hint only.
 
+**Where this fits.** This is the only public entry point of the system. It
+calls one of the two backends (the main one or the simple one, chosen with
+`BFF_BACKEND`), which serve the same contract. The whole picture is in
+[docs/ARCHITECTURE.md](../../../docs/ARCHITECTURE.md).
+
 ## Structure
 
 One Express server, two applications. `src/api/index.ts` configures the routes (`createApi`); `src/server.ts` only starts the server:
@@ -190,6 +195,8 @@ absent, as in server renders) and answers 400 to a version it does not serve.
 | GET | `/api/content/pages/{page}` | | Public. The page's texts in the language (`?locale=`, then the `ng-locale` cookie, then `Accept-Language`), the formats (`es-ES`/`en-GB`, currency, UTC) and which page actions the user's permissions allow (all false signed out) |
 | GET | `/api/quotes` | | `QUOTE_READ`. 200 page of quotes; query `status`, `reviewStatus`, `businessType`, `businessName`, `page`, `size` (1–100) |
 | GET | `/api/quotes/{id}` | | `QUOTE_READ`. 200 quote, or 404 while not yet projected |
+| GET | `/api/quotes/markets` | | `QUOTE_CREATE`. 200 active markets and their limits |
+| POST | `/api/quotes/simulations` | ✔ | `QUOTE_CREATE`, `{ businessType, insuredValues, currency }`. 200 premium for each value (no record) |
 | POST | `/api/quotes` | ✔ | `QUOTE_CREATE`, `Idempotency-Key`. 201 `{ quoteId, aggregateVersion }` and `Location` |
 | POST | `/api/quotes/{id}/approve` | ✔ | `QUOTE_APPROVE`, `Idempotency-Key`, `{ reason }`. 200 `{ quoteId, aggregateVersion }` |
 | POST | `/api/quotes/{id}/reject` | ✔ | `QUOTE_REJECT`, `Idempotency-Key`, `{ reason }`. 200 `{ quoteId, aggregateVersion }` |
@@ -197,9 +204,17 @@ absent, as in server renders) and answers 400 to a version it does not serve.
 | GET | `/api/policies` | | `POLICY_READ`. 200 page of policies; query `status` (ACTIVE = in force), `policyNumber`, `businessName`, `businessType`, `quoteId`, `asOf`, `page`, `size` |
 | GET | `/api/policies/{id}` | | `POLICY_READ`. 200 `{ summary, versions, latestCancellation, … }` for `asOf`, or 404 while not yet projected |
 | GET | `/api/policies/{id}/movements` | | `POLICY_READ`. 200 page of premium movements (ledger order); `page`, `size` |
+| POST | `/api/policies/{id}/endorsements/simulation` | ✔ | `POLICY_ENDORSE`, `{ insuredValue, effectiveDate }`. 200 impact and rating breakdown, nothing recorded |
 | POST | `/api/policies/{id}/endorsements` | ✔ | `POLICY_ENDORSE`, `Idempotency-Key`, `{ insuredValue, effectiveDate, reason }`. 201 and `Location` |
+| POST | `/api/policies/{id}/endorsements/{version}/withdraw` | ✔ | `POLICY_ENDORSE`, `Idempotency-Key`, `{ reason }`. 200; withdraws a pending endorsement (409 `ENDORSEMENT_ALREADY_SCHEDULED` blocks a second one while it is pending) |
+| POST | `/api/policies/{id}/cancel/simulation` | ✔ | `POLICY_CANCEL`, `{ effectiveDate }`. 200 refund preview, nothing recorded |
 | POST | `/api/policies/{id}/cancel` | ✔ | `POLICY_CANCEL`, `Idempotency-Key`, `{ effectiveDate, reason }`. 200 with the refund |
 | POST | `/api/policies/{id}/cancellation/withdraw` | ✔ | `POLICY_WITHDRAW_CANCELLATION`, `Idempotency-Key`, `{ reason }`. 200 with the reversal |
+| GET | `/api/markets` | | `MARKET_MANAGE`. 200 markets with their versions and validity periods |
+| POST | `/api/markets/versions` | ✔ | `MARKET_MANAGE`. New market version (rates, limits, thresholds) |
+| POST | `/api/markets/periods` | ✔ | `MARKET_MANAGE`. Schedule a version for a period |
+| POST | `/api/markets/periods/{id}/end` | ✔ | `MARKET_MANAGE`. End a period on a date |
+| DELETE | `/api/markets/periods/{id}` | ✔ | `MARKET_MANAGE`. Remove a period that has not started |
 | GET | `/api/operations/outbox` | | `OUTBOX_READ`. 200 counts by status |
 | GET | `/api/operations/outbox/failed` | | `OUTBOX_READ`. 200 FAILED messages (never the payload); `limit` 1–200 |
 | POST | `/api/operations/outbox/{eventId}/replay` | ✔ | `OUTBOX_REPLAY`, `{ reason }`. 200, or 409 when no longer FAILED |
@@ -275,5 +290,7 @@ Without Docker the run fails (it never skips silently).
 - Done: Angular pages for sign-in, password recovery and change, dashboard,
   quotations, risk review, policies and records, with texts, formats and
   permissions from the BFF in Spanish and English, styled with Tailwind.
-- Next: a user API for the create-user page (a preview today); the workspace
-  data could move to TanStack Query like the page content.
+- Done: policy detail, endorse, cancel, withdraw (endorsement and
+  cancellation), result screens and movements, with every amount from the
+  backend's simulation endpoints; markets administration; user creation.
+- Next: the workspace data could move to TanStack Query like the page content.

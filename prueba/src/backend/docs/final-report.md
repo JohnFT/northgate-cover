@@ -1,5 +1,7 @@
 # Northgate Cover backend: final report
 
+> **Snapshot of the backend phase (2026-12-17).** Later work (simple backend, sync, simulations, endorsement withdrawal, market administration, new screens) is not listed here. For the current state, see the [root README](../../../../README.md) and [docs/ARCHITECTURE.md](../../../../docs/ARCHITECTURE.md).
+
 - **Date:** 2026-12-17 (updated after developer review of the architectural decisions)
 - **Scope:** Phases 6.21 (outbox publication), 6.23 (query API), 6.24 (OpenAPI), 6.25 (tests), 6.26 (docs),
   6.27 (frontend handoff), 6.28 (quality review)

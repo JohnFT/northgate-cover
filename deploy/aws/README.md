@@ -1,62 +1,84 @@
-# Despliegue en AWS (ECS Fargate)
+# Deploy on AWS (ECS Fargate)
 
-> **Opción económica (~USD 30 al mes):** toda la pila en una sola EC2. Ver [../ec2/README.md](../ec2/README.md). Esta guía describe la opción de producción con ECS Fargate (~USD 150-200 al mes).
+> **Low-cost option (~USD 17–30 a month):** the whole stack on one EC2 machine.
+> See [../ec2/README.md](../ec2/README.md). This guide describes the production
+> option with ECS Fargate (~USD 150–200 a month).
 
-Cada servicio tiene su `Dockerfile` multi-etapa junto a su código; la cabecera de cada uno lista las variables que necesita. Son las mismas imágenes que usa `./preview.sh`.
+Each service has its multi-stage `Dockerfile` next to its code; the header of
+each one lists the variables it needs. They are the same images `./preview.sh`
+uses.
 
-| Imagen | Código | Puerto | ¿Público? |
+| Image | Code | Port | Public? |
 | --- | --- | --- | --- |
-| `northgate-frontend` (Angular SSR + BFF) | `prueba/src/frontend` | 4000 | Sí, detrás de un ALB con HTTPS |
-| `northgate-backend` | `prueba/src/backend` | 8080 | No, subred privada |
-| `northgate-simple-backend` | `prueba/src/simple-backend` | 8081 | No, subred privada |
+| `northgate-frontend` (Angular SSR + BFF) | `prueba/src/frontend` | 4000 | Yes, behind an ALB with HTTPS |
+| `northgate-backend` | `prueba/src/backend` | 8080 | No, private subnet |
+| `northgate-simple-backend` | `prueba/src/simple-backend` | 8081 | No, private subnet |
 
-## 1. Infraestructura gestionada
+## 1. Managed infrastructure
 
-- **RDS PostgreSQL 17**: base `northgate`, usuario `northgate`. `DB_URL` con `sslmode=require`.
-- **Amazon MQ (RabbitMQ)**: puerto 5671 con TLS (`RABBITMQ_SSL_ENABLED=true`), vhost `northgate`.
-- **ElastiCache Redis** con TLS y contraseña: `BFF_REDIS_URL=rediss://:contraseña@host:6379`.
-- **SES SMTP** para los correos: `BFF_SMTP_URL=smtps://usuario:contraseña@email-smtp.<región>.amazonaws.com:465`.
-- **ECS Service Connect o Cloud Map** para que el frontend llegue a `backend.northgate.local:8080` y `simple-backend.northgate.local:8081`.
+- **RDS PostgreSQL 17**: database `northgate`, user `northgate`. `DB_URL` with
+  `sslmode=require`.
+- **Amazon MQ (RabbitMQ)**: port 5671 with TLS (`RABBITMQ_SSL_ENABLED=true`),
+  vhost `northgate`.
+- **ElastiCache Redis** with TLS and a password:
+  `BFF_REDIS_URL=rediss://:password@host:6379`.
+- **SES SMTP** for emails:
+  `BFF_SMTP_URL=smtps://user:password@email-smtp.<region>.amazonaws.com:465`.
+- **ECS Service Connect or Cloud Map** so the frontend reaches
+  `backend.northgate.local:8080` and `simple-backend.northgate.local:8081`.
 
-## 2. Secretos
+## 2. Secrets
 
-Un secreto JSON en Secrets Manager, `northgate/prod`, con estas claves (cada una con `openssl rand -base64 48` o la contraseña del servicio):
+One JSON secret in Secrets Manager, `northgate/prod`, with these keys (each one
+from `openssl rand -base64 48` or the service's password):
 
-`DB_PASSWORD`, `RABBITMQ_PASSWORD`, `JWT_SECRET`, `SIMPLE_JWT_SECRET`, `BFF_SERVICE_KEY`, `BFF_SESSION_SECRET` (`openssl rand -base64 32`), `BFF_REDIS_URL`, `BFF_SMTP_URL`.
+`DB_PASSWORD`, `RABBITMQ_PASSWORD`, `JWT_SECRET`, `SIMPLE_JWT_SECRET`,
+`BFF_SERVICE_KEY`, `BFF_SESSION_SECRET` (`openssl rand -base64 32`),
+`BFF_REDIS_URL`, `BFF_SMTP_URL`.
 
-Los tokens se firman con HS256: `JWT_SECRET` y `SIMPLE_JWT_SECRET` deben tener al menos 32 bytes y los backends no arrancan sin ellos. El rol `ecsTaskExecutionRole` necesita `secretsmanager:GetSecretValue` sobre ese secreto.
+Tokens are signed with HS256: `JWT_SECRET` and `SIMPLE_JWT_SECRET` must be at
+least 32 bytes and the backends do not start without them. The
+`ecsTaskExecutionRole` needs `secretsmanager:GetSecretValue` on that secret.
 
-## 3. Construir y subir las imágenes
+## 3. Build and push the images
 
 ```sh
-AWS_REGION=eu-west-1 ./deploy/aws/push-images.sh        # etiqueta = commit actual
+AWS_REGION=eu-west-1 ./deploy/aws/push-images.sh        # tag = current commit
 ```
 
-Construye para `linux/amd64`, crea los repositorios ECR si faltan y sube las tres imágenes.
+It builds for `linux/amd64`, creates the ECR repositories if missing and pushes
+the three images.
 
-## 4. Definiciones de tarea
+## 4. Task definitions
 
-`backend.task.json`, `simple-backend.task.json` y `frontend.task.json` son plantillas: sustituye `ACCOUNT`, `REGION`, `TAG`, `RDS_ENDPOINT`, el host de Amazon MQ y `APP_DOMAIN`, y regístralas:
+`backend.task.json`, `simple-backend.task.json` and `frontend.task.json` are
+templates: replace `ACCOUNT`, `REGION`, `TAG`, `RDS_ENDPOINT`, the Amazon MQ
+host and `APP_DOMAIN`, then register them:
 
 ```sh
 aws ecs register-task-definition --cli-input-json file://deploy/aws/backend.task.json
 ```
 
-Antes del primer despliegue, crea los grupos de logs. El rol de ejecución estándar puede escribir en CloudWatch, pero no crear grupos:
+Before the first deployment, create the log groups. The standard execution
+role can write to CloudWatch but cannot create groups:
 
 ```sh
 for f in backend simple-backend frontend; do aws logs create-log-group --log-group-name /ecs/northgate-$f; done
 ```
 
-Luego crea un servicio ECS por tarea. Arranca primero el backend, porque migra el esquema compartido, y después el simple y el frontend. El ALB apunta al puerto 4000 del frontend con health check en `/api/auth/csrf`.
+Then create one ECS service per task. Start the main backend first, because it
+migrates the shared schema, then the simple backend and the frontend. The ALB
+targets the frontend's port 4000 with a health check on `/api/auth/csrf`.
 
-Ya vienen configurados:
+Already configured:
 
-- Cookies seguras (`AUTH_COOKIE_SECURE`, `BFF_COOKIE_SECURE`).
-- `BFF_TRUST_PROXY=1` detrás del ALB.
-- Logs JSON para CloudWatch (`LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`).
-- Apagado ordenado: Spring lo hace por defecto y `stopTimeout` es 40 s.
+- Secure cookies (`AUTH_COOKIE_SECURE`, `BFF_COOKIE_SECURE`).
+- `BFF_TRUST_PROXY=1` behind the ALB.
+- JSON logs for CloudWatch (`LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`).
+- Graceful shutdown: Spring does it by default and `stopTimeout` is 40 s.
 
-## 5. Primer administrador
+## 5. First administrator
 
-En el primer despliegue añade al backend `ADMIN_BOOTSTRAP_ENABLED=true` y las variables `ADMIN_BOOTSTRAP_*` (ver `.env.example`; la contraseña como secreto). Cuando el administrador exista, quítalas y vuelve a desplegar.
+On the first deployment, add `ADMIN_BOOTSTRAP_ENABLED=true` and the
+`ADMIN_BOOTSTRAP_*` variables to the backend (see `.env.example`; the password
+as a secret). Once the administrator exists, remove them and redeploy.

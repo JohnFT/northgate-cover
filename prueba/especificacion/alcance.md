@@ -1,26 +1,39 @@
-# Alcance
+# Scope
 
-El ejercicio plantea un agente único, importes en EUR y unas cuatro horas orientativas. El [informe técnico](../src/backend/docs/final-report.md) contiene una correspondencia provisional. Ante la ausencia del enunciado completo en el repositorio, se conserva su orden para R01 y R03–R06, se agrupan las consultas en R02 y se asigna la revisión a R07 según la consigna.
+The exercise assumes a single agent, amounts in EUR and about four hours of
+work. The [technical report](../src/backend/docs/final-report.md) contains a
+provisional mapping. Since the full brief is not in the repository, its order
+is kept for R01 and R03–R06, queries are grouped in R02 and risk review is
+assigned to R07, as the brief states.
 
-| Requisito | Resultado |
+| Requirement | Outcome |
 |---|---|
-| R01 | Cotizar por actividad y valor asegurado con prima mínima, recargo y vigencia. |
-| R02 | Buscar y consultar cotizaciones y pólizas con filtros y paginación. |
-| R03 | Emitir una sola póliza anual por cotización vigente y habilitada. |
-| R04 | Cambiar el valor asegurado mediante un endoso con nueva versión y ajuste proporcional. |
-| R05 | Cancelar con devolución proporcional y retirar una cancelación futura con reversión. |
-| R06 | Consultar movimientos de prima y saldo neto sin borrar el historial. |
-| R07 | Exigir revisión si el valor supera el umbral del mercado y permitir aprobar o rechazar. |
+| R01 | Quote by business activity and insured value, with minimum premium, risk loading and validity period. |
+| R02 | Search and view quotes and policies with filters and paging. |
+| R03 | Issue one annual policy per valid, enabled quote. |
+| R04 | Change the insured value with an endorsement that creates a new version and a prorated adjustment. Only one pending endorsement at a time; a pending endorsement can be withdrawn before it takes effect. |
+| R05 | Cancel with a prorated refund, and withdraw a future cancellation with a reversal. |
+| R06 | View premium movements and the net balance without ever deleting history. |
+| R07 | Require review when the insured value exceeds the market threshold, and allow approving or rejecting. |
 
-NFR1 exige trazabilidad de operaciones y NFR2 errores consistentes. Quedan fuera del alcance base la gestión de identidad, la separación de funciones, otras monedas y la infraestructura distribuida. El registro de primas no implica cobros ni transferencias bancarias.
+NFR1 requires traceability of operations and NFR2 consistent errors. Out of the
+base scope: identity management, separation of duties, other currencies and
+distributed infrastructure. Recording premiums does not imply collecting money
+or bank transfers.
 
-## Extensiones implementadas
+Every amount shown in the UI (quote premiums, endorsement and cancellation
+previews) is calculated by the backend; the browser does no business math.
 
-| Extensión | Justificación |
+## Extensions implemented
+
+| Extension | Reason |
 |---|---|
-| USD y COP, con EUR por defecto | Permiten aplicar tarifas y límites propios de cada mercado. |
-| Autenticación y roles | Separan la emisión, la revisión de riesgo y la administración. |
-| Modelo de lectura CQRS | Permite optimizar búsquedas y reconstruir vistas desde eventos. |
-| Outbox transaccional y RabbitMQ | Permiten reintentar la entrega después de confirmar el cambio de negocio. |
-| Redis | Comparte las sesiones del BFF entre instancias. |
-| BFF Express con SSR | Centraliza el acceso al backend y precarga vistas autorizadas sin exponer tokens. |
+| USD and COP markets, EUR by default | Apply each market's own rates and limits. |
+| Market administration (versions and validity periods) | Change rates and thresholds without a deployment; existing quotes keep the version they were priced with. |
+| Authentication and roles (`ADMIN`, `AGENT`, `RISK_ANALYST`) | Separate issuing, risk review and administration. |
+| CQRS read model | Optimize searches and rebuild views from events. |
+| Transactional outbox and RabbitMQ | Retry delivery after the business change is committed. |
+| Redis | Share BFF sessions between instances. |
+| Express BFF with SSR | Single entry point to the backend; preloads authorized views without exposing tokens. |
+| Endorsement and cancellation simulation endpoints | Show the exact impact before confirming, calculated by the backend. |
+| Second, simple backend with two-way sync | Show the same business as a plain layered monolith with the same contract (see [Why two backends](../../README.md#why-two-backends)). |

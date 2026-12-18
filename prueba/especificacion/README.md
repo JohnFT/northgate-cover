@@ -1,9 +1,13 @@
-# Especificación de Small Business Policies
+# Small Business Policies specification
 
-1. [Alcance](alcance.md) delimita el ejercicio y sus extensiones.
-2. [Criterios de aceptación](criterios-aceptacion.md) relaciona cada resultado esperado con pruebas o brechas de cobertura.
-3. [Supuestos](supuestos.md) detalla cálculos, fechas y garantías de escritura.
-4. [Contrato FE ↔ BE](contrato-fe-be.md) conecta las rutas públicas del BFF con Spring Boot.
-5. [Uso de IA](uso-ia.md) documenta autoría, revisión y correcciones.
+Written before the implementation and kept up to date with it.
 
-[Volver al proyecto](../../README.md)
+1. [Scope](alcance.md): what the exercise covers and which extensions were added.
+2. [Acceptance criteria](criterios-aceptacion.md): each expected result linked to the test that proves it.
+3. [Assumptions](supuestos.md): calculations, dates and write guarantees.
+4. [FE ↔ BE contract](contrato-fe-be.md): the BFF's public routes and the backend endpoints behind them.
+5. [AI usage](uso-ia.md): authorship, review and corrections.
+
+How the pieces fit together is explained in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
+
+[Back to the project](../../README.md)
