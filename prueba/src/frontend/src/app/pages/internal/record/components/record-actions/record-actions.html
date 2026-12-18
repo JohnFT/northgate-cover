@@ -1,0 +1,61 @@
+@let c = content();
+@let t = c.texts;
+@let x = t.detail;
+@let q = item();
+@let acts = store.actions(q);
+@if (acts.length) {
+  <section class="card">
+    <header class="border-b border-line px-6 py-4">
+      <h2 class="text-xl font-semibold tracking-tight">
+        {{ acts[0] === 'issue' ? t.form.issueHeading : x.decision }}
+      </h2>
+      <p class="text-muted">
+        {{ acts[0] === 'issue' ? x.issueHint : x.decisionHint }}
+      </p>
+    </header>
+    <form #form="ngForm" (submit)="$event.preventDefault()" class="grid gap-4 p-6">
+      <fieldset class="grid gap-4" [disabled]="store.busy()">
+        <label class="field"
+          ><span
+            >{{ t.form.reason }} <span aria-hidden="true" class="text-destructive">*</span></span
+          ><textarea
+            class="input min-h-24"
+            name="reason"
+            maxlength="500"
+            required
+            aria-required="true"
+            [(ngModel)]="store.reason"
+          ></textarea>
+          <span class="text-right text-xs text-muted">{{ store.reason.length }}/500</span>
+        </label>
+        @if (store.error(); as e) {
+          <p role="alert" class="alert">
+            {{ e === 'required' ? t.form.required : t.errors[e] }}
+          </p>
+        }
+        <div class="flex flex-wrap justify-end gap-3 border-t border-line pt-4">
+          @for (a of acts; track a) {
+            <button
+              type="button"
+              class="btn px-5"
+              [class.btn-primary]="a !== 'reject'"
+              [disabled]="store.busy() || form.invalid"
+              (click)="store.submit(a)"
+            >
+              <app-path-icon [path]="a === 'reject' ? store.icons.x : store.icons.check" />
+              {{
+                store.busy()
+                  ? t.form.saving
+                  : a === 'issue'
+                    ? t.form.issue
+                    : a === 'approve'
+                      ? x.approve
+                      : x.reject
+              }}
+            </button>
+          }
+        </div>
+      </fieldset>
+    </form>
+  </section>
+}

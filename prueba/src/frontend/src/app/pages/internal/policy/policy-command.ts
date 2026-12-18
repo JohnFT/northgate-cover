@@ -20,7 +20,7 @@ import type {
   WithdrawCancellationResult,
 } from '@shared/contracts/policy.contract';
 import { Subscription, switchMap, timer } from 'rxjs';
-import { ProjectionTracker } from '../projection-tracker';
+import { ProjectionTracker } from '../../../shared/util/projection-tracker';
 import { rememberPeriod } from './endorsement-period';
 import { PolicyDetailsStore } from './policy-details.store';
 

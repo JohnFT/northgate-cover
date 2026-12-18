@@ -1,0 +1,44 @@
+@let c = content();
+@let t = c.texts;
+@let w = t.wizard;
+@let x = t.detail;
+@let f = c.format;
+@let q = item();
+
+<section class="card grid gap-5 p-6">
+  <div>
+    <h2 class="text-xl font-semibold tracking-tight">{{ x.information }}</h2>
+    <p class="text-muted">{{ x.informationHint }}</p>
+  </div>
+  <app-value-tiles
+    [items]="[
+      [store.icons.shield, t.quote.insuredValue, q.insuredValue | money: f],
+      [store.icons.coins, t.quote.annualPremium, q.annualPremium | money: f],
+    ]"
+  />
+  @let days = store.remaining(q.expiresAt);
+  @let validity =
+    (q.expiresAt | day: f) +
+    (q.status === 'OPEN' ? ' (' + (days === 1 ? w.day : (w.days | fill: { days })) + ')' : '');
+  @let companyId =
+    q.businessIdNumber
+      ? (q.businessIdType ? w.idLabels[q.businessIdType] + ' ' : '') + q.businessIdNumber
+      : '';
+  <app-detail-rows
+    [items]="[
+      [store.icons[q.businessType], x.business, q.businessName],
+      [store.icons[q.businessType], t.quote.businessType, c.common.businessType[q.businessType]],
+      [store.icons.id, x.companyId, companyId],
+      [store.icons.coins, w.currency, q.insuredValue.currency],
+      [store.icons.calendar, w.start, q.startDate | day: f],
+      [store.icons.calendar, w.end, store.end(q.startDate) | day: f],
+      [store.icons.clock, w.validity, validity],
+      [store.icons.file, x.created, q.createdAt | day: f : 'time'],
+      [store.icons.id, x.createdBy, q.createdByName ?? ''],
+      [store.icons.file, x.reviewed, q.reviewedAt ? (q.reviewedAt | day: f : 'time') : ''],
+      [store.icons.id, x.reviewedBy, q.reviewedByName ?? ''],
+      [store.icons.file, x.reviewReason, q.reviewReason ?? ''],
+      [store.icons.hash, w.id, q.quoteId, true],
+    ]"
+  />
+</section>

@@ -1,0 +1,54 @@
+@let c = content();
+@let t = c.texts;
+@let w = t.wizard;
+@let d = store.draft();
+@let e = store.errors();
+<label class="field"
+  ><span>{{ t.form.businessName }} <span aria-hidden="true" class="text-destructive">*</span></span>
+  <input
+    #name
+    [placeholder]="w.example"
+    class="input"
+    name="businessName"
+    required
+    maxlength="255"
+    [value]="d.businessName"
+    (input)="store.change('businessName', name.value)"
+  />
+  @if (e.businessName || (d.businessName && !d.businessName.trim())) {
+    <span class="alert" role="alert">{{ e.businessName || t.form.required }}</span>
+  }
+</label>
+<app-quote-identification [content]="c" />
+<fieldset role="radiogroup" aria-required="true" aria-labelledby="business-type">
+  <legend id="business-type" class="mb-2 font-medium">
+    <span
+      >{{ t.form.businessType }} <span aria-hidden="true" class="text-destructive">*</span></span
+    >
+  </legend>
+  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+    @for (type of store.types; track type) {
+      <label
+        class="flex cursor-pointer items-center gap-3 rounded-lg border border-line p-3 shadow-xs has-checked:border-ink has-checked:bg-soft has-focus-visible:outline-2"
+      >
+        <input
+          type="radio"
+          class="order-last ml-auto size-4 shrink-0 accent-ink"
+          required
+          name="businessType"
+          [value]="type"
+          [checked]="d.businessType === type"
+          (change)="store.change('businessType', type)"
+        />
+        <span class="rounded-full bg-soft p-2.5"><app-path-icon [path]="store.icons[type]" /></span
+        ><span
+          ><strong>{{ c.common.businessType[type] }}</strong
+          ><small class="mt-1 block text-xs text-muted">{{ w[type] }}</small></span
+        ></label
+      >
+    }
+  </div>
+  @if (e.businessType) {
+    <p class="alert" role="alert">{{ e.businessType }}</p>
+  }
+</fieldset>

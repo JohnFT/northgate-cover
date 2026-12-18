@@ -1,0 +1,17 @@
+@let data = page();
+<footer class="flex flex-wrap items-center gap-3 border-t border-line px-6 py-4">
+  <strong class="mr-auto">{{ total() }}</strong>
+  <button class="btn" [disabled]="!data.page" (click)="navigate.emit(data.page - 1)">
+    {{ common().actions.previous }}
+  </button>
+  @if (data.totalPages) {
+    {{ common().pageOf | fill: { page: data.page + 1, pages: data.totalPages } }}
+  }
+  <button
+    class="btn"
+    [disabled]="data.page + 1 >= data.totalPages"
+    (click)="navigate.emit(data.page + 1)"
+  >
+    {{ common().actions.next }}
+  </button>
+</footer>

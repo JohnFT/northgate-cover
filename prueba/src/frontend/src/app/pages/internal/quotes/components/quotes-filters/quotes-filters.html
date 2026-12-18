@@ -1,0 +1,57 @@
+@let c = content();
+@let t = c.texts;
+<form
+  app-filter-bar
+  [disabled]="store.loading()"
+  [label]="c.common.actions.search"
+  (ngSubmit)="searchRequested.emit()"
+>
+  <label class="field min-w-44 flex-[2]"
+    >{{ t.filters.name
+    }}<input
+      class="input"
+      type="search"
+      name="name"
+      maxlength="255"
+      [placeholder]="t.filters.namePlaceholder"
+      [(ngModel)]="store.name"
+  /></label>
+  <label class="field min-w-32 flex-1"
+    >{{ t.filters.type
+    }}<select class="input" name="type" [(ngModel)]="store.type">
+      <option value="">{{ t.filters.allTypes }}</option>
+      @for (type of store.types; track type) {
+        <option [value]="type">{{ c.common.businessType[type] }}</option>
+      }
+    </select></label
+  >
+  @if (!store.review) {
+    <label class="field min-w-32 flex-1"
+      >{{ t.filters.eligibility
+      }}<select class="input" name="ready" [(ngModel)]="store.ready">
+        <option [ngValue]="false">{{ t.filters.any }}</option>
+        <option [ngValue]="true">{{ t.filters.ready }}</option>
+      </select></label
+    >
+  }
+  @if (!store.review && !store.ready) {
+    <label class="field min-w-32 flex-1"
+      >{{ t.filters.status
+      }}<select class="input" name="status" [(ngModel)]="store.status">
+        <option value="">{{ t.filters.allStatuses }}</option>
+        @for (s of store.statuses; track s) {
+          <option [value]="s">{{ c.common.quoteStatus[s] }}</option>
+        }
+      </select></label
+    >
+    <label class="field min-w-32 flex-1"
+      >{{ t.filters.review
+      }}<select class="input" name="review" [(ngModel)]="store.reviewStatus">
+        <option value="">{{ t.filters.allReviews }}</option>
+        @for (r of store.reviews; track r) {
+          <option [value]="r">{{ c.common.reviewStatus[r] }}</option>
+        }
+      </select></label
+    >
+  }
+</form>

@@ -1,0 +1,47 @@
+@let c = content();
+@let t = c.texts;
+@let w = t.wizard;
+<fieldset
+  [disabled]="store.busy()"
+  class="mt-10 flex flex-wrap justify-between gap-3 border-t border-line pt-4"
+>
+  @if (store.step() > 1) {
+    <button type="button" class="btn" (click)="goBack.emit()">
+      <app-path-icon [path]="store.icons.back" />{{ w.back }}
+    </button>
+  } @else {
+    <button type="button" class="btn" (click)="restart.emit()">
+      <app-path-icon [path]="store.icons.reset" />{{ w.reset }}
+    </button>
+  }
+  @if (store.step() === 3) {
+    <button type="button" class="btn ml-auto" (click)="skip.emit()">
+      {{ w.skip }}
+    </button>
+    <button type="submit" class="btn btn-primary" [disabled]="!store.result()">
+      {{ w.continueReview }}
+      <app-path-icon [path]="store.icons.next" />
+    </button>
+  } @else if (store.step() !== 4) {
+    <button
+      type="submit"
+      class="btn btn-primary ml-auto"
+      [disabled]="
+        !store.businessValid() ||
+        (store.step() === 2 && (!store.amountValid() || !store.dateValid()))
+      "
+    >
+      {{ w.next }}<app-path-icon [path]="store.icons.next" />
+    </button>
+  } @else {
+    <button class="btn btn-primary" type="submit" [disabled]="store.busy() || !store.valid()">
+      {{
+        store.busy()
+          ? t.form.saving
+          : store.failure() === 'unknown'
+            ? c.common.actions.retry
+            : t.form.create
+      }}<app-path-icon [path]="store.icons.next" />
+    </button>
+  }
+</fieldset>

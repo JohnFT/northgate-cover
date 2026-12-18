@@ -1,0 +1,78 @@
+@let c = content();
+@let t = c.texts;
+@let can = c.permissions;
+@let f = c.format;
+@if (can.readQuotes) {
+  <section class="card mt-6">
+    <header
+      class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4"
+    >
+      <h2 class="text-xl font-semibold tracking-tight">{{ t.recentQuotes }}</h2>
+      <a class="btn" routerLink="/quotes"
+        ><app-path-icon [path]="store.icons.list" />{{ t.allQuotes }}</a
+      >
+    </header>
+    @if (store.data().recentQuotes; as quotes) {
+      @if (quotes.content.length) {
+        <div class="overflow-auto">
+          <table class="data-table">
+            <thead
+              app-table-header
+              [labels]="[
+                t.quoteColumns.businessName,
+                t.quoteColumns.businessType,
+                t.quoteColumns.insuredValue,
+                t.quoteColumns.annualPremium,
+                t.quoteColumns.status,
+                t.quoteColumns.review,
+                t.quoteColumns.created,
+              ]"
+            ></thead>
+            <tbody>
+              @for (q of quotes.content; track q.quoteId) {
+                <tr
+                  class="cursor-pointer hover:bg-soft"
+                  (click)="store.router.navigate(['/quotes', q.quoteId])"
+                >
+                  <td>
+                    <a
+                      class="link"
+                      [routerLink]="['/quotes', q.quoteId]"
+                      (click)="$event.stopPropagation()"
+                      >{{ q.businessName }}</a
+                    >
+                  </td>
+                  <td>{{ c.common.businessType[q.businessType] }}</td>
+                  <td>{{ q.insuredValue | money: f }}</td>
+                  <td>{{ q.annualPremium | money: f }}</td>
+                  <td>
+                    <status-chip [bold]="false" [label]="c.common.quoteStatus[q.status]" />
+                  </td>
+                  <td>
+                    <status-chip
+                      [bold]="false"
+                      [state]="q.reviewStatus"
+                      [label]="c.common.reviewStatus[q.reviewStatus]"
+                    />
+                  </td>
+                  <td>{{ q.createdAt | day: f }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="px-6 py-4 text-muted">{{ t.noQuotes }}</p>
+      }
+    } @else if (store.data().recentQuotes === null) {
+      <app-retry-alert
+        spacing="m-4"
+        [message]="t.quotesUnavailable"
+        [label]="c.common.actions.retry"
+        (retry)="store.retry('recentQuotes')"
+      />
+    } @else {
+      <div class="skeleton mx-6 my-4"></div>
+    }
+  </section>
+}

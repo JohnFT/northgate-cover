@@ -1,0 +1,46 @@
+@let c = content();
+@let t = c.texts;
+@let can = c.permissions;
+@if (can.createQuote || can.readPolicies || (can.readQuotes && can.issuePolicy)) {
+  <section class="card flex flex-col">
+    <header class="border-b border-line px-6 py-4">
+      <h2 class="text-xl font-semibold tracking-tight">{{ t.quickActions }}</h2>
+    </header>
+    @if (can.createQuote) {
+      <a
+        class="flex items-center gap-3 border-b border-line px-6 py-3.5 font-medium last:border-b-0 hover:bg-soft"
+        routerLink="/quotes/new"
+        ><span class="rounded-full bg-soft p-2 text-muted"
+          ><app-path-icon [path]="store.icons.plus" /></span
+        >{{ t.quick.newQuote }}</a
+      >
+    }
+    @if (can.readQuotes && can.issuePolicy) {
+      <a
+        class="flex items-center gap-3 border-b border-line px-6 py-3.5 font-medium last:border-b-0 hover:bg-soft"
+        routerLink="/quotes"
+        [queryParams]="store.filters.ready"
+        ><span class="rounded-full bg-soft p-2 text-muted"
+          ><app-path-icon [path]="store.icons.check" /></span
+        >{{ t.quick.ready }}</a
+      >
+    }
+    @if (can.readPolicies) {
+      <a
+        class="flex items-center gap-3 border-b border-line px-6 py-3.5 font-medium last:border-b-0 hover:bg-soft"
+        routerLink="/policies"
+        ><span class="rounded-full bg-soft p-2 text-muted"
+          ><app-path-icon [path]="store.icons.shield" /></span
+        >{{ t.quick.policies }}</a
+      >
+      <a
+        class="flex items-center gap-3 border-b border-line px-6 py-3.5 font-medium last:border-b-0 hover:bg-soft"
+        routerLink="/policies"
+        [queryParams]="store.filters.scheduled"
+        ><span class="rounded-full bg-soft p-2 text-muted"
+          ><app-path-icon [path]="store.icons.calendar" /></span
+        >{{ t.quick.scheduled }}</a
+      >
+    }
+  </section>
+}

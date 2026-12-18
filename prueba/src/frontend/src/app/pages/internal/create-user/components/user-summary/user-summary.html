@@ -1,0 +1,27 @@
+@let c = content();
+@let t = c.texts;
+
+<section class="card flex flex-col gap-3 p-5 lg:sticky lg:top-4">
+  <h2 class="text-base font-semibold tracking-tight">{{ t.summary.heading }}</h2>
+  <p class="text-[13px] text-muted">{{ t.summary.intro }}</p>
+  <dl
+    class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-line pt-3 text-[13px]"
+    aria-live="polite"
+  >
+    <dt class="text-muted">{{ t.summary.user }}</dt>
+    <dd>{{ store.name() || t.summary.newUser }}</dd>
+    <dt class="text-muted">{{ t.summary.role }}</dt>
+    <dd>{{ store.role() ? t.roles.names[store.role()!].name : t.summary.noRole }}</dd>
+    <dt class="text-muted">{{ t.summary.permissions }}</dt>
+    <dd>{{ t.roles.effective | fill: { count: store.effective().size, total: store.total } }}</dd>
+    <dt class="text-muted">{{ t.summary.password }}</dt>
+    <dd>{{ t.summary.initialPassword }}</dd>
+  </dl>
+  @if (store.failure(); as f) {
+    <p role="alert" class="alert">{{ t.errors[f] }}</p>
+  }
+  <button type="submit" class="btn btn-primary" [disabled]="store.creation.isPending()">
+    {{ store.creation.isPending() ? t.summary.creating : t.summary.create }}
+  </button>
+  <a class="link self-center text-[13px]" routerLink="/">{{ c.common.actions.cancel }}</a>
+</section>

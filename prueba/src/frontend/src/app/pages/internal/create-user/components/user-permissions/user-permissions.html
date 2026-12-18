@@ -1,0 +1,67 @@
+@let c = content();
+@let t = c.texts;
+<section class="card p-5">
+  <span class="chip float-right">{{
+    t.roles.effective | fill: { count: store.effective().size, total: store.total }
+  }}</span>
+  <h2 id="role-heading" class="text-base font-semibold tracking-tight">
+    {{ t.roles.heading }} <span aria-hidden="true" class="text-destructive">*</span>
+  </h2>
+  <p class="mt-1 mb-4 text-[13px] text-muted">{{ t.roles.intro }}</p>
+  @if (store.catalog.isError()) {
+    <p role="alert" class="alert mb-4 flex items-center gap-3">
+      {{ t.roles.unavailable }}
+      <button type="button" class="btn" (click)="store.catalog.refetch()">
+        {{ t.roles.retry }}
+      </button>
+    </p>
+  } @else if (store.catalog.data(); as catalogRoles) {
+    <div
+      role="radiogroup"
+      aria-labelledby="role-heading"
+      aria-required="true"
+      class="mb-5 grid gap-3 sm:grid-cols-3"
+    >
+      @for (item of catalogRoles; track item.role) {
+        <label
+          class="flex cursor-pointer flex-col gap-1 rounded-lg border border-line p-3 text-[13px] font-medium has-checked:border-ink has-checked:bg-soft"
+          ><span class="flex items-center gap-2"
+            ><input
+              type="radio"
+              required
+              name="role"
+              class="accent-ink"
+              [value]="item.role"
+              [checked]="store.role() === item.role"
+              (change)="store.role.set(item.role)"
+            />{{ t.roles.names[item.role].name }}</span
+          ><small class="text-xs font-normal text-muted">{{
+            t.roles.names[item.role].description
+          }}</small></label
+        >
+      }
+    </div>
+  } @else {
+    <div class="skeleton mb-5 h-20"></div>
+  }
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    @for (group of store.groups; track group.key) {
+      <div class="overflow-hidden rounded-lg border border-line">
+        <h3 class="bg-soft px-3 py-2 text-xs font-semibold">{{ t.groups[group.key] }}</h3>
+        <ul>
+          @for (permission of group.items; track permission) {
+            @let granted = store.effective().has(permission);
+            <li
+              class="flex items-center gap-2 px-3 py-1.5 text-[13px]"
+              [class.text-muted]="!granted"
+              [attr.data-granted]="granted"
+            >
+              <span aria-hidden="true" class="w-3 text-center">{{ granted ? '✓' : '·' }}</span>
+              {{ t.permissions[permission] }}
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  </div>
+</section>

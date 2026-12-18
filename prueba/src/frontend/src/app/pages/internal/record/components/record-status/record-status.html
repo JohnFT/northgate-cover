@@ -1,0 +1,66 @@
+@let c = content();
+@let t = c.texts;
+@let w = t.wizard;
+@let x = t.detail;
+@let q = item();
+@let ready = store.eligible(q);
+@let closed = q.status === 'EXPIRED' || q.reviewStatus === 'REJECTED' || store.pastStart(q);
+<section class="card grid gap-4 p-6">
+  <div>
+    <h2 class="text-xl font-semibold tracking-tight">{{ x.state }}</h2>
+    <p class="text-muted">{{ x.stateHint }}</p>
+  </div>
+  @if (q.status === 'ISSUED') {
+    <div
+      class="flex gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-green-950 dark:border-green-800 dark:bg-green-950 dark:text-green-100"
+    >
+      <app-path-icon [path]="store.icons.check" />
+      <div>
+        <strong>{{ x.issued }}</strong>
+        <p>{{ x.issuedText }}</p>
+      </div>
+    </div>
+  } @else if (closed) {
+    <div
+      class="flex gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-950 dark:border-red-800 dark:bg-red-950 dark:text-red-100"
+    >
+      <app-path-icon [path]="store.icons.alert" />
+      <div>
+        @if (q.status === 'EXPIRED') {
+          <strong>{{ x.expired }}</strong>
+          <p>{{ x.expiredText }}</p>
+        } @else if (q.reviewStatus === 'REJECTED') {
+          <strong>{{ x.rejected }}</strong>
+          <p>{{ x.rejectedText }}</p>
+          <p class="mt-1 text-xs">{{ t.quote.rejectionUnavailable }}</p>
+        } @else {
+          <strong>{{ x.pastStart }}</strong>
+          <p>{{ x.pastStartText }}</p>
+        }
+      </div>
+    </div>
+  } @else if (q.reviewStatus === 'PENDING') {
+    <div
+      class="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+    >
+      <app-path-icon [path]="store.icons.alert" />
+      <div>
+        <strong>{{ w.manual }}</strong>
+        <p>{{ w.explain }}</p>
+      </div>
+    </div>
+  } @else if (ready) {
+    <div
+      class="flex gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-green-950 dark:border-green-800 dark:bg-green-950 dark:text-green-100"
+    >
+      <app-path-icon [path]="store.icons.check" />
+      <div>
+        <strong>{{ w.ready }}</strong>
+        <p>{{ x.readyText }}</p>
+      </div>
+    </div>
+  }
+  @if (store.decided()) {
+    <p role="status" class="text-muted">{{ x.approved }}</p>
+  }
+</section>

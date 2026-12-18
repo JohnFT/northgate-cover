@@ -3,7 +3,7 @@ import { Component, input, TemplateRef } from '@angular/core';
 import type { PageContent } from '@shared/contracts/content.contract';
 import type { PolicyDetails } from '@shared/contracts/policy.contract';
 import { FORMAT_PIPES } from '../../../../../core/content/format.pipes';
-import { ICONS } from '../../../icons';
+import { ICONS } from '../../../../../shared/util/icons';
 @Component({
   selector: 'app-policy-overview-card',
   imports: [NgTemplateOutlet, ...FORMAT_PIPES],

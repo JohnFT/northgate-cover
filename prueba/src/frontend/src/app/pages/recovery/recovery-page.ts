@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import type { PageTexts } from '@shared/contracts/content.contract';
 import { RecoveryService } from '../../core/auth/recovery.service';
 import { injectPageContent } from '../../core/content/page-content';
-import { AuthLayout } from '../auth-layout';
+import { AuthLayout } from '../../shared/ui/auth-layout/auth-layout';
 
 type RecoveryError = keyof PageTexts<'forgotPassword'>['errors'];
 

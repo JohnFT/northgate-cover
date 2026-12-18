@@ -1,0 +1,26 @@
+@let c = content();
+@let t = c.texts;
+<form
+  app-filter-bar
+  [disabled]="store.data() === undefined"
+  [label]="c.common.actions.search"
+  (ngSubmit)="searchRequested.emit()"
+>
+  <label class="field min-w-44 flex-[2]"
+    >{{ t.filters.name
+    }}<input class="input" name="name" type="search" maxlength="100" [(ngModel)]="store.name"
+  /></label>
+  <label class="field min-w-32 flex-1"
+    >{{ t.filters.number
+    }}<input class="input" name="number" type="search" maxlength="100" [(ngModel)]="store.number"
+  /></label>
+  <label class="field min-w-32 flex-1"
+    >{{ t.filters.status
+    }}<select class="input" name="status" [(ngModel)]="store.status">
+      <option value="">{{ t.filters.allStatuses }}</option>
+      @for (s of store.statuses; track s) {
+        <option [value]="s">{{ c.common.policyStatus[s] }}</option>
+      }
+    </select></label
+  >
+</form>

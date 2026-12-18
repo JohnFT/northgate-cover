@@ -1,0 +1,116 @@
+@let c = content();
+@let t = c.texts;
+@let f = c.format;
+@let data = items();
+<div class="overflow-auto">
+  <table class="data-table">
+    <thead
+      app-table-header
+      [labels]="[
+        t.columns.business,
+        ...(store.history() ? [t.filters.type] : []),
+        t.columns.insuredValue,
+        t.columns.annualPremium,
+        t.columns.status,
+        store.history() ? t.decision : t.columns.review,
+        store.history() ? t.reviewedAt : t.columns.start,
+        ...(store.history() ? [t.reviewedBy, t.reviewReason, t.details.details] : []),
+      ]"
+    ></thead>
+    <tbody>
+      @for (q of data.content; track q.quoteId) {
+        <tr [class.bg-soft]="store.selected() === q">
+          <td>
+            <div class="flex items-center gap-3">
+              <span class="hidden rounded-full bg-soft p-2 text-muted sm:block"
+                ><app-path-icon [path]="store.icons[q.businessType]" [size]="18"
+              /></span>
+              <div class="min-w-0">
+                <a class="link font-semibold" [routerLink]="['/quotes', q.quoteId]">{{
+                  q.businessName
+                }}</a>
+                @if (!store.history()) {
+                  <small class="block text-xs text-muted">{{
+                    c.common.businessType[q.businessType]
+                  }}</small>
+                }
+              </div>
+              @if (!store.history()) {
+                <button
+                  type="button"
+                  class="ml-auto rounded-md p-1 text-muted hover:bg-soft"
+                  (click)="store.selected.set(store.selected() === q ? null : q)"
+                  [attr.aria-expanded]="store.selected() === q"
+                  [attr.aria-label]="t.details.details"
+                >
+                  <span
+                    class="block transition-transform"
+                    [class.rotate-180]="store.selected() === q"
+                    ><app-path-icon [path]="store.icons.chevron" [size]="18"
+                  /></span>
+                </button>
+              }
+            </div>
+          </td>
+          @if (store.history()) {
+            <td>{{ c.common.businessType[q.businessType] }}</td>
+          }
+          <td>{{ q.insuredValue | money: f }}</td>
+          <td>{{ q.annualPremium | money: f }}</td>
+          <td>
+            <status-chip [bold]="false" [label]="c.common.quoteStatus[q.status]" />
+          </td>
+          <td>
+            <status-chip
+              [bold]="false"
+              [state]="q.reviewStatus"
+              [label]="c.common.reviewStatus[q.reviewStatus]"
+            />
+          </td>
+          @if (store.history()) {
+            <td>{{ q.reviewedAt ? (q.reviewedAt | day: f : 'time') : '—' }}</td>
+            <td>{{ q.reviewedByName ?? '—' }}</td>
+            <td class="max-w-64 truncate" [attr.title]="q.reviewReason">
+              {{ q.reviewReason ?? '—' }}
+            </td>
+            <td>
+              <a class="link" [routerLink]="['/quotes', q.quoteId]">{{ t.details.open }}</a>
+            </td>
+          } @else {
+            <td>{{ q.startDate | day: f }}</td>
+          }
+        </tr>
+        @if (store.selected() === q) {
+          <tr>
+            <td [attr.colspan]="store.history() ? 10 : 6">
+              <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg bg-soft p-4">
+                <dt class="text-muted">{{ t.details.details }}</dt>
+                <dd>
+                  <a class="link" [routerLink]="['/quotes', q.quoteId]">{{ t.details.open }}</a>
+                </dd>
+                <dt class="text-muted">{{ t.details.id }}</dt>
+                <dd class="font-mono text-xs">{{ q.quoteId }}</dd>
+                <dt class="text-muted">{{ t.details.created }}</dt>
+                <dd>{{ q.createdAt | day: f : 'time' }}</dd>
+                <dt class="text-muted">{{ t.details.expires }}</dt>
+                <dd>{{ q.expiresAt | day: f : 'time' }}</dd>
+                <dt class="text-muted">{{ t.details.market }}</dt>
+                <dd>{{ q.marketId }} · v{{ q.marketVersion }}</dd>
+                @if (q.policyId) {
+                  <dt class="text-muted">{{ t.details.policyId }}</dt>
+                  <dd>{{ q.policyId }}</dd>
+                }
+              </dl>
+            </td>
+          </tr>
+        }
+      } @empty {
+        <tr
+          app-empty-row
+          [columns]="store.history() ? 10 : 6"
+          [message]="store.history() ? t.historyEmpty : t.empty"
+        ></tr>
+      }
+    </tbody>
+  </table>
+</div>

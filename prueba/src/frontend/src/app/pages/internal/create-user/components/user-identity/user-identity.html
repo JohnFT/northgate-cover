@@ -1,0 +1,84 @@
+@let c = content();
+@let t = c.texts;
+<section class="card p-5">
+  <h2 class="text-base font-semibold tracking-tight">{{ t.details.heading }}</h2>
+  <p class="mt-1 mb-4 text-[13px] text-muted">{{ t.details.intro }}</p>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <label class="field"
+      ><span
+        >{{ t.details.firstName }} <span aria-hidden="true" class="text-destructive">*</span></span
+      ><input
+        class="input"
+        name="firstName"
+        required
+        maxlength="100"
+        autocomplete="off"
+        [value]="store.form.firstName()"
+        (input)="store.set('firstName', $event)"
+    /></label>
+    <label class="field"
+      ><span
+        >{{ t.details.lastName }} <span aria-hidden="true" class="text-destructive">*</span></span
+      ><input
+        class="input"
+        name="lastName"
+        required
+        maxlength="100"
+        autocomplete="off"
+        [value]="store.form.lastName()"
+        (input)="store.set('lastName', $event)"
+    /></label>
+    <label class="field"
+      ><span
+        >{{ t.details.username }} <span aria-hidden="true" class="text-destructive">*</span></span
+      ><input
+        class="input"
+        name="username"
+        required
+        maxlength="100"
+        autocomplete="off"
+        autocapitalize="none"
+        spellcheck="false"
+        [value]="store.form.username()"
+        (input)="store.set('username', $event)"
+      /><small class="text-xs font-normal text-muted">{{ t.details.usernameHint }}</small></label
+    >
+    <label class="field"
+      ><span>{{ t.details.email }} <span aria-hidden="true" class="text-destructive">*</span></span
+      ><input
+        class="input"
+        name="email"
+        type="email"
+        required
+        maxlength="254"
+        autocomplete="off"
+        [placeholder]="t.details.emailPlaceholder"
+        [value]="store.form.email()"
+        (input)="store.set('email', $event)"
+      /><small class="text-xs font-normal text-muted">{{ t.details.emailHint }}</small></label
+    >
+    <label class="field"
+      ><span>{{ t.details.idType }} <span aria-hidden="true" class="text-destructive">*</span></span
+      ><select required class="input" name="idType" (change)="store.chooseType($event)">
+        @for (type of store.documentTypes; track type) {
+          <option [value]="type" [selected]="store.idType() === type">
+            {{ t.details.idTypes[type] }}
+          </option>
+        }
+      </select></label
+    >
+    <label class="field"
+      ><span
+        >{{ t.details.idNumber }} <span aria-hidden="true" class="text-destructive">*</span></span
+      ><input
+        class="input"
+        name="idNumber"
+        required
+        maxlength="50"
+        autocomplete="off"
+        [value]="store.form.idNumber()"
+        (input)="store.set('idNumber', $event)"
+      /><small class="text-xs font-normal text-muted">{{ t.details.idNumberHint }}</small></label
+    >
+  </div>
+</section>

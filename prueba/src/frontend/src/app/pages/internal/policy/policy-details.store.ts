@@ -18,7 +18,7 @@ import type {
   PolicyVersion,
   PremiumMovement,
 } from '@shared/contracts/policy.contract';
-import { initialData } from '../render-data';
+import { initialData } from '../../../shared/util/render-data';
 import { readPeriod } from './endorsement-period';
 @Injectable()
 export class PolicyDetailsStore {

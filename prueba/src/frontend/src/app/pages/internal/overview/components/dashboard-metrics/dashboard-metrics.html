@@ -1,0 +1,41 @@
+@let c = content();
+@let t = c.texts;
+@let f = c.format;
+<div class="mt-6 grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-4">
+  @for (card of store.cards(); track card.key) {
+    <div class="card relative" data-card>
+      <a
+        class="flex h-full items-center gap-4 rounded-[inherit] p-4 hover:bg-soft sm:p-5"
+        [routerLink]="card.key === 'active' ? '/policies' : '/quotes'"
+        [queryParams]="store.filters[card.key]"
+      >
+        <span class="hidden rounded-xl bg-soft p-3 text-muted sm:block"
+          ><app-path-icon [path]="card.icon"
+        /></span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-muted">{{ t.cards[card.key] }}</span>
+          @if (store.data()[card.key]; as page) {
+            <strong class="mt-1 block text-3xl leading-9 font-bold tracking-tight">{{
+              page.totalElements | count: f
+            }}</strong>
+          } @else if (store.data()[card.key] === undefined) {
+            <span
+              class="skeleton mt-2 block h-8 w-[55%]"
+              [attr.aria-label]="c.common.loading"
+            ></span>
+          } @else {
+            <small class="mt-2 block text-xs text-muted">{{ c.common.unavailable }}</small>
+          }
+        </span>
+      </a>
+      @if (store.data()[card.key] === null) {
+        <button
+          class="btn m-3 mt-0 px-2.5 py-1 sm:absolute sm:right-3 sm:bottom-3 sm:m-0"
+          (click)="store.retry(card.key)"
+        >
+          {{ c.common.actions.retry }}
+        </button>
+      }
+    </div>
+  }
+</div>

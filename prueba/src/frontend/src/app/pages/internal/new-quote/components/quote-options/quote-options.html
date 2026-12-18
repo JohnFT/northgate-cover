@@ -1,0 +1,104 @@
+@let c = content();
+@let t = c.texts;
+@let w = t.wizard;
+@let f = c.format;
+@let market = store.limits();
+@let r = store.result();
+@let best = store.suggested();
+@let currency = r?.currency ?? market.currency;
+<div>
+  <h3 class="text-lg font-bold">{{ w.options }}</h3>
+  <p class="mb-4 text-muted">{{ w.adjust }}</p>
+  @if (store.invalidValues()) {
+    <p role="alert" class="alert">{{ store.range() }}</p>
+  }
+  @if (store.simulationFailed()) {
+    <p role="alert" class="alert">
+      {{ w.simulationError }}
+      <button type="button" class="btn" (click)="store.recalculate()">
+        {{ c.common.actions.retry }}
+      </button>
+    </p>
+  }
+  <div class="grid gap-3 md:grid-cols-3">
+    @for (letter of store.letters; track letter; let i = $index) {
+      <article class="card space-y-3 p-3 text-xs" [class.border-ink]="store.selected() === i">
+        <label class="flex flex-wrap items-center gap-1 text-sm font-bold"
+          >{{ w.option }} {{ letter }}
+          @if (best === i) {
+            <span
+              class="rounded-full bg-green-500/15 px-2 py-1 text-[10px] text-green-800 dark:text-green-200"
+              >{{ w.recommended }}</span
+            >
+          }
+          <input
+            type="radio"
+            name="option"
+            class="ml-auto size-4 accent-ink"
+            [checked]="store.selected() === i"
+            (change)="store.selected.set(i)"
+        /></label>
+        <label class="block"
+          >{{ w.insured }} ({{ currency }})
+          <input
+            type="text"
+            inputmode="decimal"
+            [appCurrency]="currency"
+            [locale]="f.locale"
+            class="input mt-1"
+            [name]="'option' + letter"
+            [min]="store.limits().min"
+            [max]="store.limits().max"
+            [amount]="store.values()[i]"
+            (amountChange)="store.updateOption(i, $event)"
+        /></label>
+        <input
+          class="w-full accent-ink"
+          type="range"
+          #slider
+          [attr.aria-label]="w.insured + ' ' + letter"
+          [min]="store.limits().min"
+          [max]="store.limits().max"
+          [step]="store.limits().min"
+          [value]="store.values()[i]"
+          (input)="store.updateOption(i, slider.valueAsNumber)"
+        />
+        @if (r?.options?.[i]; as o) {
+          <dl class="space-y-2 border-t border-line pt-3">
+            <div class="flex justify-between">
+              <dt>{{ w.base }}</dt>
+              <dd>{{ store.money(o.basePremium) }}</dd>
+            </div>
+            <div class="flex justify-between">
+              <dt>{{ w.loadingRate }} ({{ store.rate(r!.riskLoadingFactor) }}%)</dt>
+              <dd>{{ o.riskLoading ? store.money(o.riskLoading) : '—' }}</dd>
+            </div>
+            <div class="flex justify-between">
+              <dt>{{ w.adjustment }}</dt>
+              <dd>
+                {{ o.minimumPremiumAdjustment ? store.money(o.minimumPremiumAdjustment) : '—' }}
+              </dd>
+            </div>
+          </dl>
+          <div class="rounded-lg p-3" [class]="best === i ? 'bg-green-500/10' : 'bg-soft'">
+            {{ w.annual }}
+            <strong class="block text-xl">{{ store.money(o.annualPremium) }}</strong>
+            <span [title]="w.approx"
+              >≈ {{ { amount: o.annualPremium / 12, currency: currency } | money: f }} /
+              {{ w.month }} ⓘ</span
+            >
+          </div>
+          <p>
+            @if (o.manualReviewRequired) {
+              <span class="text-lg text-amber-600">⚠</span> {{ w.manual }}
+            } @else {
+              <span class="text-lg text-green-600">✓</span> {{ w.automatic }}
+            }
+          </p>
+        } @else if (!store.invalidValues() && !store.simulationFailed()) {
+          <div class="skeleton h-48!"></div>
+        }
+      </article>
+    }
+  </div>
+</div>

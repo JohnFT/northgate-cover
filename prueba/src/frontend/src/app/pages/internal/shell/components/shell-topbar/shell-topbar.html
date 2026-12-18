@@ -1,0 +1,57 @@
+@let c = content();
+@let t = c.texts;
+
+<header
+  class="flex h-14 items-center gap-1.5 border-b border-line px-2 text-[13px] text-muted sm:gap-2.5 sm:px-5"
+>
+  <button
+    class="hidden cursor-pointer rounded-md p-2 text-ink hover:bg-soft nav:block"
+    [attr.aria-label]="t.toggleSidebar"
+    (click)="store.collapsed.set(!store.collapsed()); store.query.set('')"
+  >
+    ☰
+  </button>
+  <button
+    class="cursor-pointer rounded-md p-2 text-ink hover:bg-soft nav:hidden"
+    [attr.aria-label]="t.openNavigation"
+    (click)="store.open.set(true)"
+  >
+    ☰
+  </button>
+  <a class="text-ink nav:hidden" routerLink="/"><app-brand [name]="c.common.brand" /></a>
+  <a class="hidden rounded-md p-2 text-ink hover:bg-soft nav:block" routerLink="/">{{
+    t.groups.workspace
+  }}</a>
+  @for (label of store.breadcrumbs(t); track $index) {
+    <span class="hidden nav:inline">/</span>
+    <span class="hidden nav:inline" [class.font-semibold]="$last" [class.text-ink]="$last">{{
+      label
+    }}</span>
+  }
+  <span class="ml-auto"><app-language-picker [common]="c.common" /></span>
+  <button
+    type="button"
+    class="cursor-pointer rounded-md border border-line p-2 text-ink hover:bg-soft"
+    [attr.aria-label]="t.theme"
+    [title]="t.theme"
+    (click)="store.toggleTheme()"
+  >
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path class="dark:hidden" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z" />
+      <g class="hidden dark:block">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+      </g>
+    </svg>
+  </button>
+</header>

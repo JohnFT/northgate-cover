@@ -1,0 +1,49 @@
+@let c = content();
+@let t = c.texts;
+@let w = t.wizard;
+@let f = c.format;
+@let market = store.limits();
+@let r = store.result();
+
+@let currency = r?.currency ?? market.currency;
+<div class="grid gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(340px,3fr)]">
+  <section class="card space-y-6 p-5">
+    <header>
+      <h2 class="text-2xl font-bold tracking-tight">{{ w.simulation }}</h2>
+      <p class="text-muted">{{ w.explore }}</p>
+    </header>
+    <div class="grid items-end gap-4 md:grid-cols-[1fr_1fr_auto]">
+      <label class="field"
+        ><span>{{ w.budget }} ({{ currency }}) <span [title]="w.budgetHint">ⓘ</span></span>
+        <input
+          name="budget"
+          type="text"
+          inputmode="decimal"
+          [appCurrency]="currency"
+          [locale]="f.locale"
+          min="0"
+          class="input"
+          [amount]="store.budget()"
+          (amountChange)="store.budget.set($event)"
+      /></label>
+      <label class="field"
+        ><span>{{ w.minimum }} ({{ currency }}) <span [title]="w.minimumHint">ⓘ</span></span>
+        <input
+          name="minimum"
+          type="text"
+          inputmode="decimal"
+          [appCurrency]="currency"
+          [locale]="f.locale"
+          min="0"
+          class="input"
+          [amount]="store.minimum()"
+          (amountChange)="store.minimum.set($event)"
+      /></label>
+      <button type="button" class="btn" (click)="store.recalculate()">
+        {{ w.recalculate }}
+      </button>
+    </div>
+    <app-quote-options [content]="c" />
+  </section>
+  <app-quote-chart [content]="c" />
+</div>

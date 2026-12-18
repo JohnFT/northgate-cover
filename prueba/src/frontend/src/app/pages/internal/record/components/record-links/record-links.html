@@ -1,0 +1,20 @@
+@let c = content();
+@let t = c.texts;
+@let can = c.permissions;
+@let w = t.wizard;
+@let x = t.detail;
+@let q = item();
+@let closed = q.status === 'EXPIRED' || q.reviewStatus === 'REJECTED' || store.pastStart(q);
+<div class="mt-6 flex flex-wrap gap-3 border-t border-line pt-4">
+  <a class="btn" routerLink="/quotes"><app-path-icon [path]="store.icons.list" />{{ w.list }}</a>
+  @if (q.policyId && can.readPolicies) {
+    <a class="btn btn-primary" [routerLink]="['/policies', q.policyId]"
+      ><app-path-icon [path]="store.icons.external" />{{ t.quote.policy }}</a
+    >
+  }
+  @if (can.createQuote) {
+    <a class="btn sm:ml-auto" routerLink="/quotes/new" [queryParams]="{ from: q.quoteId }"
+      ><app-path-icon [path]="store.icons.plus" />{{ closed ? t.replacement : x.fromThis }}</a
+    >
+  }
+</div>

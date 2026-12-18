@@ -1,0 +1,67 @@
+@let c = content();
+@let t = c.texts;
+@let m = currency();
+<h3 class="border-t border-line px-5 pt-4 pb-2 text-sm font-semibold">
+  {{ t.periods.heading }}
+</h3>
+@if (m.periods.length === 0) {
+  <p class="px-5 pb-5 text-[13px] text-muted">{{ t.periods.empty }}</p>
+} @else {
+  <div class="overflow-auto">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ t.periods.version }}</th>
+          <th>{{ t.periods.from }} (UTC)</th>
+          <th>{{ t.periods.to }} (UTC)</th>
+          <th>{{ t.periods.status }}</th>
+          <th>
+            <span class="sr-only">{{ t.periods.end }}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of m.periods; track p.activationId) {
+          <tr [attr.data-status]="p.status">
+            <td>{{ p.marketId }} {{ t.versions.version | fill: { version: p.version } }}</td>
+            <td>{{ p.validFrom | day: c.format : 'time' }}</td>
+            <td>
+              {{ p.validTo ? (p.validTo | day: c.format : 'time') : t.currency.openEnded }}
+            </td>
+            <td>
+              <span
+                class="chip"
+                [attr.data-state]="
+                  p.status === 'ACTIVE' ? 'APPROVED' : p.status === 'SCHEDULED' ? 'PENDING' : null
+                "
+                >{{ t.periods.statuses[p.status] }}</span
+              >
+            </td>
+            <td class="text-right">
+              @if (p.status !== 'ENDED') {
+                <button
+                  type="button"
+                  class="btn"
+                  [disabled]="store.busy()"
+                  (click)="store.openEnd(p)"
+                >
+                  {{ t.periods.end }}
+                </button>
+              }
+              @if (p.status === 'SCHEDULED') {
+                <button
+                  type="button"
+                  class="btn ml-2"
+                  [disabled]="store.busy()"
+                  (click)="store.cancelPeriod(p, t.periods.confirmCancel)"
+                >
+                  {{ t.periods.cancel }}
+                </button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

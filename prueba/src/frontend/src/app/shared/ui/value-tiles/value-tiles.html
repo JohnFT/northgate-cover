@@ -1,0 +1,12 @@
+<div class="grid gap-4 sm:grid-cols-2">
+  @for (tile of items(); track $index) {
+    <div class="flex items-center gap-4 rounded-lg border border-line bg-soft p-4">
+      <span class="rounded-xl bg-surface p-3 shadow-xs"><app-path-icon [path]="tile[0]" /></span>
+      <div>
+        <span class="text-muted">{{ tile[1] }}</span><strong class="block text-2xl">{{
+          tile[2]
+        }}</strong>
+      </div>
+    </div>
+  }
+</div>

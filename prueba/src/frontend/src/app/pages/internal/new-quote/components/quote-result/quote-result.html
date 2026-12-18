@@ -1,0 +1,109 @@
+@let c = content();
+@let t = c.texts;
+@let w = t.wizard;
+@let f = c.format;
+@let d = store.draft();
+@let result = store.saved()!;
+@let rows = items();
+<section class="card grid gap-4 p-5 text-sm" aria-live="polite">
+  @if (store.quote(); as q) {
+    <div class="text-center">
+      <span class="notice mx-auto grid size-14 place-items-center rounded-full [&_svg]:size-8"
+        ><app-path-icon [path]="store.icons.check"
+      /></span>
+      <h2 class="mt-3 text-2xl font-bold">{{ w.created }}</h2>
+      <h3 class="my-1 text-lg font-semibold">{{ q.businessName }}</h3>
+      <p>
+        {{ w.companyId }} · {{ q.businessIdType ? w.idLabels[q.businessIdType] : '' }}
+        {{ q.businessIdNumber || '—' }} · {{ q.insuredValue.currency }}
+      </p>
+      <p class="text-muted">{{ w.success }}</p>
+    </div>
+    <app-value-tiles
+      [items]="[
+        [store.icons.shield, t.quote.insuredValue, q.insuredValue | money: f],
+        [store.icons.coins, t.quote.annualPremium, q.annualPremium | money: f],
+      ]"
+    />
+    @let days = store.remaining(q.expiresAt);
+    <dl
+      class="divide-y divide-line [&>div]:flex [&>div]:justify-between [&>div]:items-center [&>div]:gap-3 [&>div]:py-2 [&_dd]:text-right [&_dd]:font-semibold [&_dt]:text-muted"
+    >
+      <div>
+        <dt>{{ w.status }}</dt>
+        <dd class="chip">{{ c.common.quoteStatus[q.status] }}</dd>
+      </div>
+      <div>
+        <dt>{{ w.riskReview }}</dt>
+        <dd class="chip" [attr.data-state]="store.ready(q) ? 'APPROVED' : q.reviewStatus">
+          {{
+            q.reviewStatus === 'APPROVED'
+              ? c.common.reviewStatus.APPROVED
+              : store.ready(q)
+                ? w.ready
+                : q.reviewStatus === 'PENDING'
+                  ? w.pending
+                  : c.common.reviewStatus[q.reviewStatus]
+          }}
+        </dd>
+      </div>
+      <div>
+        <dt>{{ w.validity }}</dt>
+        <dd>{{ q.expiresAt | day: f }} ({{ days === 1 ? w.day : (w.days | fill: { days }) }})</dd>
+      </div>
+      <div class="text-xs">
+        <dt>{{ w.id }}</dt>
+        <dd class="font-mono">{{ result.quoteId }}</dd>
+      </div>
+      <div class="text-xs">
+        <dt>{{ w.start }}</dt>
+        <dd>{{ q.startDate | day: f }}</dd>
+      </div>
+      <div class="text-xs">
+        <dt>{{ w.end }}</dt>
+        <dd>{{ store.end(q.startDate) | day: f }}</dd>
+      </div>
+    </dl>
+    @if (q.reviewStatus === 'PENDING') {
+      <div
+        class="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+      >
+        <app-path-icon [path]="store.icons.info" />
+        <div>
+          <strong>{{ w.manual }}</strong>
+          <p>{{ w.explain }}</p>
+        </div>
+      </div>
+    }
+  } @else {
+    <p>{{ rows[7][2] }} · {{ d.currency }}</p>
+    <p class="font-mono">{{ result.quoteId }}</p>
+    @if (!c.permissions.readQuotes) {
+      <p>{{ w.saved }}</p>
+    } @else {
+      <p>{{ w.sync }}</p>
+      <button class="btn justify-self-start" (click)="store.refresh()">{{ w.refresh }}</button>
+    }
+  }
+  <div class="flex flex-wrap gap-3 border-t border-line pt-4">
+    <a class="btn btn-primary" [routerLink]="['/quotes', result.quoteId]"
+      ><app-path-icon [path]="store.icons.external" />{{ w.details }}</a
+    >
+    <a class="btn" routerLink="/quotes"><app-path-icon [path]="store.icons.list" />{{ w.list }}</a>
+    @if (store.quote(); as q) {
+      @if (store.ready(q) && c.permissions.issuePolicy) {
+        <a class="btn btn-primary justify-self-start" [routerLink]="['/quotes', q.quoteId]">{{
+          t.form.issue
+        }}</a>
+      }
+      @if (q.reviewStatus === 'PENDING' && store.reviewer) {
+        <a class="btn btn-primary justify-self-start" [routerLink]="['/quotes', q.quoteId]">{{
+          w.risk
+        }}</a>
+      }
+    }
+    <button class="btn sm:ml-auto" (click)="store.reset()">
+      <app-path-icon [path]="store.icons.plus" />{{ w.another }}
+    </button>
+  </div>
+</section>
