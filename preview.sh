@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 # Compose prefers shell variables over --env-file: never let the development
 # environment (DB_PASSWORD...) leak into the preview.
 unset PREVIEW_UID PREVIEW_GID DB_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD \
-  BFF_SESSION_SECRET PREVIEW_PASSWORD BFF_SERVICE_KEY
+  BFF_SESSION_SECRET PREVIEW_PASSWORD BFF_SERVICE_KEY SIMPLE_JWT_SECRET
 compose() {
   docker compose --env-file secrets/preview/.env -f compose.preview.yaml "$@"
 }
@@ -30,6 +30,7 @@ ENV
   fi
   # Added after the first version: appended to existing .env files too
   grep -q '^BFF_SERVICE_KEY=' .env || echo "BFF_SERVICE_KEY=$(openssl rand -hex 32)" >> .env
+  grep -q '^SIMPLE_JWT_SECRET=' .env || echo "SIMPLE_JWT_SECRET=$(openssl rand -hex 32)" >> .env
   if [ ! -f jwt/private.pem ]; then
     openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out jwt/private.pem
   fi
@@ -37,6 +38,7 @@ ENV
 )
 compose config -q
 (cd prueba/src/backend && ./gradlew bootJar)
+(cd prueba/src/simple-backend && ./gradlew bootJar)
 (
   cd prueba/src/frontend
   if [ ! -d node_modules ]; then npm ci; fi

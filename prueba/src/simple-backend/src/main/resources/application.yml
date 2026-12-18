@@ -17,6 +17,7 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USER:northgate}
     password: ${RABBITMQ_PASSWORD:}
+    virtual-host: ${RABBITMQ_VHOST:northgate}
     listener:
       simple:
         # A message that still fails after the retries goes to the dead letter queue.
@@ -77,6 +78,9 @@ simple:
     # Prefix of the routing keys this backend publishes, so the main projections never read them directly.
     publish-prefix: simple.
     relay-interval: 1s
+    # On startup, copy the quotes and policies that existed before the sync (replays the main
+    # backend's outbox through the same import; idempotent) before consuming live events.
+    backfill-on-startup: ${SIMPLE_SYNC_BACKFILL:true}
   quote:
     start-window-days: 60
     max-validity-days: 30

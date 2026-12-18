@@ -70,6 +70,7 @@ services:
       BFF_SERVICE_KEY: ${BFF_SERVICE_KEY:?}
       OUTBOX_PUBLISHER_ENABLED: "true"
       PROJECTION_CONSUMERS_ENABLED: "true"
+      SIMPLE_SYNC_ENABLED: "true"
       ADMIN_BOOTSTRAP_ENABLED: "true"
       ADMIN_BOOTSTRAP_USERNAME: admin
       ADMIN_BOOTSTRAP_EMAIL: admin@northgate.test
@@ -96,6 +97,33 @@ services:
       timeout: 4s
       retries: 30
 
+  simple-backend:
+    build:
+      context: ./prueba/src/simple-backend/build/libs
+      dockerfile: ../../../../../simple-backend.preview.Dockerfile
+    user: "${PREVIEW_UID:?}:${PREVIEW_GID:?}"
+    environment:
+      SIMPLE_PORT: "8081"
+      SIMPLE_DB_URL: jdbc:postgresql://postgres:5432/northgate?sslmode=disable
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+      AUTH_COOKIE_SECURE: "false"
+      BFF_SERVICE_KEY: ${BFF_SERVICE_KEY:?}
+      SIMPLE_JWT_SECRET: ${SIMPLE_JWT_SECRET:?}
+      SIMPLE_SYNC_ENABLED: "true"
+    depends_on:
+      # The main backend migrates write_model (users, policy numbers, outbox) first.
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:8081"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/api/auth/csrf"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+
   frontend:
     build:
       context: ./prueba/src/frontend/dist/frontend
@@ -105,7 +133,9 @@ services:
       PORT: 4000
       BFF_PUBLIC_ORIGINS: http://127.0.0.1:4201,http://localhost:4201
       BFF_COOKIE_SECURE: "false"
+      BFF_BACKEND: ${BFF_BACKEND:-current}
       BFF_BACKEND_URL: http://backend:8080
+      BFF_SIMPLE_BACKEND_URL: http://simple-backend:8081
       BFF_REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
       BFF_SESSION_SECRET: ${BFF_SESSION_SECRET:?}
       BFF_SERVICE_KEY: ${BFF_SERVICE_KEY:?}
@@ -121,6 +151,8 @@ services:
       mailpit:
         condition: service_started
       backend:
+        condition: service_healthy
+      simple-backend:
         condition: service_healthy
     healthcheck:
       test:

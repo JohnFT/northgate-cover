@@ -36,6 +36,6 @@ public record SimpleProperties(
     }
 
     public record Sync(boolean enabled, String exchange, String queue, String targetQueue, String deadLetterExchange,
-            String publishPrefix, Duration relayInterval) {
+            String publishPrefix, Duration relayInterval, boolean backfillOnStartup) {
     }
 }

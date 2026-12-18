@@ -98,6 +98,30 @@ class SyncImportTest extends PostgresTestBase {
         assertThat(importEvent.execute(own)).isFalse();
     }
 
+    @Autowired
+    com.northgate.simple.sync.task.EventRecorder recorder;
+
+    @Autowired
+    com.northgate.simple.sync.repository.OutboxRepository outbox;
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void publishesTheEventsOfAChangeInTheOrderTheyWereWritten() {
+        jdbc.update("UPDATE outbox SET published_at = now() WHERE published_at IS NULL");
+        UUID policy = UUID.randomUUID();
+        for (int i = 0; i < 5; i++) {
+            var movement = new com.northgate.simple.ledger.common.entity.Movement(UUID.randomUUID(), policy, "ISSUANCE",
+                    java.math.BigDecimal.TEN, "EUR", start, 1, null, null, "test", Instant.now(), agent);
+            recorder.policy("PolicyIssued", "policy.policy.issued", policy, i + 1, Map.of("n", i), movement);
+        }
+        var keys = outbox.lockPending(50).stream().map(OutboxEvent::routingKey).toList();
+        assertThat(keys).hasSize(10);
+        for (int i = 0; i < 10; i += 2) {
+            assertThat(keys.get(i)).endsWith("policy.policy.issued");
+            assertThat(keys.get(i + 1)).endsWith("policy.premium.movements.registered");
+        }
+    }
+
     @Test
     void messagesRoundTripThroughTheMarshaller() {
         var envelope = envelope("QUOTE", quoteId, 3, 1, 1, "quote.quote.approved",
