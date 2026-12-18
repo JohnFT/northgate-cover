@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { provideTestContent, settle } from '../../core/content/content.testing';
 import { RecoveryPage } from './recovery-page';
 
 describe('Forgot password page', () => {
@@ -12,10 +13,12 @@ describe('Forgot password page', () => {
         provideRouter([{ path: 'forgot-password', component: RecoveryPage }]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideTestContent(),
       ],
     });
     const http = TestBed.inject(HttpTestingController);
     const harness = await RouterTestingHarness.create('/forgot-password');
+    await settle(harness);
     const page = harness.routeNativeElement!;
     const form = page.querySelector('form')!;
     const submit = () => form.dispatchEvent(new Event('submit', { cancelable: true }));

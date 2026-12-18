@@ -9,8 +9,8 @@ import { AuthService } from '../../core/auth/auth.service';
 export class ProjectionTracker {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  readonly message = signal('');
-  readonly delayed = signal(false);
+  /** updating while it checks, delayed when changes are still pending after it gave up. */
+  readonly state = signal<'idle' | 'updating' | 'delayed'>('idle');
   readonly synced = new Subject<void>();
   private pending = new Map<string, () => Promise<boolean>>();
   private running = false;
@@ -39,8 +39,7 @@ export class ProjectionTracker {
   async retry() {
     if (this.running) return;
     this.running = true;
-    this.delayed.set(false);
-    this.message.set('Saved. Updating your workspace…');
+    this.state.set('updating');
     const deadline = Date.now() + 10000;
     for (const ms of [250, 500, 1000, 2000, 3000, 3000]) {
       if (Date.now() >= deadline) break;
@@ -57,8 +56,7 @@ export class ProjectionTracker {
       if (!this.pending.size) break;
     }
     this.running = false;
-    this.delayed.set(!!this.pending.size);
-    this.message.set(this.pending.size ? 'Saved. Some changes are still processing.' : '');
+    this.state.set(this.pending.size ? 'delayed' : 'idle');
     this.synced.next();
   }
 }

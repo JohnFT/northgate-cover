@@ -9,12 +9,17 @@ import {
 } from '@angular/forms';
 import { Router } from '@angular/router';
 
+import type { PageTexts } from '@shared/contracts/content.contract';
 import { AuthService } from '../../core/auth/auth.service';
+import { FillPipe } from '../../core/content/format.pipes';
+import { injectPageContent } from '../../core/content/page-content';
 import { AuthLayout } from '../auth-layout';
 
 /** The backend password policy (northgate.identity.password.*). */
 export const PASSWORD_MIN_LENGTH = 15;
 const PASSWORD_MAX_LENGTH = 128;
+
+type ChangeError = keyof PageTexts<'changePassword'>['errors'];
 
 /**
  * /change-password. Required right after signing in with a temporary password
@@ -23,7 +28,7 @@ const PASSWORD_MAX_LENGTH = 128;
  */
 @Component({
   selector: 'app-change-password-page',
-  imports: [ReactiveFormsModule, AuthLayout],
+  imports: [ReactiveFormsModule, AuthLayout, FillPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './change-password-page.html',
 })
@@ -31,8 +36,9 @@ export class ChangePasswordPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
+  protected readonly content = injectPageContent('changePassword', (t) => t.title);
   protected readonly required = this.auth.passwordChangeRequired();
-  protected readonly minLength = PASSWORD_MIN_LENGTH;
+  protected readonly limits = { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH };
   protected readonly form = inject(FormBuilder).nonNullable.group(
     {
       currentPassword: ['', [Validators.required, Validators.maxLength(PASSWORD_MAX_LENGTH)]],
@@ -50,7 +56,7 @@ export class ChangePasswordPage {
   );
   protected readonly visible = signal(false);
   protected readonly submitting = signal(false);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<ChangeError | null>(null);
 
   protected async submit(): Promise<void> {
     if (this.form.invalid || this.submitting()) {
@@ -70,7 +76,7 @@ export class ChangePasswordPage {
         await this.router.navigateByUrl('/login');
         return;
       }
-      this.error.set(messageFor(error));
+      this.error.set(errorOf(error));
       this.form.controls.currentPassword.reset();
     } finally {
       this.submitting.set(false);
@@ -93,27 +99,17 @@ function different(group: AbstractControl): ValidationErrors | null {
   return newPassword && currentPassword === newPassword ? { reused: true } : null;
 }
 
-function messageFor(error: unknown): string {
-  if (!(error instanceof HttpErrorResponse)) {
-    return 'The service is unavailable. Try again later.';
-  }
-  const code = (error.error as { code?: string } | null)?.code;
-  switch (code) {
+function errorOf(error: unknown): ChangeError {
+  if (!(error instanceof HttpErrorResponse)) return 'unavailable';
+  switch ((error.error as { code?: string } | null)?.code) {
     case 'INVALID_PASSWORD':
-      return 'The current password is not correct.';
+      return 'invalidPassword';
     case 'PASSWORD_POLICY_VIOLATION':
-      return `The new password must have between ${PASSWORD_MIN_LENGTH} and ${PASSWORD_MAX_LENGTH} characters.`;
+      return 'policy';
     case 'PASSWORD_REUSE_NOT_ALLOWED':
-      return 'Choose a password different from the current one.';
+      return 'reuse';
     case 'CREDENTIALS_LOCKED':
-      return 'Your account is temporarily locked. Try again later.';
+      return 'locked';
   }
-  switch (error.status) {
-    case 429:
-      return 'Too many attempts. Wait a minute and try again.';
-    case 403:
-      return 'Your security session expired. Reload the page and try again.';
-    default:
-      return 'The service is unavailable. Try again later.';
-  }
+  return error.status === 429 ? 'tooMany' : error.status === 403 ? 'expired' : 'unavailable';
 }

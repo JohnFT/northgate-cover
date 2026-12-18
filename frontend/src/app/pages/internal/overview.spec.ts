@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { AuthService } from '../../core/auth/auth.service';
+import { provideTestContent, settle } from '../../core/content/content.testing';
 
 async function workspace(permissions: string[]) {
   const user = { firstName: 'Ada', fullName: 'Ada Test', roles: ['AGENT'] };
@@ -13,6 +14,7 @@ async function workspace(permissions: string[]) {
       provideHttpClient(),
       provideHttpClientTesting(),
       provideRouter(routes),
+      provideTestContent(),
       {
         provide: AuthService,
         useValue: {
@@ -25,6 +27,7 @@ async function workspace(permissions: string[]) {
     ],
   });
   const harness = await RouterTestingHarness.create('/');
+  await settle(harness);
   return {
     harness,
     root: harness.routeNativeElement!,
@@ -55,16 +58,16 @@ it('uses full filtered totals, independent retries and scoped links', async () =
     }
   }
   harness.detectChanges();
-  expect(root.querySelectorAll('.metric strong').length).toBe(3);
-  expect(root.querySelector('.metrics')?.textContent).toContain('47');
+  expect(root.querySelectorAll('[data-card] strong').length).toBe(3);
+  expect(root.querySelector('[data-card]')?.parentElement?.textContent).toContain('47');
   expect(root.querySelector('a[href="/quotes?status=OPEN&reviewStatus=PENDING"]')).not.toBeNull();
   expect(root.querySelector('a[href="/quotes?readyToIssue=true"]')).not.toBeNull();
-  root.querySelector<HTMLButtonElement>('.metric button')!.click();
+  root.querySelector<HTMLButtonElement>('[data-card] button')!.click();
   http
     .expectOne((r) => r.url === '/api/policies' && r.params.get('status') === 'ACTIVE')
     .flush({ totalElements: 113, content: [] });
   harness.detectChanges();
-  expect(root.querySelector('.metric strong')?.textContent).toBe('113');
+  expect(root.querySelector('[data-card] strong')?.textContent).toBe('113');
   http.verify();
 });
 it('does not fetch or offer unauthorized actions', async () => {
@@ -79,11 +82,11 @@ it('overrides the system theme and remembers it', async () => {
   document.cookie = 'ng-theme=light; Path=/';
   try {
     const { root, harness } = await workspace([]);
-    const button = root.querySelector<HTMLButtonElement>('.theme-toggle')!;
+    const button = root.querySelector<HTMLButtonElement>('[aria-label*="themes"]')!;
     for (const theme of ['dark', 'light']) {
       button.click();
       harness.detectChanges();
-      expect(root.querySelector('.frame')?.getAttribute('data-theme')).toBe(theme);
+      expect(root.querySelector('[data-theme]')?.getAttribute('data-theme')).toBe(theme);
       expect(document.cookie).toContain('ng-theme=' + theme);
     }
   } finally {

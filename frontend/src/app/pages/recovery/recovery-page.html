@@ -1,37 +1,41 @@
-<app-auth-layout mode="password">
-  <a routerLink="/login">← Back to sign in</a>
-  <div>
-    <h1>Reset your password</h1>
-    <p>
-      We email a temporary password, valid for 30 minutes, to your registered address. You will
-      choose a new password right after signing in with it.
-    </p>
-  </div>
-  @if (sent()) {
-    <p role="status">
-      If the details match an active account, check your registered email for a temporary password.
-      Your current password keeps working until you use it.
-    </p>
-    <button type="button" (click)="sent.set(false)">Try again</button>
-  } @else {
-    <form [formGroup]="form" (ngSubmit)="submit()" method="post">
-      <label
-        >Username or email<input
-          formControlName="login"
-          required
-          maxlength="254"
-          autocomplete="username"
-          [readOnly]="pending()"
-          placeholder="e.g. elena.vanbergen"
-      /></label>
-      @if (form.invalid && form.touched) {
-        <p role="alert">Enter your username or email.</p>
-      } @else if (error()) {
-        <p role="alert">{{ error() }}</p>
-      }
-      <button type="submit" [disabled]="pending()">
-        {{ pending() ? 'Sending…' : 'Email a temporary password →' }}
+@if (content(); as c) {
+  @let t = c.texts;
+  <app-auth-layout [common]="c.common" [panel]="t.panel">
+    <a routerLink="/login" class="link text-xs">{{ t.back }}</a>
+    <div>
+      <h1 class="mb-2 text-3xl leading-tight font-semibold tracking-tight text-zinc-900">
+        {{ t.heading }}
+      </h1>
+      <p>{{ t.intro }}</p>
+    </div>
+    @if (sent()) {
+      <p role="status" class="notice">{{ t.sent }}</p>
+      <button type="button" class="btn py-2.5 text-sm" (click)="sent.set(false)">
+        {{ t.tryAgain }}
       </button>
-    </form>
-  }
-</app-auth-layout>
+    } @else {
+      <form [formGroup]="form" (ngSubmit)="submit()" method="post" class="flex flex-col gap-5">
+        <label class="field"
+          >{{ t.login }}
+          <input
+            class="input px-3.5 py-2.5"
+            formControlName="login"
+            required
+            maxlength="254"
+            autocomplete="username"
+            [readOnly]="pending()"
+            [placeholder]="t.loginPlaceholder"
+          />
+        </label>
+        @if (form.invalid && form.touched) {
+          <p role="alert" class="alert">{{ t.required }}</p>
+        } @else if (error(); as e) {
+          <p role="alert" class="alert">{{ t.errors[e] }}</p>
+        }
+        <button type="submit" class="btn btn-primary py-2.5 text-sm" [disabled]="pending()">
+          {{ pending() ? t.submitting : t.submit }}
+        </button>
+      </form>
+    }
+  </app-auth-layout>
+}

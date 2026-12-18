@@ -53,7 +53,10 @@ export default tseslint.config(
     files: ['**/*.ts'],
     extends: [eslint.configs.recommended, ...tseslint.configs.recommended],
     rules: {
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', ignoreRestSiblings: true }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', ignoreRestSiblings: true },
+      ],
     },
   },
 
@@ -64,6 +67,17 @@ export default tseslint.config(
     rules: restrict([
       {
         group: ['**/api/**'],
+        message: 'Angular never imports the server: use src/shared/contracts.',
+      },
+    ]),
+  },
+  {
+    // Specs render the real page texts: they may build them with the BFF
+    // content service. The app itself (bundled) still never imports the server.
+    files: ['src/app/**/*.spec.ts', 'src/app/**/*.testing.ts'],
+    rules: restrict([
+      {
+        regex: '/api/(?!bff/content/services/content\\.service$)',
         message: 'Angular never imports the server: use src/shared/contracts.',
       },
     ]),

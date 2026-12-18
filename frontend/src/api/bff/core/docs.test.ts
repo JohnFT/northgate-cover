@@ -43,6 +43,7 @@ describe('BFF Swagger UI and OpenAPI document', () => {
 
     expect(doc.tags.map((tag) => tag.name)).toEqual([
       'Authentication',
+      'Content',
       'Quotations',
       'Policies',
       'Operations',

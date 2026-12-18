@@ -29,6 +29,7 @@ export function testConfig(
       serviceKey: TEST_SERVICE_KEY,
       ...overrides.security,
     },
+    content: { defaultLocale: 'es', currency: 'EUR' },
     services: {
       northgate: { baseUrl: backendUrl, timeoutMs: 2_000 },
       redis: { url: overrides.redisUrl },

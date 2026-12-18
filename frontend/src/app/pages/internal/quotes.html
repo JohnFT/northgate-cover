@@ -1,140 +1,165 @@
-<h1>{{ review ? 'Risk review' : 'Quotations' }}</h1>
-<p>
-  {{
-    review
-      ? 'Open quotations awaiting an underwriting decision.'
-      : 'Browse commercial risks, annual premiums and coverage dates.'
-  }}
-</p>
-<form (ngSubmit)="search()">
-  <label
-    >Business name<input
-      type="search"
-      name="name"
-      maxlength="255"
-      placeholder="Starts with…"
-      [(ngModel)]="name"
-  /></label>
-  <label
-    >Business type<select name="type" [(ngModel)]="type">
-      <option value="">All businesses</option>
-      @for (t of types; track t) {
-        <option [value]="t">{{ t.replaceAll('_', ' ').toLowerCase() | titlecase }}</option>
-      }
-    </select></label
-  >
-  @if (!review) {
-    <label
-      >Eligibility<select name="ready" [(ngModel)]="ready">
-        <option [ngValue]="false">Any</option>
-        <option [ngValue]="true">Ready to issue</option>
-      </select></label
-    >
-  }
-  @if (!review && !ready) {
-    <label
-      >Status<select name="status" [(ngModel)]="status">
-        <option value="">All statuses</option>
-        @for (s of statuses; track s) {
-          <option [value]="s">{{ s.toLowerCase() | titlecase }}</option>
+@if (content(); as c) {
+  @let t = c.texts;
+  @let f = c.format;
+  <h1 class="text-[26px] font-semibold tracking-tight">
+    {{ review ? t.reviewHeading : t.heading }}
+  </h1>
+  <p class="mt-1.5 mb-6 text-muted">{{ review ? t.reviewIntro : t.intro }}</p>
+  <form class="mb-5 flex flex-wrap items-end gap-3" (ngSubmit)="search()">
+    <label class="field min-w-44 flex-[2]"
+      >{{ t.filters.name
+      }}<input
+        class="input"
+        type="search"
+        name="name"
+        maxlength="255"
+        [placeholder]="t.filters.namePlaceholder"
+        [(ngModel)]="name"
+    /></label>
+    <label class="field min-w-32 flex-1"
+      >{{ t.filters.type
+      }}<select class="input" name="type" [(ngModel)]="type">
+        <option value="">{{ t.filters.allTypes }}</option>
+        @for (type of types; track type) {
+          <option [value]="type">{{ c.common.businessType[type] }}</option>
         }
       </select></label
     >
-    <label
-      >Review<select name="review" [(ngModel)]="reviewStatus">
-        <option value="">All reviews</option>
-        @for (r of reviews; track r) {
-          <option [value]="r">{{ r.replaceAll('_', ' ').toLowerCase() | titlecase }}</option>
-        }
-      </select></label
-    >
+    @if (!review) {
+      <label class="field min-w-32 flex-1"
+        >{{ t.filters.eligibility
+        }}<select class="input" name="ready" [(ngModel)]="ready">
+          <option [ngValue]="false">{{ t.filters.any }}</option>
+          <option [ngValue]="true">{{ t.filters.ready }}</option>
+        </select></label
+      >
+    }
+    @if (!review && !ready) {
+      <label class="field min-w-32 flex-1"
+        >{{ t.filters.status
+        }}<select class="input" name="status" [(ngModel)]="status">
+          <option value="">{{ t.filters.allStatuses }}</option>
+          @for (s of statuses; track s) {
+            <option [value]="s">{{ c.common.quoteStatus[s] }}</option>
+          }
+        </select></label
+      >
+      <label class="field min-w-32 flex-1"
+        >{{ t.filters.review
+        }}<select class="input" name="review" [(ngModel)]="reviewStatus">
+          <option value="">{{ t.filters.allReviews }}</option>
+          @for (r of reviews; track r) {
+            <option [value]="r">{{ c.common.reviewStatus[r] }}</option>
+          }
+        </select></label
+      >
+    }
+    <button class="btn btn-primary px-6" [disabled]="loading()">
+      {{ c.common.actions.search }}
+    </button>
+  </form>
+  @if (loading()) {
+    <p role="status" class="text-muted">{{ t.loading }}</p>
   }
-  <button [disabled]="loading()">Search</button>
-</form>
-@if (loading()) {
-  <p role="status">Loading quotations…</p>
-}
-@if (error()) {
-  <p role="alert">{{ error() }} <button (click)="load()">Retry</button></p>
-}
-@if (page(); as data) {
-  <section>
-    <div class="scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>Business</th>
-            <th>Insured value</th>
-            <th>Annual premium</th>
-            <th>Status</th>
-            <th>Review</th>
-            <th>Start date</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (q of data.content; track q.quoteId) {
-            <tr [class.active]="selected() === q">
-              <td>
-                <button
-                  class="link"
-                  (click)="selected.set(selected() === q ? null : q)"
-                  [attr.aria-expanded]="selected() === q"
-                >
-                  {{ q.businessName }}</button><small>{{
-                  q.businessType.replaceAll('_', ' ').toLowerCase() | titlecase
-                }}</small>
-              </td>
-              <td>{{ q.insuredValue.amount | currency: q.insuredValue.currency : 'code' }}</td>
-              <td>{{ q.annualPremium.amount | currency: q.annualPremium.currency : 'code' }}</td>
-              <td>
-                <span>{{ q.status.toLowerCase() | titlecase }}</span>
-              </td>
-              <td>
-                <span [attr.data-state]="q.reviewStatus">{{
-                  q.reviewStatus.replaceAll('_', ' ').toLowerCase() | titlecase
-                }}</span>
-              </td>
-              <td>{{ q.startDate }}</td>
+  @if (error(); as e) {
+    <p role="alert" class="alert flex items-center gap-3">
+      {{ t.errors[e] }}
+      <button class="btn px-2.5 py-1" (click)="load()">{{ c.common.actions.retry }}</button>
+    </p>
+  }
+  @if (page(); as data) {
+    <section class="card">
+      <div class="overflow-auto">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ t.columns.business }}</th>
+              <th>{{ t.columns.insuredValue }}</th>
+              <th>{{ t.columns.annualPremium }}</th>
+              <th>{{ t.columns.status }}</th>
+              <th>{{ t.columns.review }}</th>
+              <th>{{ t.columns.start }}</th>
             </tr>
-            @if (selected() === q) {
-              <tr>
-                <td colspan="6">
-                  <dl>
-                    <dt>Details</dt>
-                    <dd><a [routerLink]="['/quotes', q.quoteId]">Open quotation →</a></dd>
-                    <dt>Quote ID</dt>
-                    <dd>{{ q.quoteId }}</dd>
-                    <dt>Created (UTC)</dt>
-                    <dd>{{ q.createdAt | date: 'medium' : 'UTC' }}</dd>
-                    <dt>Expires (UTC)</dt>
-                    <dd>{{ q.expiresAt | date: 'medium' : 'UTC' }}</dd>
-                    <dt>Market</dt>
-                    <dd>{{ q.marketId }} · v{{ q.marketVersion }}</dd>
-                    @if (q.policyId) {
-                      <dt>Policy ID</dt>
-                      <dd>{{ q.policyId }}</dd>
-                    }
-                  </dl>
+          </thead>
+          <tbody>
+            @for (q of data.content; track q.quoteId) {
+              <tr [class.bg-soft]="selected() === q">
+                <td>
+                  <button
+                    class="cursor-pointer font-semibold underline underline-offset-3"
+                    (click)="selected.set(selected() === q ? null : q)"
+                    [attr.aria-expanded]="selected() === q"
+                  >
+                    {{ q.businessName }}
+                  </button>
+                  <small class="block text-xs text-muted">{{
+                    c.common.businessType[q.businessType]
+                  }}</small>
                 </td>
+                <td>{{ q.insuredValue | money: f }}</td>
+                <td>{{ q.annualPremium | money: f }}</td>
+                <td>
+                  <span class="chip">{{ c.common.quoteStatus[q.status] }}</span>
+                </td>
+                <td>
+                  <span class="chip" [attr.data-state]="q.reviewStatus">{{
+                    c.common.reviewStatus[q.reviewStatus]
+                  }}</span>
+                </td>
+                <td>{{ q.startDate | day: f }}</td>
+              </tr>
+              @if (selected() === q) {
+                <tr>
+                  <td colspan="6">
+                    <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+                      <dt class="text-muted">{{ t.details.details }}</dt>
+                      <dd>
+                        <a class="link" [routerLink]="['/quotes', q.quoteId]">{{
+                          t.details.open
+                        }}</a>
+                      </dd>
+                      <dt class="text-muted">{{ t.details.id }}</dt>
+                      <dd>{{ q.quoteId }}</dd>
+                      <dt class="text-muted">{{ t.details.created }}</dt>
+                      <dd>{{ q.createdAt | day: f : 'time' }}</dd>
+                      <dt class="text-muted">{{ t.details.expires }}</dt>
+                      <dd>{{ q.expiresAt | day: f : 'time' }}</dd>
+                      <dt class="text-muted">{{ t.details.market }}</dt>
+                      <dd>{{ q.marketId }} · v{{ q.marketVersion }}</dd>
+                      @if (q.policyId) {
+                        <dt class="text-muted">{{ t.details.policyId }}</dt>
+                        <dd>{{ q.policyId }}</dd>
+                      }
+                    </dl>
+                  </td>
+                </tr>
+              }
+            } @empty {
+              <tr>
+                <td colspan="6" class="text-muted">{{ t.empty }}</td>
               </tr>
             }
-          } @empty {
-            <tr>
-              <td colspan="6">No matching quotations.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    <footer>
-      <strong>{{ data.totalElements }} quotations</strong>
-      <button [disabled]="!data.page" (click)="load(data.page - 1)">Previous</button>
-      @if (data.totalPages) {
-        {{ data.page + 1 }} / {{ data.totalPages }}
-      }
-      <button [disabled]="data.page + 1 >= data.totalPages" (click)="load(data.page + 1)">
-        Next
-      </button>
-    </footer>
-  </section>
+          </tbody>
+        </table>
+      </div>
+      <footer class="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 text-[13px]">
+        <strong class="mr-auto">{{
+          t.total | fill: { count: data.totalElements | count: f }
+        }}</strong>
+        <button class="btn" [disabled]="!data.page" (click)="load(data.page - 1)">
+          {{ c.common.actions.previous }}
+        </button>
+        @if (data.totalPages) {
+          {{ c.common.pageOf | fill: { page: data.page + 1, pages: data.totalPages } }}
+        }
+        <button
+          class="btn"
+          [disabled]="data.page + 1 >= data.totalPages"
+          (click)="load(data.page + 1)"
+        >
+          {{ c.common.actions.next }}
+        </button>
+      </footer>
+    </section>
+  }
 }

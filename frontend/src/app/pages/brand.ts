@@ -1,27 +1,20 @@
-import { Component } from '@angular/core';
+import { Component, input } from '@angular/core';
 
 @Component({
   selector: 'app-brand',
+  host: {
+    class:
+      'inline-flex items-center gap-2.5 text-base leading-normal font-semibold tracking-tight whitespace-nowrap',
+  },
   template: `
     <img src="northgate-mark.svg?v=4" width="32" height="32" alt="" />
-    <span>Northgate Cover</span>
-  `,
-  styles: `
-    :host {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      color: var(--brand-color, #000000);
-      font:
-        600 16px/1.5 Inter,
-        system-ui,
-        sans-serif;
-      letter-spacing: -0.4px;
-      white-space: nowrap;
-    }
-    span {
-      display: var(--brand-label, inline);
+    @if (label()) {
+      <span>{{ name() }}</span>
     }
   `,
 })
-export class Brand {}
+export class Brand {
+  readonly name = input.required<string>();
+  /** Hidden in the collapsed sidebar: the mark alone. */
+  readonly label = input(true);
+}

@@ -1,10 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AuthLayout } from '../auth-layout';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
+import type { PageTexts } from '@shared/contracts/content.contract';
 import { AuthService } from '../../core/auth/auth.service';
+import { injectPageContent } from '../../core/content/page-content';
+import { AuthLayout } from '../auth-layout';
+
+type LoginError = keyof PageTexts<'login'>['errors'];
 
 @Component({
   selector: 'app-login-page',
@@ -15,6 +19,7 @@ import { AuthService } from '../../core/auth/auth.service';
 export class LoginPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  protected readonly content = injectPageContent('login', (t) => t.title);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     username: ['', [Validators.required, Validators.maxLength(254)]],
@@ -25,7 +30,7 @@ export class LoginPage {
     inject(ActivatedRoute).snapshot.queryParamMap.get('passwordChanged') === '1';
   protected readonly visible = signal(false);
   protected readonly submitting = signal(false);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<LoginError | null>(null);
 
   protected async submit(): Promise<void> {
     if (this.form.invalid || this.submitting()) {
@@ -42,7 +47,7 @@ export class LoginPage {
         this.auth.passwordChangeRequired() ? '/change-password' : '/',
       );
     } catch (error) {
-      this.error.set(messageFor(error));
+      this.error.set(errorOf(error));
       this.form.controls.password.reset();
     } finally {
       this.submitting.set(false);
@@ -50,17 +55,16 @@ export class LoginPage {
   }
 }
 
-function messageFor(error: unknown): string {
-  const status = error instanceof HttpErrorResponse ? error.status : 0;
-  switch (status) {
+function errorOf(error: unknown): LoginError {
+  switch (error instanceof HttpErrorResponse ? error.status : 0) {
     case 401:
       // The backend does not distinguish these cases, and neither should the UI.
-      return 'Usuario o contraseña incorrectos, o la cuenta está bloqueada temporalmente.';
+      return 'invalid';
     case 429:
-      return 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.';
+      return 'tooMany';
     case 403:
-      return 'La sesión de seguridad expiró. Recarga la página e inténtalo de nuevo.';
+      return 'expired';
     default:
-      return 'El servicio no está disponible. Inténtalo más tarde.';
+      return 'unavailable';
   }
 }
