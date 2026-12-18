@@ -229,6 +229,13 @@ VPC=vpc-0fedcba9876543210 SG=sg-0a1b2c3d4e5f67890 MY_IP=181.52.10.7
 
 **Qué hace:** enciende la EC2 con Amazon Linux para ARM, tu clave, el firewall, el rol y un disco cifrado de 20 GB. En el primer arranque, `user-data.sh` instala Docker sola.
 
+Antes, comprueba que `$SG` tiene valor. Si abriste otra terminal, esta línea lo recupera:
+
+```sh
+[ -n "$SG" ] || SG=$(aws ec2 describe-security-groups --group-names northgate --query 'SecurityGroups[0].GroupId' --output text)
+echo "SG=$SG"        # debe mostrar sg-..., nunca vacío
+```
+
 ```sh
 INSTANCE=$(aws ec2 run-instances \
   --image-id resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64 \
@@ -254,6 +261,8 @@ En la consola aparece en **EC2 → Instances** con el nombre `northgate`.
 
 **Si falla:**
 - *"Invalid IAM Instance Profile name"*: IAM tarda unos segundos en propagar el rol del paso 4. Espera 10 segundos y repite.
+- *"When specifying a security group you must specify one of group id or group name"*: `$SG` está vacío. Ejecuta las dos líneas de arriba y repite.
+- *"The request must contain the parameter InstanceId"*: `run-instances` falló antes, así que `$INSTANCE` quedó vacío. Corrige el primer error y repite el bloque completo.
 - *"VcpuLimitExceeded"*: la cuenta es nueva y tiene límites. Pide en **Service Quotas** que aumenten *Running On-Demand Standard instances*.
 
 ## Paso 8. IP fija
