@@ -13,6 +13,8 @@ import java.time.Clock;
 import java.util.Map;
 import java.util.UUID;
 
+import org.slf4j.MDC;
+
 import org.springframework.stereotype.Component;
 
 /**
@@ -39,20 +41,30 @@ public class EventRecorder {
     }
 
     public void quote(String eventType, String routingKey, UUID quoteId, long version, Map<String, Object> payload) {
-        UUID correlation = UUID.randomUUID();
+        UUID correlation = correlationId();
         write(new EventEnvelope(UUID.randomUUID(), eventType, EventEnvelope.SCHEMA_VERSION, "QUOTE", quoteId,
                 version, 1, 1, clock.instant(), correlation, correlation, routingKey, json.marshalTree(payload)));
     }
 
     public void policy(String eventType, String routingKey, UUID policyId, long version, Map<String, Object> payload,
             Movement movement) {
-        UUID correlation = UUID.randomUUID();
+        UUID correlation = correlationId();
         var now = clock.instant();
         write(new EventEnvelope(UUID.randomUUID(), eventType, EventEnvelope.SCHEMA_VERSION, "POLICY", policyId,
                 version, 1, 2, now, correlation, correlation, routingKey, json.marshalTree(payload)));
         write(new EventEnvelope(UUID.randomUUID(), "PolicyPremiumMovementsRegistered", EventEnvelope.SCHEMA_VERSION,
                 "POLICY", policyId, version, 2, 2, now, correlation, correlation,
                 "policy.premium.movements.registered", json.marshalTree(EventMapper.movementsRegistered(movement, version))));
+    }
+
+    /** The request's correlation id (RequestLogFilter), so the event can be followed in the logs; else a new one. */
+    private static UUID correlationId() {
+        try {
+            String current = MDC.get("correlationId");
+            return current == null ? UUID.randomUUID() : UUID.fromString(current);
+        } catch (IllegalArgumentException notAUuid) {
+            return UUID.randomUUID();
+        }
     }
 
     private void write(EventEnvelope envelope) {

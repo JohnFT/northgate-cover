@@ -157,7 +157,7 @@ public class ProjectionMessageListener implements MessageListener {
                     event.eventSequence(), result.outcome(), result.lastAppliedVersion(),
                     result.missingVersions(), result.incompleteVersions());
         } else {
-            LOGGER.debug("[{}] {} {} v{} seq {} -> {} (applied up to v{})",
+            LOGGER.info("[{}] {} {} v{} seq {} -> {} (applied up to v{})",
                     consumer.consumerName(), event.eventType(), event.aggregateId(), event.aggregateVersion(),
                     event.eventSequence(), result.outcome(), result.lastAppliedVersion());
         }

@@ -3,6 +3,8 @@ package com.northgate.simple.sync.listener;
 import com.northgate.simple.sync.interfaces.ImportCurrentEventTaskInterface;
 import com.northgate.simple.sync.serializer.EventSerializer;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -16,6 +18,8 @@ public class CurrentEventListener {
 
     /** Started by {@link SyncStartup} once the initial copy is done. */
     public static final String LISTENER_ID = "current-events";
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(CurrentEventListener.class);
 
     private final EventSerializer events;
     private final ImportCurrentEventTaskInterface importEvent;
@@ -32,6 +36,8 @@ public class CurrentEventListener {
         try (var eventScope = MDC.putCloseable("eventId", String.valueOf(event.eventId()));
                 var correlationScope = MDC.putCloseable("correlationId", String.valueOf(event.correlationId()))) {
             importEvent.execute(event);
+            LOGGER.info("Imported {} {} v{} seq {}", event.eventType(), event.aggregateId(),
+                    event.aggregateVersion(), event.eventSequence());
         }
     }
 }

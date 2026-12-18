@@ -167,7 +167,7 @@ public class OutboxPublisherService {
                     if (!repository.markAsPublished(event.eventId(), message.claimToken())) {
                         ownershipLost(message, "published");
                     } else {
-                        LOGGER.debug("Published {} ({}) attempt {}",
+                        LOGGER.info("Published {} ({}) attempt {}",
                                 event.eventType(), event.routingKey(), message.attempts());
                     }
                     yield true;
