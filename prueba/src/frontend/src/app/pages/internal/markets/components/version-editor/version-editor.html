@@ -3,7 +3,7 @@
 
 @let p = version();
 @let f = store.versionForm;
-<h2 class="text-base font-semibold tracking-tight">
+<h2 id="market-heading" class="pr-10 text-base font-semibold tracking-tight">
   {{
     p.base ? (t.versionForm.heading | fill: { market: p.base.marketId }) : t.versionForm.newHeading
   }}

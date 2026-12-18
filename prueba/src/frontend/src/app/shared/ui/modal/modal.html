@@ -1,0 +1,16 @@
+<dialog
+  #dialog
+  class="card m-auto w-lg max-w-[94vw] max-h-[90dvh] overflow-y-auto text-ink backdrop:bg-black/45"
+  [attr.aria-labelledby]="headingId()"
+  (cancel)="$event.preventDefault(); close()"
+>
+  <button
+    type="button"
+    class="btn absolute right-3 top-3 p-2"
+    [attr.aria-label]="closeLabel()"
+    (click)="close()"
+  >
+    <app-path-icon [path]="icons.x" [size]="16" />
+  </button>
+  <ng-content />
+</dialog>

@@ -8,5 +8,6 @@ import { PathIcon } from '../path-icon/path-icon';
   templateUrl: './value-tiles.html',
 })
 export class ValueTiles {
+  readonly inset = input(false);
   readonly items = input.required<readonly string[][]>();
 }

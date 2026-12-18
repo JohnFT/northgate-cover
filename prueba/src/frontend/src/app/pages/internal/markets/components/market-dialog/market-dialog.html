@@ -2,85 +2,88 @@
 @let t = c.texts;
 
 @if (store.panel(); as p) {
-  <form
-    class="card flex flex-col gap-4 p-5 lg:sticky lg:top-4"
-    novalidate
-    (submit)="store.submit($event)"
+  <app-modal
+    #modal
+    headingId="market-heading"
+    [closeLabel]="c.common.actions.cancel"
+    (dismiss)="dismiss.emit()"
   >
-    @if (p.kind === 'version') {
-      <app-version-editor [content]="c" [version]="p" />
-    } @else if (p.kind === 'enable') {
-      <h2 class="text-base font-semibold tracking-tight">
-        {{
-          t.enableForm.heading | fill: { market: p.version.marketId, version: p.version.version }
-        }}
-      </h2>
-      <p class="text-[13px] text-muted">{{ t.enableForm.intro }}</p>
-      <label class="field"
-        >{{ t.enableForm.from }} (UTC)
-        <input
-          class="input"
-          type="datetime-local"
-          name="validFrom"
-          [value]="store.from()"
-          (input)="store.text(store.from, $event)"
-        /><small class="text-xs font-normal text-muted">{{ t.enableForm.fromHint }}</small></label
-      >
-      <label class="field"
-        >{{ t.enableForm.to }} (UTC)
-        <input
-          class="input"
-          type="datetime-local"
-          name="validTo"
-          [value]="store.to()"
-          (input)="store.text(store.to, $event)"
-        /><small class="text-xs font-normal text-muted">{{ t.enableForm.toHint }}</small></label
-      >
-      <label class="flex items-start gap-2 text-[13px]"
-        ><input
-          type="checkbox"
-          name="replace"
-          class="mt-0.5 accent-ink"
-          [checked]="store.replace()"
-          (change)="store.replace.set($any($event.target).checked)"
-        />{{ t.enableForm.replace }}</label
-      >
-    } @else {
-      <h2 class="text-base font-semibold tracking-tight">
-        {{ t.endForm.heading | fill: { market: p.period.marketId, version: p.period.version } }}
-      </h2>
-      <label class="field"
-        >{{ t.endForm.at }} (UTC)
-        <input
-          class="input"
-          type="datetime-local"
-          name="endAt"
-          [value]="store.endAt()"
-          (input)="store.text(store.endAt, $event)"
-        /><small class="text-xs font-normal text-muted">{{ t.endForm.atHint }}</small></label
-      >
-    }
-    @if (store.failure(); as f) {
-      <p role="alert" class="alert">{{ t.errors[f.key] | fill: { detail: f.detail } }}</p>
-    }
-    @let pending = store.busy();
-    <button type="submit" class="btn btn-primary" [disabled]="pending">
-      @switch (p.kind) {
-        @case ('version') {
-          {{ pending ? t.versionForm.submitting : t.versionForm.submit }}
-        }
-        @case ('enable') {
-          {{ pending ? t.enableForm.submitting : t.enableForm.submit }}
-        }
-        @default {
-          {{ pending ? t.endForm.submitting : t.endForm.submit }}
-        }
+    <form class="flex flex-col gap-4 p-5" novalidate (submit)="store.submit($event)">
+      @if (p.kind === 'version') {
+        <app-version-editor [content]="c" [version]="p" />
+      } @else if (p.kind === 'enable') {
+        <h2 id="market-heading" class="pr-10 text-base font-semibold tracking-tight">
+          {{
+            t.enableForm.heading | fill: { market: p.version.marketId, version: p.version.version }
+          }}
+        </h2>
+        <p class="text-[13px] text-muted">{{ t.enableForm.intro }}</p>
+        <label class="field"
+          >{{ t.enableForm.from }} (UTC)
+          <input
+            class="input"
+            type="datetime-local"
+            name="validFrom"
+            [value]="store.from()"
+            (input)="store.text(store.from, $event)"
+          /><small class="text-xs font-normal text-muted">{{ t.enableForm.fromHint }}</small></label
+        >
+        <label class="field"
+          >{{ t.enableForm.to }} (UTC)
+          <input
+            class="input"
+            type="datetime-local"
+            name="validTo"
+            [value]="store.to()"
+            (input)="store.text(store.to, $event)"
+          /><small class="text-xs font-normal text-muted">{{ t.enableForm.toHint }}</small></label
+        >
+        <label class="flex items-start gap-2 text-[13px]"
+          ><input
+            type="checkbox"
+            name="replace"
+            class="mt-0.5 accent-ink"
+            [checked]="store.replace()"
+            (change)="store.replace.set($any($event.target).checked)"
+          />{{ t.enableForm.replace }}</label
+        >
+      } @else {
+        <h2 id="market-heading" class="pr-10 text-base font-semibold tracking-tight">
+          {{ t.endForm.heading | fill: { market: p.period.marketId, version: p.period.version } }}
+        </h2>
+        <label class="field"
+          >{{ t.endForm.at }} (UTC)
+          <input
+            class="input"
+            type="datetime-local"
+            name="endAt"
+            [value]="store.endAt()"
+            (input)="store.text(store.endAt, $event)"
+          /><small class="text-xs font-normal text-muted">{{ t.endForm.atHint }}</small></label
+        >
       }
-    </button>
-    <button type="button" class="link self-center text-[13px]" (click)="dismiss.emit()">
-      {{ c.common.actions.cancel }}
-    </button>
-  </form>
+      @if (store.failure(); as f) {
+        <p role="alert" class="alert">{{ t.errors[f.key] | fill: { detail: f.detail } }}</p>
+      }
+      @let pending = store.busy();
+      <button type="submit" class="btn btn-primary" [disabled]="pending">
+        @switch (p.kind) {
+          @case ('version') {
+            {{ pending ? t.versionForm.submitting : t.versionForm.submit }}
+          }
+          @case ('enable') {
+            {{ pending ? t.enableForm.submitting : t.enableForm.submit }}
+          }
+          @default {
+            {{ pending ? t.endForm.submitting : t.endForm.submit }}
+          }
+        }
+      </button>
+      <button type="button" class="link self-center text-[13px]" (click)="modal.close()">
+        {{ c.common.actions.cancel }}
+      </button>
+    </form></app-modal
+  >
 } @else if (store.failure(); as f) {
   <p role="alert" class="alert">{{ t.errors[f.key] | fill: { detail: f.detail } }}</p>
 }

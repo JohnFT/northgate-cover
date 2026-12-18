@@ -1,3 +1,4 @@
+import { installDialogStub } from '../../../shared/ui/modal/modal.testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -11,6 +12,7 @@ import type {
 import { provideTestContent, settle } from '../../../core/content/content.testing';
 import { groupByCurrency, Markets } from './markets';
 
+installDialogStub();
 const rates = { OFFICE: 1.2, RETAIL_SHOP: 2.1, RESTAURANT: 3.4, WORKSHOP: 4.5 };
 const version = (marketId: string, v: number, currency: string): MarketVersion => ({
   marketId,
@@ -191,4 +193,19 @@ it('rejects an incomplete or invalid version before calling the BFF', async () =
   await submit();
   expect(root.querySelector('[role=alert]')?.textContent).toContain('minimumPremium');
   http.expectNone('/api/markets/versions');
+});
+
+it('keeps period actions local to the selected currency and opens the end dialog', async () => {
+  const { section, wait, root, button } = await render();
+  const eur = section('EUR');
+  expect(eur.querySelector('h2')?.textContent).toBe('Euro');
+  expect(eur.querySelectorAll('app-value-tiles strong')).toHaveLength(4);
+  button(eur, 'Validity periods').click();
+  await wait();
+  expect(section('GBP').querySelector('[role=tab][aria-selected=true]')?.textContent?.trim()).toBe(
+    'Versions',
+  );
+  eur.querySelector<HTMLButtonElement>('[data-status=ACTIVE] button')!.click();
+  await wait();
+  expect(root.querySelector('dialog[open] input[name=endAt]')).toBeTruthy();
 });

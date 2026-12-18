@@ -1,12 +1,28 @@
-<div class="grid gap-4 sm:grid-cols-2">
-  @for (tile of items(); track $index) {
-    <div class="flex items-center gap-4 rounded-lg border border-line bg-soft p-4">
-      <span class="rounded-xl bg-surface p-3 shadow-xs"><app-path-icon [path]="tile[0]" /></span>
-      <div>
-        <span class="text-muted">{{ tile[1] }}</span><strong class="block text-2xl">{{
-          tile[2]
-        }}</strong>
+@if (inset()) {
+  <div class="grid grid-cols-2 rounded-lg border border-line bg-soft @3xl:grid-cols-4">
+    @for (tile of items(); track $index) {
+      <div
+        class="flex flex-wrap items-center gap-2 p-3 odd:border-r border-line @3xl:not-last:border-r"
+      >
+        <app-path-icon [path]="tile[0]" />
+        <div class="min-w-0 text-[13px] wrap-anywhere">
+          <span class="text-muted">{{ tile[1] }}</span
+          ><strong class="block font-semibold tabular-nums text-sm">{{ tile[2] }}</strong>
+        </div>
       </div>
-    </div>
-  }
-</div>
+    }
+  </div>
+} @else {
+  <div class="grid gap-4 sm:grid-cols-2">
+    @for (tile of items(); track $index) {
+      <div class="flex items-center gap-4 rounded-lg border border-line bg-soft p-4">
+        <span class="rounded-xl bg-surface p-3 shadow-xs"><app-path-icon [path]="tile[0]" /></span>
+        <div>
+          <span class="text-muted">{{ tile[1] }}</span><strong class="block text-2xl">{{
+            tile[2]
+          }}</strong>
+        </div>
+      </div>
+    }
+  </div>
+}

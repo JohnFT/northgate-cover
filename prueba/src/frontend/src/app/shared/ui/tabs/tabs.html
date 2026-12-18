@@ -1,0 +1,39 @@
+<div
+  role="tablist"
+  [attr.aria-label]="label()"
+  class="flex overflow-auto border-b border-line mb-3"
+>
+  @for (item of items(); track $index) {
+    @let on = selected() === $index;
+    <button
+      #tab
+      type="button"
+      role="tab"
+      [id]="prefix() + '-tab-' + $index"
+      [attr.aria-controls]="prefix() + '-panel-' + $index"
+      [attr.aria-selected]="on"
+      [tabIndex]="on ? 0 : -1"
+      class="cursor-pointer border-b-[3px] px-4 py-3 text-sm"
+      [class.border-transparent]="!on"
+      [class.font-semibold]="on"
+      [class.text-muted]="!on"
+      (click)="selected.set($index)"
+      (keydown)="move($event, $index)"
+    >
+      {{ item.label }}
+    </button>
+  }
+</div>
+@for (item of items(); track $index) {
+  <div
+    role="tabpanel"
+    tabindex="0"
+    [id]="prefix() + '-panel-' + $index"
+    [attr.aria-labelledby]="prefix() + '-tab-' + $index"
+    [hidden]="selected() !== $index"
+  >
+    @if (selected() === $index) {
+      <ng-container [ngTemplateOutlet]="item.panel" />
+    }
+  </div>
+}

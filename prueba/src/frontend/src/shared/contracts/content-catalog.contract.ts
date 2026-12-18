@@ -800,6 +800,12 @@ export interface Catalog {
       readonly heading: string;
       readonly intro: string;
       readonly retry: string;
+      readonly actions: string;
+      readonly details: string;
+      readonly emptyVersions: string;
+      readonly newVersion: string;
+      readonly schedule: string;
+      readonly surcharge: string;
       readonly newMarket: string;
       readonly currency: {
         readonly inForce: string;
@@ -836,6 +842,7 @@ export interface Catalog {
         readonly statuses: Record<MarketPeriodStatus, string>;
         readonly empty: string;
         readonly end: string;
+        readonly endCurrent: string;
         readonly cancel: string;
         readonly confirmCancel: string;
       };
