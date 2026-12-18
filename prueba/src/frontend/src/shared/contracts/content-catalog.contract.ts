@@ -508,6 +508,8 @@ export interface Catalog {
         readonly newPremium: string;
         readonly remaining: string;
         readonly days: string;
+        readonly remainingSpan: string;
+        readonly termSpan: string;
         readonly net: string;
         readonly prorated: string;
         readonly confirm: string;

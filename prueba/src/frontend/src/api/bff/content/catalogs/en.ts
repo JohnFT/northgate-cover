@@ -540,6 +540,8 @@ export const en: Catalog = {
         newPremium: 'New annual premium',
         remaining: 'Remaining term',
         days: '{n} days',
+        remainingSpan: '{n} remaining days ({from} to {to})',
+        termSpan: '{n} days in the term',
         net: 'Net premium adjustment',
         prorated: 'Prorated for remaining coverage.',
         confirm: 'Confirm endorsement',

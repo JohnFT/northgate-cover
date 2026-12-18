@@ -319,7 +319,17 @@
                     currency: p.currency,
                   } | money: f
                 }}
-                × {{ p.remainingDays }} / {{ u.days | fill: { n: p.termDays } }} =
+                ×
+                {{
+                  u.remainingSpan
+                    | fill
+                      : {
+                          n: p.remainingDays,
+                          from: (p.effectiveDate | day: f),
+                          to: (p.termEnd | day: f),
+                        }
+                }}
+                / {{ u.termSpan | fill: { n: p.termDays } }} =
                 {{
                   {
                     amount: 'financialImpact' in p ? p.financialImpact : p.refund,
