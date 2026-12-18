@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, RouterLink, Router } from '@angular/router';
@@ -7,14 +8,16 @@ import { POLICY_STATUSES, type PolicySummary } from '@shared/contracts/policy.co
 import type { Page } from '@shared/contracts/common.contract';
 import { FORMAT_PIPES } from '../../core/content/format.pipes';
 import { injectPageContent } from '../../core/content/page-content';
+import { ICONS } from './icons';
 import { initialData } from './render-data';
 
 @Component({
   selector: 'app-policies',
-  imports: [FormsModule, RouterLink, ...FORMAT_PIPES],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, ...FORMAT_PIPES],
   templateUrl: './policies.html',
 })
 export class Policies {
+  protected readonly icons = ICONS;
   private readonly http = inject(HttpClient);
   private readonly destroy = inject(DestroyRef);
   protected readonly router = inject(Router);

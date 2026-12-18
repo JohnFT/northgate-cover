@@ -221,6 +221,7 @@ export interface Catalog {
       readonly title: string;
       readonly reviewTitle: string;
       readonly heading: string;
+      readonly newQuote: string;
       readonly reviewHeading: string;
       readonly intro: string;
       readonly reviewIntro: string;

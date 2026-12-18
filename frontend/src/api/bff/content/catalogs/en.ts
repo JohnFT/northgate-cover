@@ -249,6 +249,7 @@ export const en: Catalog = {
       title: 'Quotations | Northgate Cover',
       reviewTitle: 'Risk review | Northgate Cover',
       heading: 'Quotations',
+      newQuote: 'New quotation',
       reviewHeading: 'Risk review',
       intro: 'Browse commercial risks, annual premiums and coverage dates.',
       reviewIntro: 'Open quotations awaiting an underwriting decision.',
