@@ -28,7 +28,7 @@
           <span class="text-sm text-muted">{{ u[store.versionStatus(s, v)] }}</span>
           @if (c.permissions.endorsePolicy && store.pending() === v) {
             <a
-              class="link text-sm"
+              class="btn border-ink px-3 py-1.5"
               [routerLink]="['/policies', s.policyId, 'endorsements', v.versionNumber, 'withdraw']"
               >{{ u.withdrawEndorsement }}</a
             >
