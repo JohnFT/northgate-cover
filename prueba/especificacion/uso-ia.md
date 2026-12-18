@@ -1,6 +1,6 @@
 # Uso de IA
 
-Se utilizaron Claude Code (Anthropic, Claude Opus 5.5) y OpenAI Codex CLI. La [declaración del backend](../../backend/docs/ai-usage.md) delimita las fases que cubre. El historial por sí solo no identifica qué líneas escribió cada herramienta.
+Se utilizaron Claude Code (Anthropic, Claude Opus 5.5) y OpenAI Codex CLI. La [declaración del backend](../src/backend/docs/ai-usage.md) delimita las fases que cubre. El historial por sí solo no identifica qué líneas escribió cada herramienta.
 
 ## Responsabilidades
 

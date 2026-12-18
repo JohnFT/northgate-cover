@@ -1,6 +1,6 @@
 # Alcance
 
-El ejercicio plantea un agente único, importes en EUR y unas cuatro horas orientativas. El [informe técnico](../../backend/docs/final-report.md) contiene una correspondencia provisional. Ante la ausencia del enunciado completo en el repositorio, se conserva su orden para R01 y R03–R06, se agrupan las consultas en R02 y se asigna la revisión a R07 según la consigna.
+El ejercicio plantea un agente único, importes en EUR y unas cuatro horas orientativas. El [informe técnico](../src/backend/docs/final-report.md) contiene una correspondencia provisional. Ante la ausencia del enunciado completo en el repositorio, se conserva su orden para R01 y R03–R06, se agrupan las consultas en R02 y se asigna la revisión a R07 según la consigna.
 
 | Requisito | Resultado |
 |---|---|

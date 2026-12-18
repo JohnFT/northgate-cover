@@ -14,4 +14,4 @@ Abre [la aplicación](http://127.0.0.1:4201/login) (también sirve `localhost:42
 | `./preview.sh start` | Reanudar sin recompilar |
 | `./preview.sh down` | Retirar los contenedores y conservar los volúmenes |
 
-Si cambian las dependencias de Angular, ejecuta `(cd frontend && npm ci)` antes de recompilar. El proyecto Compose se llama `northgate-codex` y solo publica los puertos 4201 (aplicación) y 8026 (Mailpit) en la interfaz local. Usa HTTP y cookies de desarrollo. No lo expongas a Internet.
+Si cambian las dependencias de Angular, ejecuta `(cd prueba/src/frontend && npm ci)` antes de recompilar. El proyecto Compose se llama `northgate-codex` y solo publica los puertos 4201 (aplicación) y 8026 (Mailpit) en la interfaz local. Usa HTTP y cookies de desarrollo. No lo expongas a Internet.

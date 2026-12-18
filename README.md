@@ -4,6 +4,17 @@
 
 Solución al ejercicio «Small Business Policies». Un agente puede cotizar un negocio, emitir una póliza anual, modificar el valor asegurado y consultar los movimientos de prima. El mercado predeterminado usa EUR. Las cotizaciones que superan el umbral de riesgo requieren aprobación.
 
+## Estructura
+
+```text
+prueba/especificacion/   especificación previa a la implementación
+prueba/src/backend/      API Spring Boot (Java 21, Gradle)
+prueba/src/frontend/     SPA Angular con SSR y BFF Express
+prueba/tests/            índice de suites y casos manuales
+```
+
+En la raíz quedan la infraestructura local (`docker-compose.yml`, `compose.preview.yaml`, `preview.sh`) y `.env.example`.
+
 ## Arquitectura
 
 ```text
@@ -28,7 +39,7 @@ grep '^PREVIEW_PASSWORD=' secrets/preview/.env
 
 Entra en [la aplicación](http://127.0.0.1:4201/login) como `admin` con la contraseña local del último comando. Consulta los correos en [Mailpit](http://127.0.0.1:8026). Usa datos ficticios y conserva los secretos mientras mantengas los volúmenes. Ejecuta `./preview.sh stop` para detener y `./preview.sh start` para reanudar.
 
-El script compila localmente y usa [compose.preview.yaml](compose.preview.yaml). Para desarrollo por separado, [docker-compose.yml](docker-compose.yml) levanta PostgreSQL, RabbitMQ, Redis y Mailpit. Consulta la [guía del frontend](frontend/README.md) y la [guía del backend](backend/docs/testing.md).
+El script compila localmente y usa [compose.preview.yaml](compose.preview.yaml). Para desarrollo por separado, [docker-compose.yml](docker-compose.yml) levanta PostgreSQL, RabbitMQ, Redis y Mailpit. Consulta la [guía del frontend](prueba/src/frontend/README.md) y la [guía del backend](prueba/src/backend/docs/testing.md).
 
 ## Tests
 
@@ -42,12 +53,12 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 Ejecuta cada suite desde su módulo.
 
 ```sh
-(cd backend && ./gradlew test)
-(cd frontend && npm ci && npm test)
-(cd frontend && npm run test:bff)
+(cd prueba/src/backend && ./gradlew test)
+(cd prueba/src/frontend && npm ci && npm test)
+(cd prueba/src/frontend && npm run test:bff)
 ```
 
-Con la vista previa activa, `node preview-check.mjs` comprueba acceso, consultas, SSR y cierre de sesión. Sigue también los [casos manuales](PRUEBAS.md).
+Con la vista previa activa, `node preview-check.mjs` comprueba acceso, consultas, SSR y cierre de sesión. Sigue también los [casos manuales](prueba/tests/casos-manuales.md). El [índice de tests](prueba/tests/) indica dónde está cada suite.
 
 ## Especificación
 
@@ -55,7 +66,7 @@ El [índice de la especificación](prueba/especificacion/) reúne alcance, crite
 
 ## Decisiones y trade-offs
 
-Los [ADR](backend/docs/adr/) explican la sesión, idempotencia, proyecciones, eventos y BFF. Separar escrituras y consultas facilita reconstruir vistas, pero añade latencia y exige operar el publicador y los consumidores. El BFF mantiene los tokens fuera del navegador a cambio de depender de Redis.
+Los [ADR](prueba/src/backend/docs/adr/) explican la sesión, idempotencia, proyecciones, eventos y BFF. Separar escrituras y consultas facilita reconstruir vistas, pero añade latencia y exige operar el publicador y los consumidores. El BFF mantiene los tokens fuera del navegador a cambio de depender de Redis.
 
 ## Limitaciones / pendientes
 

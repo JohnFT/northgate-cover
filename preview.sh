@@ -36,9 +36,9 @@ ENV
   openssl pkey -in jwt/private.pem -pubout -out jwt/public.pem
 )
 compose config -q
-(cd backend && ./gradlew bootJar)
+(cd prueba/src/backend && ./gradlew bootJar)
 (
-  cd frontend
+  cd prueba/src/frontend
   if [ ! -d node_modules ]; then npm ci; fi
   npm run build
   # SSR external packages need their production dependencies, including Express.

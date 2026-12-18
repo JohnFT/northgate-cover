@@ -1,6 +1,6 @@
 # Contrato FE ↔ BE
 
-El navegador usa el [BFF Express](../../frontend/src/api/bff/) con cookie de sesión y protección CSRF. Express gestiona los tokens y envía Bearer a Spring cuando corresponde. Véanse Swagger del BFF en [`/api/docs`](http://localhost:4200/api/docs) durante desarrollo y OpenAPI de Spring en [YAML](../../backend/docs/api/openapi.yaml) o [JSON](../../backend/docs/api/openapi.json) para campos obligatorios, tipos y estados.
+El navegador usa el [BFF Express](../src/frontend/src/api/bff/) con cookie de sesión y protección CSRF. Express gestiona los tokens y envía Bearer a Spring cuando corresponde. Véanse Swagger del BFF en [`/api/docs`](http://localhost:4200/api/docs) durante desarrollo y OpenAPI de Spring en [YAML](../src/backend/docs/api/openapi.yaml) o [JSON](../src/backend/docs/api/openapi.json) para campos obligatorios, tipos y estados.
 
 ## Rutas
 

@@ -119,15 +119,15 @@ Prerequisites, from the repository root:
 
 - the backend running on `http://127.0.0.1:8080` and an administrator account
   (see the backend docs);
-- Redis: `docker compose up -d redis`. It needs `REDIS_PASSWORD` in `../.env`
-  (see `../.env.example`).
+- Redis: `docker compose up -d redis`. It needs `REDIS_PASSWORD` in `../../../.env`
+  (see `../../../.env.example`).
 
 ```bash
 npm install
 npm run dev          # http://localhost:4200, Swagger at http://localhost:4200/api/docs
 ```
 
-`npm run dev` loads `../.env` (`BFF_REDIS_URL`, `BFF_SESSION_SECRET`), and
+`npm run dev` loads `../../../.env` (`BFF_REDIS_URL`, `BFF_SESSION_SECRET`), and
 turns on Swagger and plain-HTTP cookies. Without `BFF_REDIS_URL`, sessions
 stay in memory and end when the server restarts.
 
