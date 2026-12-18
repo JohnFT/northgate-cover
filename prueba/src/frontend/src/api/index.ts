@@ -1,6 +1,7 @@
 import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
 
+import { analyticsHandler, loadAnalyticsConfig } from './analytics';
 import { createBff, loadBffConfig } from './bff';
 import { ssrHandler } from './ssr/ssr.handler';
 
@@ -19,6 +20,7 @@ export interface Api {
  * Express configuration: one server, two applications (ADR 0005).
  *
  *   /api/**   → BFF (src/api/bff): the browser's only API; the Spring backend stays private
+ *   /analytics.js → optional analytics scripts
  *   anything  → static assets, then Angular SSR (src/api/ssr)
  */
 export function createApi(options: ApiOptions): Api {
@@ -31,6 +33,7 @@ export function createApi(options: ApiOptions): Api {
   app.use(cookieParser());
 
   app.use('/api', bff.router);
+  app.get('/analytics.js', analyticsHandler(loadAnalyticsConfig()));
 
   app.use(
     express.static(options.browserDistFolder, {
