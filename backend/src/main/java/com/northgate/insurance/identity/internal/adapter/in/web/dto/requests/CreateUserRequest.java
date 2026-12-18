@@ -3,11 +3,13 @@ package com.northgate.insurance.identity.internal.adapter.in.web.dto.requests;
 import java.util.Set;
 
 import com.northgate.insurance.identity.api.models.Role;
+import com.northgate.insurance.user.api.models.DocumentType;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -23,12 +25,13 @@ public record CreateUserRequest(
 
         @NotBlank @Size(max = 100) String lastName,
 
+        @Schema(description = "Kind of identification document.")
+        @NotNull DocumentType idType,
+
         @Schema(description = "Identification number. It is also the initial password, valid for a limited time; the user must change it at first sign-in.")
         @NotBlank @Size(min = 4, max = 50) @Pattern(regexp = "^[A-Za-z0-9-]+$") String idNumber,
 
-        @NotEmpty Set<Role> roles,
-
-        @NotBlank @Size(max = 500) String reason
+        @NotEmpty Set<Role> roles
 
 ) {
 

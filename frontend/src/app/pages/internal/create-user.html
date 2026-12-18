@@ -91,6 +91,16 @@
               }}</small></label
             >
             <label class="field"
+              >{{ t.details.idType
+              }}<select class="input" name="idType" (change)="chooseType($event)">
+                @for (type of documentTypes; track type) {
+                  <option [value]="type" [selected]="idType() === type">
+                    {{ t.details.idTypes[type] }}
+                  </option>
+                }
+              </select></label
+            >
+            <label class="field"
               >{{ t.details.idNumber
               }}<input
                 class="input"
@@ -104,17 +114,6 @@
                 t.details.idNumberHint
               }}</small></label
             >
-            <label class="field"
-              >{{ t.details.reason
-              }}<input
-                class="input"
-                name="reason"
-                required
-                maxlength="500"
-                [placeholder]="t.details.reasonPlaceholder"
-                [value]="form.reason()"
-                (input)="set('reason', $event)"
-            /></label>
           </div>
         </section>
         <section class="card p-5">
@@ -137,12 +136,12 @@
                   class="flex cursor-pointer flex-col gap-1 rounded-lg border border-line p-3 text-[13px] font-medium has-checked:border-ink has-checked:bg-soft"
                   ><span class="flex items-center gap-2"
                     ><input
-                      type="checkbox"
-                      name="roles"
+                      type="radio"
+                      name="role"
                       class="accent-ink"
                       [value]="item.role"
-                      [checked]="roles().has(item.role)"
-                      (change)="toggle(item.role)"
+                      [checked]="role() === item.role"
+                      (change)="role.set(item.role)"
                     />{{ t.roles.names[item.role].name }}</span
                   ><small class="text-xs font-normal text-muted">{{
                     t.roles.names[item.role].description
@@ -186,14 +185,8 @@
         >
           <dt class="text-muted">{{ t.summary.user }}</dt>
           <dd>{{ name() || t.summary.newUser }}</dd>
-          <dt class="text-muted">{{ t.summary.roles }}</dt>
-          <dd>
-            @for (role of chosen(); track role) {
-              <span class="block">{{ t.roles.names[role].name }}</span>
-            } @empty {
-              {{ t.summary.noRoles }}
-            }
-          </dd>
+          <dt class="text-muted">{{ t.summary.role }}</dt>
+          <dd>{{ role() ? t.roles.names[role()!].name : t.summary.noRole }}</dd>
           <dt class="text-muted">{{ t.summary.permissions }}</dt>
           <dd>{{ t.roles.effective | fill: { count: effective().size, total: total } }}</dd>
           <dt class="text-muted">{{ t.summary.password }}</dt>

@@ -11,6 +11,7 @@ import {
 const tags = ['Users'];
 const security = [{ sessionCookie: [] }];
 const role = { type: 'string', enum: ['AGENT', 'RISK_ANALYST', 'ADMIN'] };
+const idType = { type: 'string', enum: ['CC', 'CE', 'TI', 'PASSPORT'] };
 
 /** /api/users in the OpenAPI document (core/docs.ts). Keep it in step with users.routes.ts. */
 export const usersOpenApi: OpenApiModuleDocs = {
@@ -42,7 +43,7 @@ export const usersOpenApi: OpenApiModuleDocs = {
         tags,
         summary: 'Create a user',
         description:
-          'Requires **USER_CREATE**, **CREDENTIALS_CREATE** and **ROLE_ASSIGN**. The identification ' +
+          'Requires **USER_CREATE**, **CREDENTIALS_CREATE** and **ROLE_ASSIGN**. One role. The document ' +
           'number is the initial password: the user signs in with it once, before ' +
           '`initialPasswordExpiresAt`, and must choose a password. Retry with the same ' +
           'Idempotency-Key and body.',
@@ -71,29 +72,29 @@ export const usersOpenApi: OpenApiModuleDocs = {
     },
     CreateUserRequest: {
       type: 'object',
-      required: ['username', 'email', 'firstName', 'lastName', 'idNumber', 'roles', 'reason'],
+      required: ['username', 'email', 'firstName', 'lastName', 'idType', 'idNumber', 'role'],
       properties: {
         username: { type: 'string', pattern: '^[A-Za-z0-9._-]{3,100}$' },
         email: { type: 'string', format: 'email', maxLength: 254 },
         firstName: { type: 'string', minLength: 1, maxLength: 100 },
         lastName: { type: 'string', minLength: 1, maxLength: 100 },
+        idType,
         idNumber: {
           type: 'string',
           pattern: '^[A-Za-z0-9-]{4,50}$',
-          description: 'Identification number; also the initial password',
+          description: 'Document number; also the initial password',
         },
-        roles: { type: 'array', minItems: 1, items: role },
-        reason: { type: 'string', minLength: 1, maxLength: 500 },
+        role,
       },
     },
     CreatedUserView: {
       type: 'object',
-      required: ['userId', 'username', 'email', 'roles', 'initialPasswordExpiresAt'],
+      required: ['userId', 'username', 'email', 'role', 'initialPasswordExpiresAt'],
       properties: {
         userId: { type: 'string', format: 'uuid' },
         username: { type: 'string' },
         email: { type: 'string' },
-        roles: { type: 'array', items: role },
+        role,
         initialPasswordExpiresAt: { type: 'string', format: 'date-time' },
       },
     },

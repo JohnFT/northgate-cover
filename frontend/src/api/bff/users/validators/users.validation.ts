@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  DOCUMENT_TYPES,
   ID_NUMBER_PATTERN,
   ROLES,
   USERNAME_PATTERN,
@@ -24,13 +25,10 @@ export const createUserBody = z.object({
     .pipe(z.email('must be an email address')),
   firstName: text(100).transform((value) => value.trim()),
   lastName: text(100).transform((value) => value.trim()),
+  idType: z.enum(DOCUMENT_TYPES),
   idNumber: z
     .string({ error: 'is required' })
     .trim()
     .regex(ID_NUMBER_PATTERN, 'must be 4 to 50 letters, digits or hyphens'),
-  roles: z
-    .array(z.enum(ROLES))
-    .min(1, 'choose at least one role')
-    .transform((roles) => [...new Set(roles)]),
-  reason: text(500),
+  role: z.enum(ROLES),
 }) satisfies z.ZodType<CreateUserRequest>;

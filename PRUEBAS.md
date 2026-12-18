@@ -80,16 +80,16 @@ Como `admin`, en el menú lateral "Crear usuario" (`/admin/users/new`).
 
 | # | Pasos | Resultado esperado | ✔ |
 |---|---|---|---|
-| 7.1 | Abre la pantalla | Tres roles (Agente, Analista, Administrador) sin marcar; todos los permisos con "·"; "0 de 24 permisos" | |
-| 7.2 | Marca Agente y luego Analista | Los permisos con ✓ son la suma de ambos ("9 de 24"); el resumen lista los dos roles | |
-| 7.3 | "Crear usuario" con campos vacíos | "Completa todos los campos y elige al menos un rol." | |
+| 7.1 | Abre la pantalla | Campos: Nombre, Apellidos, Usuario, Correo, Tipo de documento (Cédula de ciudadanía por defecto), Número de documento. Tres roles sin marcar; "0 de 24 permisos" | |
+| 7.2 | Elige Agente y luego Analista | Solo queda marcado uno; los permisos con ✓ cambian ("7 de 24" agente, "5 de 24" analista); el resumen muestra el rol elegido | |
+| 7.3 | "Crear usuario" con campos vacíos o sin rol | "Completa todos los campos y elige un rol." | |
 | 7.4 | Correo `sin-arroba` o usuario `con espacio` | "Revisa los datos: alguno no tiene el formato esperado." | |
-| 7.5 | Rellena todo (p. ej. usuario `ana.perez`, correo `ana@northgate.test`, identificación `CC12345678`), rol Agente, "Crear usuario" | "Usuario creado": puede entrar como `ana.perez` o su correo con su identificación hasta dentro de 72 h (UTC) | |
-| 7.6 | "Crear otro usuario" y repite el mismo usuario, correo o identificación | "Ya existe un usuario con ese usuario, correo o número de identificación." | |
-| 7.7 | Cierra sesión y entra con `ana.perez` y `CC12345678` | Te lleva a "Cambia tu contraseña" | |
+| 7.5 | Rellena todo (p. ej. usuario `ana.perez`, correo `ana@northgate.test`, Cédula de extranjería `10203040`), rol Agente, "Crear usuario" | "Usuario creado": puede entrar como `ana.perez` o su correo con su número de documento hasta dentro de 72 h (UTC) | |
+| 7.6 | "Crear otro usuario" y repite el mismo usuario, correo o número de documento | "Ya existe un usuario con ese usuario, correo o número de documento." | |
+| 7.7 | Cierra sesión y entra con `ana.perez` y `10203040` | Te lleva a "Cambia tu contraseña" | |
 | 7.8 | Cambia la contraseña y vuelve a entrar | Panel de agente: hay Cotizaciones y Pólizas, no hay "Crear usuario" ni "Revisión de riesgos" | |
 | 7.9 | Escribe a mano `/admin/users/new` con ese usuario | Te devuelve al panel | |
-| 7.10 | Crea otro usuario y, sin entrar, pide "Olvidé mi contraseña" con su correo | Llega el correo a Mailpit; la identificación ya no sirve y la contraseña temporal sí | |
+| 7.10 | Crea otro usuario y, sin entrar, pide "Olvidé mi contraseña" con su correo | Llega el correo a Mailpit; el número de documento ya no sirve y la contraseña temporal sí | |
 
 ## 8. Apariencia
 

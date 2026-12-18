@@ -11,6 +11,7 @@ import com.northgate.insurance.shared.events.EventProcessingContext;
 import com.northgate.insurance.shared.events.EventProcessorInterface;
 import com.northgate.insurance.shared.exceptions.BusinessException;
 import com.northgate.insurance.shared.exceptions.ErrorCode;
+import com.northgate.insurance.user.api.models.DocumentType;
 import com.northgate.insurance.user.api.models.UserId;
 import com.northgate.insurance.user.internal.application.mappers.UserAuditEventMapper;
 import com.northgate.insurance.user.internal.application.mappers.UserIntegrationEventMapper;
@@ -71,6 +72,7 @@ public class UserProvisioningService implements UserProvisioningInterface {
             String email,
             String firstName,
             String lastName,
+            DocumentType idType,
             String idNumber,
             UserId performedBy,
             String reason,
@@ -78,12 +80,13 @@ public class UserProvisioningService implements UserProvisioningInterface {
             EventProcessingContext context) {
 
         Objects.requireNonNull(performedBy, "Actor is required");
+        Objects.requireNonNull(idType, "Document type is required");
         Objects.requireNonNull(now, "Operation date is required");
 
         return save(
                 () -> User.create(
                         username, normalized(username, email, idNumber), firstName, lastName,
-                        performedBy, idNumber, reason, now),
+                        performedBy, idType, idNumber, reason, now),
                 context);
     }
 

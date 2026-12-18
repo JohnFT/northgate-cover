@@ -1,5 +1,6 @@
 package com.northgate.insurance.user.internal.adapter.out.persistence.entities;
 
+import com.northgate.insurance.user.api.models.DocumentType;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -31,6 +32,10 @@ public class UserEntity {
     @Column(name = "last_name", nullable = false, length = 100)
     private String lastName;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "id_type", length = 20, updatable = false)
+    private DocumentType idType;
+
     @Column(name = "id_number", nullable = false, unique = true, length = 50)
     private String idNumber;
 
@@ -54,6 +59,7 @@ public class UserEntity {
             String email,
             String firstName,
             String lastName,
+            DocumentType idType,
             String idNumber,
             UserStatus status,
             Instant createdAt,
@@ -64,6 +70,7 @@ public class UserEntity {
         this.email = email;
         this.firstName = firstName;
         this.lastName = lastName;
+        this.idType = idType;
         this.idNumber = idNumber;
         this.status = status;
         this.createdAt = createdAt;
@@ -91,6 +98,10 @@ public class UserEntity {
 
     public String getLastName() {
         return lastName;
+    }
+
+    public DocumentType getIdType() {
+        return idType;
     }
 
     public String getIdNumber() {

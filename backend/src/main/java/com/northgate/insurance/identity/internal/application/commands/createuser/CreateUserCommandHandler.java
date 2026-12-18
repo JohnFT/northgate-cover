@@ -108,6 +108,7 @@ public class CreateUserCommandHandler {
                 command.email(),
                 command.firstName(),
                 command.lastName(),
+                command.idType(),
                 command.idNumber(),
                 command.performedBy(),
                 command.reason(),
