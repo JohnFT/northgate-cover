@@ -76,6 +76,9 @@ export async function createQuoteInWizard(
   await page.getByRole('button', { name: 'Continue' }).click();
 
   await expect(page.getByRole('heading', { name: 'Coverage information' })).toBeVisible();
+  // Regression: nothing may cover the empty date's "dd/mm/yyyy" text.
+  const startField = page.locator('label').filter({ has: page.getByRole('textbox', { name: /Coverage start date/ }) });
+  await expect.soft(startField).toHaveScreenshot('start-date-field.png', { timeout: 10_000 });
   await page.getByRole('textbox', { name: /Insured value/ }).pressSequentially(String(quote.insuredValue));
   await page.getByRole('textbox', { name: /Coverage start date/ }).fill(day(0));
   await page.getByRole('button', { name: 'Continue' }).click();
