@@ -82,6 +82,8 @@ class QuoteProjectionProcessorTest {
         assertThat(issued.status()).as("issued is final, even after expiry").isEqualTo(QuoteStatus.ISSUED);
         assertThat(issued.reviewStatus()).isEqualTo(QuoteReviewStatus.APPROVED);
         assertThat(issued.reviewedAt()).isEqualTo(approvedAt);
+        assertThat(issued.reviewedBy()).isEqualTo(IntegrationEventFixtures.ACTOR.value());
+        assertThat(issued.reviewReason()).isEqualTo("OK");
         assertThat(issued.policyId()).isEqualTo(policyId);
         assertThat(issued.issuedAt()).isEqualTo(issuedAt);
         assertThat(issued.aggregateVersion()).isEqualTo(3);

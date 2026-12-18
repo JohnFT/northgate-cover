@@ -640,6 +640,49 @@ paths:
       summary: Schedule a cancellation
       tags:
       - Policies
+  /api/policies/{id}/cancel/simulation:
+    post:
+      description: Read-only calculation. Requires POLICY_CANCEL.
+      operationId: simulateCancel
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelPreview"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancellationSimulation"
+          description: Calculated premium impact
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - bearerAuth: []
+      summary: Simulate cancel
+      tags:
+      - Policies
   /api/policies/{id}/cancellation/withdraw:
     post:
       description: Withdraws a cancellation that is not yet effective; the refund
@@ -754,61 +797,20 @@ paths:
       summary: Endorse a policy
       tags:
       - Policies
-  /api/policies/{id}/cancel/simulation:
-    post:
-      description: Read-only calculation. Requires POLICY_CANCEL.
-      operationId: simulateCancel
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - $ref: "#/components/parameters/CorrelationId"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CancelPreview"
-        required: true
-      responses:
-        "200":
-          description: Calculated premium impact
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CancellationSimulation"
-          headers:
-            X-Correlation-ID:
-              $ref: "#/components/headers/X-Correlation-ID"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-      security:
-        - bearerAuth: []
-      summary: Simulate cancel
-      tags:
-        - Policies
   /api/policies/{id}/endorsements/simulation:
     post:
-      description: Returns both premium breakdowns using historical market rates, the annual difference and the prorated financial impact including reconciliation. Requires POLICY_ENDORSE.
+      description: "Returns both premium breakdowns using historical market rates,\
+        \ the annual difference and the prorated financial impact including reconciliation.\
+        \ Requires POLICY_ENDORSE."
       operationId: simulateEndorse
       parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - $ref: "#/components/parameters/CorrelationId"
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
       requestBody:
         content:
           application/json:
@@ -817,11 +819,11 @@ paths:
         required: true
       responses:
         "200":
-          description: Calculated premium impact
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Simulation"
+          description: Calculated premium impact
           headers:
             X-Correlation-ID:
               $ref: "#/components/headers/X-Correlation-ID"
@@ -836,10 +838,10 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
       security:
-        - bearerAuth: []
+      - bearerAuth: []
       summary: Simulate endorsements
       tags:
-        - Policies
+      - Policies
   /api/policies/{id}/movements:
     get:
       description: "Immutable financial movement history of a policy, in ledger order\
@@ -894,70 +896,67 @@ paths:
       - Policies
   /api/quotes:
     get:
-      description: >-
-        Paginated quote search over the read model, newest first (createdAt DESC,
-        quoteId DESC).
+      description: |-
+        Paginated quote search over the read model, newest first (createdAt DESC, quoteId DESC).
 
-
-        Requires permission **QUOTE_READ**. `status=EXPIRED` is derived from the
-        validity end at query time. `businessName` is a case-insensitive prefix
-        match.
+        Requires permission **QUOTE_READ**. `status=EXPIRED` is derived from the validity end at query time. `businessName` is a case-insensitive prefix match.
       operationId: search
       parameters:
-        - description: OPEN, ISSUED or EXPIRED
-          in: query
-          name: status
-          required: false
-          schema:
+      - description: "OPEN, ISSUED or EXPIRED"
+        in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - description: "NOT_REQUIRED, PENDING, APPROVED or REJECTED. Repeat or comma-separate\
+          \ values. APPROVED/REJECTED alone sort by reviewedAt DESC, quoteId DESC."
+        in: query
+        name: reviewStatus
+        required: false
+        schema:
+          type: array
+          items:
             type: string
-        - description: NOT_REQUIRED, PENDING, APPROVED or REJECTED. Repeat or comma-separate values. APPROVED/REJECTED alone sort by reviewedAt DESC, quoteId DESC.
-          in: query
-          name: reviewStatus
-          required: false
-          schema:
-            items:
-              type: string
-            type: array
-        - description: Only open quotes eligible for issuance today
-          in: query
-          name: readyToIssue
-          required: false
-          schema:
-            type: boolean
-        - description: OFFICE, RETAIL_SHOP, RESTAURANT or WORKSHOP
-          in: query
-          name: businessType
-          required: false
-          schema:
-            type: string
-        - description: Case-insensitive business name prefix
-          in: query
-          name: businessName
-          required: false
-          schema:
-            type: string
-        - description: Zero-based page index
-          example: 0
-          in: query
-          name: page
-          required: false
-          schema:
-            type: integer
-            format: int32
-        - description: Page size (default 20, maximum 100)
-          example: 20
-          in: query
-          name: size
-          required: false
-          schema:
-            type: integer
-            format: int32
-        - $ref: "#/components/parameters/CorrelationId"
-        - name: businessIdNumber
-          in: query
-          schema:
-            type: string
-            maxLength: 20
+      - description: Only open quotes eligible for issuance today
+        in: query
+        name: readyToIssue
+        required: false
+        schema:
+          type: boolean
+      - description: "OFFICE, RETAIL_SHOP, RESTAURANT or WORKSHOP"
+        in: query
+        name: businessType
+        required: false
+        schema:
+          type: string
+      - description: Case-insensitive business name prefix
+        in: query
+        name: businessName
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: businessIdNumber
+        required: false
+        schema:
+          type: string
+      - description: Zero-based page index
+        example: 0
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - description: "Page size (default 20, maximum 100)"
+        example: 20
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - $ref: "#/components/parameters/CorrelationId"
       responses:
         "200":
           content:
@@ -975,24 +974,24 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
       security:
-        - bearerAuth: []
+      - bearerAuth: []
       summary: Search quotes
       tags:
-        - Quotations
+      - Quotations
     post:
       description: Rates the business with the active market configuration and creates
         an OPEN quote. Requires QUOTE_CREATE. High-risk combinations are routed to
         manual review.
       operationId: createQuote
       parameters:
-        - description: UUID v4 identifying this command; reuse it unchanged on retries
-          in: header
-          name: Idempotency-Key
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - $ref: "#/components/parameters/CorrelationId"
+      - description: UUID v4 identifying this command; reuse it unchanged on retries
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CorrelationId"
       requestBody:
         content:
           application/json:
@@ -1026,58 +1025,68 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
       security:
-        - bearerAuth: []
+      - bearerAuth: []
       summary: Create a quote
       tags:
-        - Quotations
+      - Quotations
   /api/quotes/markets:
     get:
-      tags:
-        - Quotations
-      summary: List active quote markets
       description: Requires QUOTE_CREATE.
       operationId: markets
-      security:
-        - bearerAuth: []
+      parameters:
+      - $ref: "#/components/parameters/CorrelationId"
       responses:
         "200":
-          description: Active markets
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Markets"
+          description: Active markets
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+      summary: List active quote markets
+      tags:
+      - Quotations
   /api/quotes/simulations:
     post:
-      tags:
-        - Quotations
-      summary: Simulate quote premiums
       description: Requires QUOTE_CREATE. No quote is created.
       operationId: simulate
-      security:
-        - bearerAuth: []
+      parameters:
+      - $ref: "#/components/parameters/CorrelationId"
       requestBody:
-        required: true
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/QuoteSimulationRequest"
+        required: true
       responses:
         "200":
-          description: Options in request order
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/QuoteSimulation"
+          description: Options in request order
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/X-Correlation-ID"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+      security:
+      - bearerAuth: []
+      summary: Simulate quote premiums
+      tags:
+      - Quotations
   /api/quotes/{id}:
     get:
       description: |-
@@ -1495,6 +1504,51 @@ components:
       - policyId
       - refund
       - status
+    CancelPreview:
+      type: object
+      properties:
+        effectiveDate:
+          type: string
+          format: date
+      required:
+      - effectiveDate
+    CancellationSimulation:
+      type: object
+      properties:
+        annualPremium:
+          type: number
+        currency:
+          type: string
+        effectiveDate:
+          type: string
+          format: date
+        policyId:
+          type: string
+          format: uuid
+        refund:
+          type: number
+        remainingDays:
+          type: integer
+          format: int64
+        termDays:
+          type: integer
+          format: int64
+        termEnd:
+          type: string
+          format: date
+        termStart:
+          type: string
+          format: date
+      required:
+      - annualPremium
+      - currency
+      - effectiveDate
+      - policyId
+      - refund
+      - remainingDays
+      - termDays
+      - termEnd
+      - termStart
     ChangePasswordRequest:
       type: object
       properties:
@@ -1509,289 +1563,19 @@ components:
       required:
       - currentPassword
       - newPassword
-    QuoteSimulationRequest:
-      type: object
-      required:
-        - businessType
-        - insuredValues
-      properties:
-        businessType:
-          type: string
-          enum:
-            - OFFICE
-            - RETAIL_SHOP
-            - RESTAURANT
-            - WORKSHOP
-        insuredValues:
-          type: array
-          minItems: 1
-          maxItems: 20
-          items:
-            type: number
-            exclusiveMinimum: 0
-        currency: &a1
-          type: string
-          pattern: ^[A-Z]{3}$
-    Market:
-      type: object
-      properties:
-        marketId:
-          type: string
-        marketVersion:
-          type: integer
-          format: int32
-        currency:
-          type: string
-        minimumInsuredValue:
-          type: number
-        maximumInsuredValue:
-          type: number
-        minimumPremium:
-          type: number
-        riskLoadingThreshold:
-          type: number
-        riskLoadingFactor:
-          type: number
-        manualReviewThreshold:
-          type: number
-        startDateWindowDays:
-          type: integer
-          format: int32
-        coverageMonths:
-          type: integer
-          format: int32
-        rates:
-          type: object
-          additionalProperties:
-            type: number
-      required:
-        - marketId
-        - marketVersion
-        - currency
-        - minimumInsuredValue
-        - maximumInsuredValue
-        - minimumPremium
-        - riskLoadingThreshold
-        - riskLoadingFactor
-        - manualReviewThreshold
-        - startDateWindowDays
-        - coverageMonths
-        - rates
-    Markets:
-      type: object
-      required:
-        - defaultCurrency
-        - markets
-      properties:
-        defaultCurrency: *a1
-        markets:
-          type: array
-          items:
-            $ref: "#/components/schemas/Market"
-    CancelPreview:
-      type: object
-      properties:
-        effectiveDate: &a1
-          type: string
-          format: date
-      required:
-        - effectiveDate
-    EndorsePreview:
-      type: object
-      properties:
-        insuredValue:
-          type: number
-          exclusiveMinimum: 0
-        effectiveDate: *a1
-      required:
-        - insuredValue
-        - effectiveDate
-    EndorsementBreakdown:
-      type: object
-      properties:
-        insuredValue:
-          type: number
-        basePremium:
-          type: number
-        riskLoading:
-          type: number
-        riskLoadingApplied:
-          type: boolean
-        minimumPremiumAdjustment:
-          type: number
-        annualPremium:
-          type: number
-      required:
-        - insuredValue
-        - basePremium
-        - riskLoading
-        - riskLoadingApplied
-        - minimumPremiumAdjustment
-        - annualPremium
-    Simulation:
-      type: object
-      properties:
-        policyId: &a3
-          type: string
-          format: uuid
-        currentInsuredValue:
-          type: number
-        newInsuredValue:
-          type: number
-        currentAnnualPremium:
-          type: number
-        newAnnualPremium:
-          type: number
-        effectiveDate: *a1
-        termStart: *a1
-        termEnd: *a1
-        termDays: &a2
-          type: integer
-          format: int64
-        remainingDays: *a2
-        financialImpact:
-          type: number
-        currency: &a4
-          type: string
-        businessType:
-          type: string
-          enum:
-            - OFFICE
-            - RETAIL_SHOP
-            - RESTAURANT
-            - WORKSHOP
-        ratePerMille:
-          type: number
-        minimumPremium:
-          type: number
-        riskLoadingThreshold:
-          type: number
-        riskLoadingFactor:
-          type: number
-        annualPremiumDifference:
-          type: number
-        currentBreakdown:
-          $ref: "#/components/schemas/EndorsementBreakdown"
-        newBreakdown:
-          $ref: "#/components/schemas/EndorsementBreakdown"
-      required:
-        - policyId
-        - currentInsuredValue
-        - newInsuredValue
-        - currentAnnualPremium
-        - newAnnualPremium
-        - effectiveDate
-        - termStart
-        - termEnd
-        - termDays
-        - remainingDays
-        - financialImpact
-        - currency
-        - businessType
-        - ratePerMille
-        - minimumPremium
-        - riskLoadingThreshold
-        - riskLoadingFactor
-        - annualPremiumDifference
-        - currentBreakdown
-        - newBreakdown
-    CancellationSimulation:
-      type: object
-      properties:
-        policyId: *a3
-        annualPremium:
-          type: number
-        effectiveDate: *a1
-        termStart: *a1
-        termEnd: *a1
-        termDays: *a2
-        remainingDays: *a2
-        refund:
-          type: number
-        currency: *a4
-      required:
-        - policyId
-        - annualPremium
-        - effectiveDate
-        - termStart
-        - termEnd
-        - termDays
-        - remainingDays
-        - refund
-        - currency
-    QuoteSimulationOption:
-      type: object
-      required:
-        - insuredValue
-        - basePremium
-        - riskLoading
-        - minimumPremiumAdjustment
-        - annualPremium
-        - riskLoadingApplied
-        - manualReviewRequired
-      properties:
-        insuredValue:
-          type: number
-        basePremium:
-          type: number
-        riskLoading:
-          type: number
-        minimumPremiumAdjustment:
-          type: number
-        annualPremium:
-          type: number
-        riskLoadingApplied:
-          type: boolean
-        manualReviewRequired:
-          type: boolean
-    QuoteSimulation:
-      type: object
-      required:
-        - marketId
-        - marketVersion
-        - currency
-        - minimumInsuredValue
-        - maximumInsuredValue
-        - minimumPremium
-        - riskLoadingThreshold
-        - riskLoadingFactor
-        - manualReviewThreshold
-        - startDateWindowDays
-        - coverageMonths
-        - options
-      properties:
-        marketId:
-          type: string
-        marketVersion:
-          type: integer
-          format: int32
-        currency:
-          type: string
-        minimumInsuredValue:
-          type: number
-        maximumInsuredValue:
-          type: number
-        minimumPremium:
-          type: number
-        riskLoadingThreshold:
-          type: number
-        riskLoadingFactor:
-          type: number
-        manualReviewThreshold:
-          type: number
-        startDateWindowDays:
-          type: integer
-          format: int32
-        coverageMonths:
-          type: integer
-          format: int32
-        options:
-          type: array
-          items:
-            $ref: "#/components/schemas/QuoteSimulationOption"
     CreateQuoteRequest:
       type: object
       properties:
+        businessIdNumber:
+          type: string
+          maxLength: 20
+        businessIdType:
+          type: string
+          enum:
+          - NIT
+          - VAT
+          - EIN
+          - OTHER
         businessName:
           type: string
           maxLength: 255
@@ -1799,10 +1583,12 @@ components:
         businessType:
           type: string
           enum:
-            - OFFICE
-            - RETAIL_SHOP
-            - RESTAURANT
-            - WORKSHOP
+          - OFFICE
+          - RETAIL_SHOP
+          - RESTAURANT
+          - WORKSHOP
+        currency:
+          type: string
         insuredValue:
           type: number
           exclusiveMinimum: 0
@@ -1818,27 +1604,14 @@ components:
           format: int32
           maximum: 30
           minimum: 1
-        currency:
-          type: string
-          pattern: ^[A-Z]{3}$
-        businessIdType:
-          type: string
-          enum:
-            - NIT
-            - VAT
-            - EIN
-            - OTHER
-        businessIdNumber:
-          type: string
-          maxLength: 20
       required:
-        - businessName
-        - businessType
-        - insuredValue
-        - reason
-        - startDate
-        - businessIdType
-        - businessIdNumber
+      - businessIdNumber
+      - businessIdType
+      - businessName
+      - businessType
+      - insuredValue
+      - reason
+      - startDate
     CreateQuoteResponse:
       type: object
       properties:
@@ -2025,6 +1798,40 @@ components:
       - financialImpact
       - policyId
       - policyVersionNumber
+    EndorsePreview:
+      type: object
+      properties:
+        effectiveDate:
+          type: string
+          format: date
+        insuredValue:
+          type: number
+          exclusiveMinimum: 0
+      required:
+      - effectiveDate
+      - insuredValue
+    EndorsementBreakdown:
+      type: object
+      properties:
+        annualPremium:
+          type: number
+        basePremium:
+          type: number
+        insuredValue:
+          type: number
+        minimumPremiumAdjustment:
+          type: number
+        riskLoading:
+          type: number
+        riskLoadingApplied:
+          type: boolean
+      required:
+      - annualPremium
+      - basePremium
+      - insuredValue
+      - minimumPremiumAdjustment
+      - riskLoading
+      - riskLoadingApplied
     IssuePolicyRequest:
       type: object
       properties:
@@ -2110,6 +1917,63 @@ components:
       - sessionExpiresAt
       - tokenType
       - userId
+    Market:
+      type: object
+      properties:
+        coverageMonths:
+          type: integer
+          format: int32
+        currency:
+          type: string
+        manualReviewThreshold:
+          type: number
+        marketId:
+          type: string
+        marketVersion:
+          type: integer
+          format: int32
+        maximumInsuredValue:
+          type: number
+        minimumInsuredValue:
+          type: number
+        minimumPremium:
+          type: number
+        rates:
+          type: object
+          additionalProperties:
+            type: number
+        riskLoadingFactor:
+          type: number
+        riskLoadingThreshold:
+          type: number
+        startDateWindowDays:
+          type: integer
+          format: int32
+      required:
+      - coverageMonths
+      - currency
+      - manualReviewThreshold
+      - marketId
+      - marketVersion
+      - maximumInsuredValue
+      - minimumInsuredValue
+      - minimumPremium
+      - rates
+      - riskLoadingFactor
+      - riskLoadingThreshold
+      - startDateWindowDays
+    Markets:
+      type: object
+      properties:
+        defaultCurrency:
+          type: string
+        markets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Market"
+      required:
+      - defaultCurrency
+      - markets
     Money:
       type: object
       description: "Monetary amount with its ISO 4217 currency. Amounts are JSON numbers\
@@ -2748,25 +2612,131 @@ components:
       - lastAppliedAt
       - lastAppliedEventId
       - lastAppliedVersion
+    QuoteSimulation:
+      type: object
+      properties:
+        coverageMonths:
+          type: integer
+          format: int32
+        currency:
+          type: string
+        manualReviewThreshold:
+          type: number
+        marketId:
+          type: string
+        marketVersion:
+          type: integer
+          format: int32
+        maximumInsuredValue:
+          type: number
+        minimumInsuredValue:
+          type: number
+        minimumPremium:
+          type: number
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuoteSimulationOption"
+        riskLoadingFactor:
+          type: number
+        riskLoadingThreshold:
+          type: number
+        startDateWindowDays:
+          type: integer
+          format: int32
+      required:
+      - coverageMonths
+      - currency
+      - manualReviewThreshold
+      - marketId
+      - marketVersion
+      - maximumInsuredValue
+      - minimumInsuredValue
+      - minimumPremium
+      - options
+      - riskLoadingFactor
+      - riskLoadingThreshold
+      - startDateWindowDays
+    QuoteSimulationOption:
+      type: object
+      properties:
+        annualPremium:
+          type: number
+        basePremium:
+          type: number
+        insuredValue:
+          type: number
+        manualReviewRequired:
+          type: boolean
+        minimumPremiumAdjustment:
+          type: number
+        riskLoading:
+          type: number
+        riskLoadingApplied:
+          type: boolean
+      required:
+      - annualPremium
+      - basePremium
+      - insuredValue
+      - manualReviewRequired
+      - minimumPremiumAdjustment
+      - riskLoading
+      - riskLoadingApplied
+    QuoteSimulationRequest:
+      type: object
+      properties:
+        businessType:
+          type: string
+          enum:
+          - OFFICE
+          - RETAIL_SHOP
+          - RESTAURANT
+          - WORKSHOP
+        currency:
+          type: string
+        insuredValues:
+          type: array
+          items:
+            type: number
+            exclusiveMinimum: 0
+          maxItems: 20
+          minItems: 1
+      required:
+      - businessType
+      - insuredValues
     QuoteView:
       type: object
-      description: "Projected quote (CQRS read model). Eventually consistent with the
-        command side: compare projectedAggregateVersion with the aggregateVersion
-        returned by a command."
+      description: "Projected quote (CQRS read model). Eventually consistent with\
+        \ the command side: compare projectedAggregateVersion with the aggregateVersion\
+        \ returned by a command."
       properties:
         annualPremium:
           $ref: "#/components/schemas/Money"
           description: Original quoted annual premium (preserved at issuance)
+        businessIdNumber:
+          type:
+          - string
+          - "null"
+          maxLength: 20
+        businessIdType:
+          type:
+          - string
+          - "null"
+          enum:
+          - NIT
+          - VAT
+          - EIN
+          - OTHER
         businessName:
           type: string
           example: Trattoria Roma
         businessType:
           type: string
           enum:
-            - OFFICE
-            - RETAIL_SHOP
-            - RESTAURANT
-            - WORKSHOP
+          - OFFICE
+          - RETAIL_SHOP
+          - RESTAURANT
+          - WORKSHOP
           example: RESTAURANT
         createdAt:
           type: string
@@ -2783,8 +2753,8 @@ components:
           $ref: "#/components/schemas/Money"
         issuedAt:
           type:
-            - string
-            - "null"
+          - string
+          - "null"
           format: date-time
         manualReviewRequired:
           type: boolean
@@ -2800,10 +2770,10 @@ components:
           example: 1
         policyId:
           type:
-            - string
-            - "null"
+          - string
+          - "null"
           format: uuid
-          description: Issued policy, if any
+          description: "Issued policy, if any"
         projectedAggregateVersion:
           type: integer
           format: int64
@@ -2816,18 +2786,35 @@ components:
           type: string
           format: uuid
           example: 3f1d8f9c-6a51-4f7e-9a0b-2c5e1d7a9b10
+        reviewReason:
+          type:
+          - string
+          - "null"
+          description: Reason given with the review decision
         reviewStatus:
           type: string
           enum:
-            - NOT_REQUIRED
-            - PENDING
-            - APPROVED
-            - REJECTED
+          - NOT_REQUIRED
+          - PENDING
+          - APPROVED
+          - REJECTED
         reviewedAt:
           type:
-            - string
-            - "null"
+          - string
+          - "null"
           format: date-time
+        reviewedBy:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: User who approved or rejected the quote
+        reviewedByName:
+          type:
+          - string
+          - "null"
+          description: Reviewer full name; null when unknown
+          example: Ana GarcÃ­a
         startDate:
           type: string
           format: date
@@ -2835,45 +2822,37 @@ components:
           example: 2027-02-01
         status:
           type: string
-          description: OPEN or ISSUED as stored; EXPIRED derived from expiresAt at query time
+          description: OPEN or ISSUED as stored; EXPIRED derived from expiresAt at
+            query time
           enum:
-            - OPEN
-            - ISSUED
-            - EXPIRED
-        businessIdType:
-          type:
-            - string
-            - "null"
-          enum:
-            - NIT
-            - VAT
-            - EIN
-            - OTHER
-            - null
-        businessIdNumber:
-          type:
-            - string
-            - "null"
+          - OPEN
+          - ISSUED
+          - EXPIRED
       required:
-        - annualPremium
-        - businessName
-        - businessType
-        - createdAt
-        - evaluatedAt
-        - expiresAt
-        - insuredValue
-        - issuedAt
-        - manualReviewRequired
-        - marketId
-        - marketVersion
-        - policyId
-        - projectedAggregateVersion
-        - projectedAt
-        - quoteId
-        - reviewStatus
-        - reviewedAt
-        - startDate
-        - status
+      - annualPremium
+      - businessIdNumber
+      - businessIdType
+      - businessName
+      - businessType
+      - createdAt
+      - evaluatedAt
+      - expiresAt
+      - insuredValue
+      - issuedAt
+      - manualReviewRequired
+      - marketId
+      - marketVersion
+      - policyId
+      - projectedAggregateVersion
+      - projectedAt
+      - quoteId
+      - reviewReason
+      - reviewStatus
+      - reviewedAt
+      - reviewedBy
+      - reviewedByName
+      - startDate
+      - status
     RebuildReport:
       type: object
       properties:
@@ -2995,6 +2974,81 @@ components:
       required:
       - permissions
       - role
+    Simulation:
+      type: object
+      properties:
+        annualPremiumDifference:
+          type: number
+        businessType:
+          type: string
+          enum:
+          - OFFICE
+          - RETAIL_SHOP
+          - RESTAURANT
+          - WORKSHOP
+        currency:
+          type: string
+        currentAnnualPremium:
+          type: number
+        currentBreakdown:
+          $ref: "#/components/schemas/EndorsementBreakdown"
+        currentInsuredValue:
+          type: number
+        effectiveDate:
+          type: string
+          format: date
+        financialImpact:
+          type: number
+        minimumPremium:
+          type: number
+        newAnnualPremium:
+          type: number
+        newBreakdown:
+          $ref: "#/components/schemas/EndorsementBreakdown"
+        newInsuredValue:
+          type: number
+        policyId:
+          type: string
+          format: uuid
+        ratePerMille:
+          type: number
+        remainingDays:
+          type: integer
+          format: int64
+        riskLoadingFactor:
+          type: number
+        riskLoadingThreshold:
+          type: number
+        termDays:
+          type: integer
+          format: int64
+        termEnd:
+          type: string
+          format: date
+        termStart:
+          type: string
+          format: date
+      required:
+      - annualPremiumDifference
+      - businessType
+      - currency
+      - currentAnnualPremium
+      - currentBreakdown
+      - currentInsuredValue
+      - effectiveDate
+      - financialImpact
+      - minimumPremium
+      - newAnnualPremium
+      - newBreakdown
+      - newInsuredValue
+      - policyId
+      - ratePerMille
+      - remainingDays
+      - riskLoadingFactor
+      - riskLoadingThreshold
+      - termDays
+      - termEnd
+      - termStart
     StalledAggregateSummary:
       type: object
       properties:

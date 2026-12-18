@@ -27,6 +27,10 @@ public record QuoteViewResponse(
         @Schema(allowableValues = { "NOT_REQUIRED", "PENDING", "APPROVED", "REJECTED" }) String reviewStatus,
         @Schema(description = "Whether the quote was routed to manual review") boolean manualReviewRequired,
         @Schema(nullable = true) Instant reviewedAt,
+        @Schema(description = "User who approved or rejected the quote", nullable = true) UUID reviewedBy,
+        @Schema(description = "Reviewer full name; null when unknown", nullable = true, example = "Ana García")
+        String reviewedByName,
+        @Schema(description = "Reason given with the review decision", nullable = true) String reviewReason,
         @Schema(description = "Market configuration identifier", example = "EXERCISE_EUR") String marketId,
         @Schema(description = "Immutable market configuration version used for rating", example = "1")
         int marketVersion,
@@ -38,6 +42,10 @@ public record QuoteViewResponse(
         @Schema(description = "Instant at which date-derived status was evaluated") Instant evaluatedAt) {
 
     public static QuoteViewResponse of(QuoteSummaryView view) {
+        return of(view, null);
+    }
+
+    public static QuoteViewResponse of(QuoteSummaryView view, String reviewedByName) {
         return new QuoteViewResponse(
                 view.quoteId(),
                 view.businessName(),
@@ -52,6 +60,9 @@ public record QuoteViewResponse(
                 view.reviewStatus().name(),
                 view.manualReviewRequired(),
                 view.reviewedAt(),
+                view.reviewedBy(),
+                reviewedByName,
+                view.reviewReason(),
                 view.marketId(),
                 view.marketVersion(),
                 view.policyId(),

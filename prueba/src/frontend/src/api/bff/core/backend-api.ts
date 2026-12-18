@@ -332,6 +332,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/policies/{id}/cancel/simulation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Simulate cancel
+     * @description Read-only calculation. Requires POLICY_CANCEL.
+     */
+    post: operations['simulateCancel'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/policies/{id}/cancellation/withdraw': {
     parameters: {
       query?: never;
@@ -366,26 +386,6 @@ export interface paths {
      * @description Changes the insured value from an effective date, creating a new immutable policy version and a prorated ENDORSEMENT movement (actual days, inclusive dates). Requires POLICY_ENDORSE.
      */
     post: operations['endorsePolicy'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/policies/{id}/cancel/simulation': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Simulate cancel
-     * @description Read-only calculation. Requires POLICY_CANCEL.
-     */
-    post: operations['simulateCancel'];
     delete?: never;
     options?: never;
     head?: never;
@@ -652,142 +652,45 @@ export interface components {
       refund: number;
       status: string;
     };
-    ChangePasswordRequest: {
-      currentPassword: string;
-      newPassword: string;
-    };
-    QuoteSimulationRequest: {
-      /** @enum {string} */
-      businessType: 'OFFICE' | 'RETAIL_SHOP' | 'RESTAURANT' | 'WORKSHOP';
-      insuredValues: number[];
-      currency?: string;
-    };
-    Market: {
-      marketId: string;
-      /** Format: int32 */
-      marketVersion: number;
-      currency: string;
-      minimumInsuredValue: number;
-      maximumInsuredValue: number;
-      minimumPremium: number;
-      riskLoadingThreshold: number;
-      riskLoadingFactor: number;
-      manualReviewThreshold: number;
-      /** Format: int32 */
-      startDateWindowDays: number;
-      /** Format: int32 */
-      coverageMonths: number;
-      rates: {
-        [key: string]: number;
-      };
-    };
-    Markets: {
-      defaultCurrency: string;
-      markets: components['schemas']['Market'][];
-    };
     CancelPreview: {
       /** Format: date */
       effectiveDate: string;
     };
-    EndorsePreview: {
-      insuredValue: number;
-      /** Format: date */
-      effectiveDate: string;
-    };
-    EndorsementBreakdown: {
-      insuredValue: number;
-      basePremium: number;
-      riskLoading: number;
-      riskLoadingApplied: boolean;
-      minimumPremiumAdjustment: number;
-      annualPremium: number;
-    };
-    Simulation: {
-      /** Format: uuid */
-      policyId: string;
-      currentInsuredValue: number;
-      newInsuredValue: number;
-      currentAnnualPremium: number;
-      newAnnualPremium: number;
-      /** Format: date */
-      effectiveDate: string;
-      /** Format: date */
-      termStart: string;
-      /** Format: date */
-      termEnd: string;
-      /** Format: int64 */
-      termDays: number;
-      /** Format: int64 */
-      remainingDays: number;
-      financialImpact: number;
-      currency: string;
-      /** @enum {string} */
-      businessType: 'OFFICE' | 'RETAIL_SHOP' | 'RESTAURANT' | 'WORKSHOP';
-      ratePerMille: number;
-      minimumPremium: number;
-      riskLoadingThreshold: number;
-      riskLoadingFactor: number;
-      annualPremiumDifference: number;
-      currentBreakdown: components['schemas']['EndorsementBreakdown'];
-      newBreakdown: components['schemas']['EndorsementBreakdown'];
-    };
     CancellationSimulation: {
-      /** Format: uuid */
-      policyId: string;
       annualPremium: number;
+      currency: string;
       /** Format: date */
       effectiveDate: string;
-      /** Format: date */
-      termStart: string;
-      /** Format: date */
-      termEnd: string;
-      /** Format: int64 */
-      termDays: number;
+      /** Format: uuid */
+      policyId: string;
+      refund: number;
       /** Format: int64 */
       remainingDays: number;
-      refund: number;
-      currency: string;
+      /** Format: int64 */
+      termDays: number;
+      /** Format: date */
+      termEnd: string;
+      /** Format: date */
+      termStart: string;
     };
-    QuoteSimulationOption: {
-      insuredValue: number;
-      basePremium: number;
-      riskLoading: number;
-      minimumPremiumAdjustment: number;
-      annualPremium: number;
-      riskLoadingApplied: boolean;
-      manualReviewRequired: boolean;
-    };
-    QuoteSimulation: {
-      marketId: string;
-      /** Format: int32 */
-      marketVersion: number;
-      currency: string;
-      minimumInsuredValue: number;
-      maximumInsuredValue: number;
-      minimumPremium: number;
-      riskLoadingThreshold: number;
-      riskLoadingFactor: number;
-      manualReviewThreshold: number;
-      /** Format: int32 */
-      startDateWindowDays: number;
-      /** Format: int32 */
-      coverageMonths: number;
-      options: components['schemas']['QuoteSimulationOption'][];
+    ChangePasswordRequest: {
+      currentPassword: string;
+      newPassword: string;
     };
     CreateQuoteRequest: {
+      businessIdNumber: string;
+      /** @enum {string} */
+      businessIdType: 'NIT' | 'VAT' | 'EIN' | 'OTHER';
       businessName: string;
       /** @enum {string} */
       businessType: 'OFFICE' | 'RETAIL_SHOP' | 'RESTAURANT' | 'WORKSHOP';
+      currency?: string;
       insuredValue: number;
       reason: string;
       /** Format: date */
       startDate: string;
       /** Format: int32 */
       validityDays?: number;
-      currency?: string;
-      /** @enum {string} */
-      businessIdType: 'NIT' | 'VAT' | 'EIN' | 'OTHER';
-      businessIdNumber: string;
     };
     CreateQuoteResponse: {
       /** Format: int64 */
@@ -859,6 +762,19 @@ export interface components {
       /** Format: int64 */
       policyVersionNumber: number;
     };
+    EndorsePreview: {
+      /** Format: date */
+      effectiveDate: string;
+      insuredValue: number;
+    };
+    EndorsementBreakdown: {
+      annualPremium: number;
+      basePremium: number;
+      insuredValue: number;
+      minimumPremiumAdjustment: number;
+      riskLoading: number;
+      riskLoadingApplied: boolean;
+    };
     IssuePolicyRequest: {
       reason: string;
     };
@@ -892,6 +808,29 @@ export interface components {
       tokenType: string;
       /** Format: uuid */
       userId: string;
+    };
+    Market: {
+      /** Format: int32 */
+      coverageMonths: number;
+      currency: string;
+      manualReviewThreshold: number;
+      marketId: string;
+      /** Format: int32 */
+      marketVersion: number;
+      maximumInsuredValue: number;
+      minimumInsuredValue: number;
+      minimumPremium: number;
+      rates: {
+        [key: string]: number;
+      };
+      riskLoadingFactor: number;
+      riskLoadingThreshold: number;
+      /** Format: int32 */
+      startDateWindowDays: number;
+    };
+    Markets: {
+      defaultCurrency: string;
+      markets: components['schemas']['Market'][];
     };
     /** @description Monetary amount with its ISO 4217 currency. Amounts are JSON numbers with the currency's minor-unit scale (2 decimals for EUR) and must be handled as decimals, never as binary floats. */
     Money: {
@@ -1274,10 +1213,45 @@ export interface components {
       /** Format: int64 */
       lastAppliedVersion: number;
     };
+    QuoteSimulation: {
+      /** Format: int32 */
+      coverageMonths: number;
+      currency: string;
+      manualReviewThreshold: number;
+      marketId: string;
+      /** Format: int32 */
+      marketVersion: number;
+      maximumInsuredValue: number;
+      minimumInsuredValue: number;
+      minimumPremium: number;
+      options: components['schemas']['QuoteSimulationOption'][];
+      riskLoadingFactor: number;
+      riskLoadingThreshold: number;
+      /** Format: int32 */
+      startDateWindowDays: number;
+    };
+    QuoteSimulationOption: {
+      annualPremium: number;
+      basePremium: number;
+      insuredValue: number;
+      manualReviewRequired: boolean;
+      minimumPremiumAdjustment: number;
+      riskLoading: number;
+      riskLoadingApplied: boolean;
+    };
+    QuoteSimulationRequest: {
+      /** @enum {string} */
+      businessType: 'OFFICE' | 'RETAIL_SHOP' | 'RESTAURANT' | 'WORKSHOP';
+      currency?: string;
+      insuredValues: number[];
+    };
     /** @description Projected quote (CQRS read model). Eventually consistent with the command side: compare projectedAggregateVersion with the aggregateVersion returned by a command. */
     QuoteView: {
       /** @description Original quoted annual premium (preserved at issuance) */
       annualPremium: components['schemas']['Money'];
+      businessIdNumber: string | null;
+      /** @enum {string|null} */
+      businessIdType: 'NIT' | 'VAT' | 'EIN' | 'OTHER' | null;
       /** @example Trattoria Roma */
       businessName: string;
       /**
@@ -1331,10 +1305,22 @@ export interface components {
        * @example 3f1d8f9c-6a51-4f7e-9a0b-2c5e1d7a9b10
        */
       quoteId: string;
+      /** @description Reason given with the review decision */
+      reviewReason: string | null;
       /** @enum {string} */
       reviewStatus: 'NOT_REQUIRED' | 'PENDING' | 'APPROVED' | 'REJECTED';
       /** Format: date-time */
       reviewedAt: string | null;
+      /**
+       * Format: uuid
+       * @description User who approved or rejected the quote
+       */
+      reviewedBy: string | null;
+      /**
+       * @description Reviewer full name; null when unknown
+       * @example Ana García
+       */
+      reviewedByName: string | null;
       /**
        * Format: date
        * @description Requested coverage start date
@@ -1346,9 +1332,6 @@ export interface components {
        * @enum {string}
        */
       status: 'OPEN' | 'ISSUED' | 'EXPIRED';
-      /** @enum {string|null} */
-      businessIdType?: 'NIT' | 'VAT' | 'EIN' | 'OTHER' | null;
-      businessIdNumber?: string | null;
     };
     RebuildReport: {
       /** Format: int64 */
@@ -1416,6 +1399,35 @@ export interface components {
       )[];
       /** @enum {string} */
       role: 'ADMIN' | 'AGENT' | 'RISK_ANALYST';
+    };
+    Simulation: {
+      annualPremiumDifference: number;
+      /** @enum {string} */
+      businessType: 'OFFICE' | 'RETAIL_SHOP' | 'RESTAURANT' | 'WORKSHOP';
+      currency: string;
+      currentAnnualPremium: number;
+      currentBreakdown: components['schemas']['EndorsementBreakdown'];
+      currentInsuredValue: number;
+      /** Format: date */
+      effectiveDate: string;
+      financialImpact: number;
+      minimumPremium: number;
+      newAnnualPremium: number;
+      newBreakdown: components['schemas']['EndorsementBreakdown'];
+      newInsuredValue: number;
+      /** Format: uuid */
+      policyId: string;
+      ratePerMille: number;
+      /** Format: int64 */
+      remainingDays: number;
+      riskLoadingFactor: number;
+      riskLoadingThreshold: number;
+      /** Format: int64 */
+      termDays: number;
+      /** Format: date */
+      termEnd: string;
+      /** Format: date */
+      termStart: string;
     };
     StalledAggregateSummary: {
       /** Format: uuid */
@@ -2030,6 +2042,41 @@ export interface operations {
       409: components['responses']['Conflict'];
     };
   };
+  simulateCancel: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Optional request correlation id (generated when absent, echoed in the response and in Problem Details) */
+        'X-Correlation-ID'?: components['parameters']['CorrelationId'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CancelPreview'];
+      };
+    };
+    responses: {
+      /** @description Calculated premium impact */
+      200: {
+        headers: {
+          'X-Correlation-ID': components['headers']['X-Correlation-ID'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CancellationSimulation'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
   withdrawCancellation: {
     parameters: {
       query?: never;
@@ -2099,41 +2146,6 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['EndorsePolicyResponse'];
-        };
-      };
-      400: components['responses']['BadRequest'];
-      401: components['responses']['Unauthorized'];
-      403: components['responses']['Forbidden'];
-      404: components['responses']['NotFound'];
-      409: components['responses']['Conflict'];
-    };
-  };
-  simulateCancel: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description Optional request correlation id (generated when absent, echoed in the response and in Problem Details) */
-        'X-Correlation-ID'?: components['parameters']['CorrelationId'];
-      };
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['CancelPreview'];
-      };
-    };
-    responses: {
-      /** @description Calculated premium impact */
-      200: {
-        headers: {
-          'X-Correlation-ID': components['headers']['X-Correlation-ID'];
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['CancellationSimulation'];
         };
       };
       400: components['responses']['BadRequest'];
@@ -2232,6 +2244,7 @@ export interface operations {
         businessType?: string;
         /** @description Case-insensitive business name prefix */
         businessName?: string;
+        businessIdNumber?: string;
         /**
          * @description Zero-based page index
          * @example 0
@@ -2242,7 +2255,6 @@ export interface operations {
          * @example 20
          */
         size?: number;
-        businessIdNumber?: string;
       };
       header?: {
         /** @description Optional request correlation id (generated when absent, echoed in the response and in Problem Details) */
@@ -2308,7 +2320,10 @@ export interface operations {
   markets: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Optional request correlation id (generated when absent, echoed in the response and in Problem Details) */
+        'X-Correlation-ID'?: components['parameters']['CorrelationId'];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2317,6 +2332,7 @@ export interface operations {
       /** @description Active markets */
       200: {
         headers: {
+          'X-Correlation-ID': components['headers']['X-Correlation-ID'];
           [name: string]: unknown;
         };
         content: {
@@ -2330,7 +2346,10 @@ export interface operations {
   simulate: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Optional request correlation id (generated when absent, echoed in the response and in Problem Details) */
+        'X-Correlation-ID'?: components['parameters']['CorrelationId'];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2343,6 +2362,7 @@ export interface operations {
       /** @description Options in request order */
       200: {
         headers: {
+          'X-Correlation-ID': components['headers']['X-Correlation-ID'];
           [name: string]: unknown;
         };
         content: {

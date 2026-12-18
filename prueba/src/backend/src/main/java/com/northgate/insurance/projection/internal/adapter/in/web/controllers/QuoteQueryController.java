@@ -14,6 +14,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.northgate.insurance.projection.internal.application.models.quote.QuoteSummaryView;
+import com.northgate.insurance.user.api.interfaces.UserServiceInterface;
+import com.northgate.insurance.user.api.models.UserId;
+import com.northgate.insurance.user.api.models.UserInformation;
 import com.northgate.insurance.identity.api.interfaces.AuthorizationServiceInterface;
 import com.northgate.insurance.identity.api.interfaces.CurrentActorProviderInterface;
 import com.northgate.insurance.identity.api.models.Permission;
@@ -51,16 +55,20 @@ public class QuoteQueryController {
 
     private final ProjectionProperties properties;
 
+    private final UserServiceInterface users;
+
     public QuoteQueryController(
             QuoteReadModelQueryService queryService,
             AuthorizationServiceInterface authorizationService,
             CurrentActorProviderInterface currentActorProvider,
-            ProjectionProperties properties) {
+            ProjectionProperties properties,
+            UserServiceInterface users) {
 
         this.queryService = queryService;
         this.authorizationService = authorizationService;
         this.currentActorProvider = currentActorProvider;
         this.properties = properties;
+        this.users = users;
     }
 
     @GetMapping
@@ -106,7 +114,7 @@ public class QuoteQueryController {
         var pageQuery = QueryParameters.page(page, size,
                 properties.query().defaultPageSize(), properties.query().maxPageSize());
 
-        return PageResponse.of(queryService.search(criteria, pageQuery), QuoteViewResponse::of);
+        return PageResponse.of(queryService.search(criteria, pageQuery), this::response);
     }
 
     @GetMapping("/{id}")
@@ -124,11 +132,18 @@ public class QuoteQueryController {
         requirePermission();
 
         return queryService.findById(id)
-                .map(QuoteViewResponse::of)
+                .map(this::response)
                 .orElseThrow(() -> new BusinessException(
                         ErrorCode.QUOTE_NOT_FOUND,
                         "Quote " + id + " is not available in the read model",
                         Map.of("quoteId", id.toString())));
+    }
+
+    /** The reviewer's full name is looked up here: only the web adapter may use the user module. */
+    private QuoteViewResponse response(QuoteSummaryView view) {
+        String reviewer = view.reviewedBy() == null ? null
+                : users.findById(new UserId(view.reviewedBy())).map(UserInformation::fullName).orElse(null);
+        return QuoteViewResponse.of(view, reviewer);
     }
 
     private void requirePermission() {

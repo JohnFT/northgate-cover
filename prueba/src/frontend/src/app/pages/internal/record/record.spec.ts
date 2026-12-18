@@ -25,6 +25,8 @@ const quote = (over: Partial<QuoteView> = {}): QuoteView => ({
   createdAt: today + 'T10:00:00Z',
   expiresAt: '2999-01-01T00:00:00Z',
   reviewedAt: null,
+  reviewedByName: null,
+  reviewReason: null,
   issuedAt: null,
   policyId: null,
   marketId: 'EXERCISE_EUR',
@@ -95,4 +97,19 @@ it('offers no decision without permissions and issue only when ready', async () 
   );
   expect(buttons(ready.page)).toEqual(['Issue policy']);
   expect(ready.page.textContent).toContain('Ready to issue');
+});
+
+it('shows who reviewed the quote and the review message', async () => {
+  const { page } = await open(
+    ['QUOTE_READ'],
+    quote({
+      reviewStatus: 'APPROVED',
+      reviewedAt: today + 'T12:00:00Z',
+      reviewedByName: 'Ana García',
+      reviewReason: 'Aprobada con inspección',
+    }),
+  );
+  expect(page.textContent).toContain('Reviewed by');
+  expect(page.textContent).toContain('Ana García');
+  expect(page.textContent).toContain('Aprobada con inspección');
 });

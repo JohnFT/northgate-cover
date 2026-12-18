@@ -58,6 +58,8 @@ public final class QuoteReadModelQueryService {
                 summary.reviewStatus(),
                 summary.reviewStatus().requiredManualReview(),
                 summary.reviewedAt(),
+                summary.reviewedBy(),
+                summary.reviewReason(),
                 summary.marketId(),
                 summary.marketVersion(),
                 summary.policyId(),

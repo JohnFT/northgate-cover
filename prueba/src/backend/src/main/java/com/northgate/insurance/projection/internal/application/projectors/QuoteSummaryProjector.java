@@ -87,6 +87,8 @@ public final class QuoteSummaryProjector implements AggregateVersionProjectorInt
                 QuoteStatus.OPEN,
                 payload.reviewStatus(),
                 null,
+                null,
+                null,
                 payload.marketId(),
                 payload.marketVersion(),
                 null,
@@ -103,7 +105,8 @@ public final class QuoteSummaryProjector implements AggregateVersionProjectorInt
                     event.routingKey() + " carries review status " + payload.reviewStatus());
         }
 
-        repository.recordReview(event.aggregateId(), expected, event.occurredAt(), stamp);
+        repository.recordReview(event.aggregateId(), expected, event.occurredAt(),
+                payload.reviewedBy(), payload.reviewReason(), stamp);
     }
 
     private void issued(IntegrationEvent event, VersionStamp stamp) {

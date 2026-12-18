@@ -36,6 +36,10 @@ export interface QuoteView {
   readonly createdAt: string;
   readonly expiresAt: string;
   readonly reviewedAt: string | null;
+  /** Full name of the user who approved or rejected the quote. */
+  readonly reviewedByName: string | null;
+  /** Reason given with the review decision. */
+  readonly reviewReason: string | null;
   readonly issuedAt: string | null;
   readonly policyId: string | null;
   readonly marketId: string;

@@ -45,6 +45,8 @@ for (const path of ['/quotes', '/risk-review', '/risk-review?view=history']) {
           reviewStatus,
           status: i ? 'EXPIRED' : 'ISSUED',
           reviewedAt: '2026-10-10T14:00:00Z',
+          reviewedByName: 'Ana García',
+          reviewReason: i ? 'Riesgo de incendio alto' : 'Aprobada con inspección',
           insuredValue: { amount: 50000, currency: 'EUR' },
           annualPremium: { amount: 500, currency: 'EUR' },
         }))
@@ -57,6 +59,8 @@ for (const path of ['/quotes', '/risk-review', '/risk-review?view=history']) {
       expect(page.querySelector('[data-state=REJECTED]')?.textContent).toContain('Rejected');
       expect(page.querySelector('a[href="/quotes/0"]')).toBeTruthy();
       expect(page.querySelector('tbody')?.textContent).toContain('Issued');
+      expect(page.querySelector('tbody')?.textContent).toContain('Ana García');
+      expect(page.querySelector('td[title="Riesgo de incendio alto"]')).toBeTruthy();
     }
     page.querySelector<HTMLButtonElement>('footer button:last-child')!.click();
     const next = request();
