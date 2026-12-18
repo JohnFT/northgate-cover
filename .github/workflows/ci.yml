@@ -82,7 +82,8 @@ jobs:
   regression:
     name: Regression (whole stack in Docker)
     needs: [backend, simple-backend, frontend]
-    runs-on: ubuntu-latest
+    # ARM, like the Macs the screenshot baselines are made on.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -95,6 +96,19 @@ jobs:
         run: node preview/check.mjs
       - name: Two-way sync between the backends
         run: node preview/sync-check.mjs
+      - name: Main user flows in the browser (Playwright, with screenshots)
+        run: prueba/tests/e2e/run-in-docker.sh
+        env:
+          CI: "true"
+      - name: Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            prueba/tests/e2e/playwright-report
+            prueba/tests/e2e/test-results
+          retention-days: 7
       - name: Service logs
         if: failure()
         run: ./preview.sh logs --tail 200

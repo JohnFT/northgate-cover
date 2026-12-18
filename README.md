@@ -185,6 +185,11 @@ With the preview running:
 - `node preview/check.mjs`: sign-in, queries, server-rendered pages, sign-out.
 - `node preview/sync-check.mjs`: creates a policy in each backend, checks it
   reaches the other one and endorses it from the other side.
+- `prueba/tests/e2e/run-in-docker.sh`: Playwright drives a real browser
+  through the main flows (quote, risk review, issue, endorse, withdraw the
+  endorsement, cancel, withdraw the cancellation, movements), checks the
+  amounts and compares screenshots of key panels. See
+  [prueba/tests/e2e](prueba/tests/e2e/README.md).
 - [Manual test cases](prueba/tests/casos-manuales.md): browser walkthroughs
   with the expected result.
 
@@ -199,9 +204,10 @@ each requirement to the test that proves it.
 1. In parallel: main backend tests, simple backend tests, BFF tests, Angular
    tests and the production build of the frontend.
 2. Regression: when those pass, it starts the whole stack with `./preview.sh`
-   and runs `preview/check.mjs` and `preview/sync-check.mjs` against it, so a
-   change that breaks the frontend, the BFF, a backend or the sync between them
-   fails the build. Service logs are printed when it fails.
+   and runs `preview/check.mjs`, `preview/sync-check.mjs` and the Playwright
+   browser tests against it, so a change that breaks the frontend, the BFF, a
+   backend, the sync between them or the look of a key screen fails the build.
+   Service logs and the Playwright report are kept when it fails.
 
 ## Main user flows and business rules
 
