@@ -1,9 +1,19 @@
-import { NgTemplateOutlet } from '@angular/common';
+import type { Money, Page } from '@shared/contracts/common.contract';
+import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Injector,
+  Component,
+  PLATFORM_ID,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import type {
+  PremiumMovement,
   PolicyDetails,
   PolicySummary,
   PolicyVersion,
@@ -30,7 +40,48 @@ export class Policy {
   );
   protected readonly tabs = ['overview', 'endorsements', 'movements', 'history'] as const;
   protected tab: (typeof this.tabs)[number] = 'movements';
-  protected withdraw = false;
+  protected withdraw = this.route.queryParamMap.get('withdraw') === 'true';
+  protected readonly refund = signal<Money | null>(null);
+  protected readonly refundFailed = signal(false);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+
+  private readonly injector = inject(Injector);
+  private showPolicy(value: PolicyDetails) {
+    if (this.route.fragment === 'movements') {
+      afterNextRender(() => document.getElementById('movements')?.scrollIntoView(), {
+        injector: this.injector,
+      });
+    }
+    this.details.set(value);
+    if (
+      this.browser &&
+      !this.operation &&
+      value.summary.status === 'CANCELLATION_SCHEDULED' &&
+      value.latestCancellation?.status === 'SCHEDULED'
+    ) {
+      this.loadRefund(value.latestCancellation.cancellationId);
+    }
+  }
+
+  protected loadRefund(id: string, page = 0) {
+    this.refundFailed.set(false);
+    this.http
+      .get<Page<PremiumMovement>>('/api/policies/' + this.id + '/movements', {
+        params: { page, size: 100 },
+      })
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (ledger) => {
+          const entry = ledger.content.find(
+            (x) => x.type === 'CANCELLATION' && x.cancellationId === id,
+          );
+          if (entry) this.refund.set({ ...entry.amount, amount: Math.abs(entry.amount.amount) });
+          else if (page + 1 < ledger.totalPages) this.loadRefund(id, page + 1);
+          else this.refundFailed.set(true);
+        },
+        error: () => this.refundFailed.set(true),
+      });
+  }
   protected readonly icons = ICONS;
   protected readonly details = signal<PolicyDetails | null>(null);
   protected readonly loading = signal(false);
@@ -40,7 +91,7 @@ export class Policy {
     const initial = initialData('policy');
     if (!this.id) return;
     if (initial === undefined) this.load();
-    else if (initial) this.details.set(initial);
+    else if (initial) this.showPolicy(initial);
     else this.failed.set(true);
   }
   protected versionStatus(s: PolicySummary, v: PolicyVersion) {
@@ -63,7 +114,7 @@ export class Policy {
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: (value) => {
-          this.details.set(value);
+          this.showPolicy(value);
           this.loading.set(false);
         },
         error: () => {

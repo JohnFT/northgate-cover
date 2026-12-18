@@ -1,5 +1,5 @@
 import { CurrencyInput } from '../../../shared/ui/currency-input';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { Subscription, switchMap, timer } from 'rxjs';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
@@ -23,11 +23,8 @@ export type PolicyAction = 'endorse' | 'cancel' | 'withdraw';
 type Result = EndorsePolicyResult | CancelPolicyResult | WithdrawCancellationResult;
 /** What the last accepted command did, for the confirmation message. */
 interface Done {
-  readonly action: PolicyAction;
-  readonly version: number | null;
-  readonly date: string | null;
-  /** Signed: charges positive, refunds negative. */
-  readonly impact: Money;
+  readonly result: Result;
+  readonly comparison: EndorseSimulation | null;
 }
 type Codes = keyof PageContent<'record'>['texts']['operations']['codes'];
 
@@ -64,7 +61,9 @@ export class PolicyOperations {
   private readonly destroy = inject(DestroyRef);
 
   readonly operation = input.required<PolicyAction>();
-  private readonly router = inject(Router);
+  readonly refund = input<Money | null>(null);
+  protected confirming = false;
+  protected readonly refreshed = signal<PolicyDetails | null>(null);
   protected readonly allowed = computed(() => {
     const can = this.content().permissions;
     const { summary, latestCancellation } = this.details();
@@ -151,17 +150,24 @@ export class PolicyOperations {
 
   protected submit() {
     const action = this.operation();
+    const preview = this.preview();
     if (
+      this.done() ||
+      (action === 'withdraw' && !this.refund()) ||
       this.busy() ||
       this.syncing() ||
       !this.allowed() ||
-      (action !== 'withdraw' && !this.preview())
+      (action !== 'withdraw' && !preview)
     )
       return;
     const t = this.content().texts;
     const body = this.body(action);
     if (!body) {
       this.error.set(t.form.required);
+      return;
+    }
+    if (action === 'withdraw' && !this.confirming) {
+      this.confirming = true;
       return;
     }
     // Same action and body → same key: a retry after an unknown outcome is safe.
@@ -178,27 +184,15 @@ export class PolicyOperations {
       .post<Result>('/api/policies/' + id + PATHS[action], body, {
         headers: { 'Idempotency-Key': this.key },
       })
+      .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: (result) => {
           this.busy.set(false);
-          this.done.set(this.describe(action, result));
-          this.preview.set(null);
-          this.insuredValue = null;
-          this.effectiveDate = '';
-          this.reason = '';
-          this.previous = '';
-          this.syncing.set(true);
-          this.tracker
-            .watchPolicy(id, result.aggregateVersion)
-            .pipe(takeUntilDestroyed(this.destroy))
-            .subscribe({
-              next: (value) => this.updated.emit(value),
-              complete: () => {
-                this.syncing.set(false);
-                if (!this.destroy.destroyed && action !== 'withdraw')
-                  void this.router.navigate(['/policies', id]);
-              },
-            });
+          this.done.set({
+            result,
+            comparison: preview && 'financialImpact' in preview ? preview : null,
+          });
+          this.refresh(result.aggregateVersion);
         },
         error: (e: HttpErrorResponse) => {
           this.busy.set(false);
@@ -224,13 +218,18 @@ export class PolicyOperations {
     return { insuredValue: this.insuredValue, effectiveDate: this.effectiveDate, reason };
   }
 
-  private describe(action: PolicyAction, result: Result): Done {
-    return {
-      action,
-      version: 'policyVersionNumber' in result ? result.policyVersionNumber : null,
-      date: 'effectiveDate' in result && action === 'cancel' ? result.effectiveDate : null,
-      impact: { amount: result.financialImpact, currency: result.currency },
-    };
+  protected refresh(version: number) {
+    this.syncing.set(true);
+    this.tracker
+      .watchPolicy(this.details().summary.policyId, version)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (value) => {
+          this.refreshed.set(value);
+          this.updated.emit(value);
+        },
+        complete: () => this.syncing.set(false),
+      });
   }
 
   private problem(e: HttpErrorResponse) {

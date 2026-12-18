@@ -561,6 +561,17 @@ export const en: Catalog = {
         prompt: 'Enter the details to see an estimate.',
       },
       operations: {
+        viewPolicy: 'View policy',
+        viewMovements: 'View movements',
+        refund: 'Refund',
+        confirmWithdrawal: 'Confirm withdrawal',
+        restored: 'The policy is active again.',
+        movementId: 'Movement ID',
+        related: 'Related movement',
+        cancelId: 'Cancellation ID',
+        actor: 'Performed by',
+        aggregate: 'Aggregate version',
+
         heading: 'Policy changes',
         hint: 'Endorse or cancel the policy. The reason is recorded in the audit log.',
         closed: 'The policy is not in force today, so it cannot be changed.',

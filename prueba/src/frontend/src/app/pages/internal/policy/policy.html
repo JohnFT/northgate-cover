@@ -128,15 +128,26 @@
           @if (scheduled) {
             <p class="mb-4 rounded-lg bg-soft p-4">
               {{ t.operations.scheduled | fill: { date: (s.scheduledCancellationDate | day: f) } }}
+              @if (refund(); as amount) {
+                {{ t.operations.refund }} · <strong>{{ amount | money: f }}</strong>
+              } @else if (refundFailed()) {
+                <span role="alert">{{ t.operations.movements.failed }}</span>
+                <button class="btn" (click)="loadRefund(d.latestCancellation!.cancellationId)">
+                  {{ c.common.actions.retry }}
+                </button>
+              } @else {
+                {{ u.loading }}
+              }
             </p>
-            @if (withdraw && can.withdrawCancellation) {
-              <app-policy-operations
-                operation="withdraw"
-                [details]="d"
-                [content]="c"
-                (updated)="details.set($event); withdraw = false"
-              />
-            }
+          }
+          @if (withdraw && can.withdrawCancellation && (scheduled || refund())) {
+            <app-policy-operations
+              operation="withdraw"
+              [details]="d"
+              [content]="c"
+              [refund]="refund()"
+              (updated)="details.set($event)"
+            />
           }
           <div class="grid gap-5 lg:grid-cols-[minmax(0,1.75fr)_minmax(345px,1fr)]">
             <section class="card grid gap-5 p-5">
@@ -183,7 +194,7 @@
                 }"
               />
             </section>
-            <div class="min-w-0">
+            <div class="min-w-0" id="movements">
               <div class="mb-5 flex overflow-auto border-b border-line">
                 @for (k of tabs; track k) {
                   <button
@@ -222,8 +233,14 @@
                       @if (tab === 'history' || v.versionNumber > 1) {
                         <p class="border-t border-line py-3">
                           <strong>{{ x.version | fill: { n: v.versionNumber } }}</strong> ·
-                          {{ v.effectiveDate | day: f }} · {{ v.insuredValue | money: f }} ·
-                          {{ v.annualPremium | money: f }}<br />{{ v.reason }}
+                          {{ v.effectiveDate | day: f }} · {{ v.reason }}
+                          @if (tab === 'endorsements' && d.versions[$index - 1]; as prev) {
+                            <br />{{ t.quote.insuredValue }} · {{ prev.insuredValue | money: f }} →
+                            {{ v.insuredValue | money: f }} <br />{{ t.policy.annualPremium }} ·
+                            {{ prev.annualPremium | money: f }} → {{ v.annualPremium | money: f }}
+                          } @else {
+                            <br />{{ v.insuredValue | money: f }} · {{ v.annualPremium | money: f }}
+                          }
                         </p>
                       }
                     }
