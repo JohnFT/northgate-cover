@@ -81,6 +81,7 @@ backends and at phone size.
 ├── PREVIEW.md                the whole stack in Docker on your machine
 ├── docs/ARCHITECTURE.md      how the system works, component by component
 ├── docs/RUNNING.md           URLs, Swagger, and how to start each app on its own
+├── docs/CI-CD.md             GitHub: branch model, CI, rules on main, deploy to AWS
 ├── prueba/
 │   ├── especificacion/       specification written before the code: scope,
 │   │                         acceptance criteria, assumptions, FE↔BE contract, AI usage
@@ -260,10 +261,11 @@ each requirement to the test that proves it.
 
 [.github/workflows/ci.yml](.github/workflows/ci.yml) runs only for what is
 about to reach `main`, to stay within the free Actions minutes: on every pull
-request into `main` (and each push to it) and by hand (*Actions → CI → Run
+request into `main` and by hand (*Actions → CI → Run
 workflow*). Pushes to `develop` or feature branches do not start it, and the
 deploy after the merge does not run it again: `main` only takes pull requests
-with green CI.
+with green CI. The full pipeline, the ruleset on `main` and the deploy are
+described in [docs/CI-CD.md](docs/CI-CD.md).
 
 1. In parallel: main backend tests, simple backend tests, BFF tests, Angular
    tests and the production build of the frontend.
@@ -350,7 +352,8 @@ The same Docker images run in the preview and in AWS:
 Continuous deployment: every merge into `main` (already tested on its pull
 request) builds the ARM images and deploys them to the EC2 machine through AWS Systems Manager
 ([.github/workflows/deploy.yml](.github/workflows/deploy.yml); one-time AWS
-setup in [step 15 of the EC2 guide](deploy/ec2/README.md#step-15-continuous-deployment-from-github-optional)).
+setup in [step 15 of the EC2 guide](deploy/ec2/README.md#step-15-continuous-deployment-from-github-optional);
+how it all fits together in [docs/CI-CD.md](docs/CI-CD.md)).
 
 ## Limitations and known gaps
 
