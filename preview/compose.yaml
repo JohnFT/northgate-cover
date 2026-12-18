@@ -110,7 +110,8 @@ services:
 
   frontend:
     build: ../prueba/src/frontend
-    environment:
+    image: northgate-preview-frontend
+    environment: &frontend-env
       # Secrets (from secrets/preview/.env)
       BFF_SESSION_SECRET: ${BFF_SESSION_SECRET:?}
       BFF_SERVICE_KEY: ${BFF_SERVICE_KEY:?}
@@ -128,7 +129,7 @@ services:
       BFF_CURRENCY: EUR
     ports:
       - "127.0.0.1:4201:4000"
-    depends_on:
+    depends_on: &frontend-deps
       redis:
         condition: service_healthy
       mailpit:
@@ -137,6 +138,24 @@ services:
         condition: service_healthy
       simple-backend:
         condition: service_healthy
+
+  # Same BFF and Angular image, calling the simple backend: both backends side
+  # by side in a browser. Open it as localhost (not 127.0.0.1) so its session
+  # cookie stays apart from the one on :4201.
+  frontend-simple:
+    image: northgate-preview-frontend
+    environment:
+      <<: *frontend-env
+      BFF_BACKEND: simple
+      BFF_PUBLIC_ORIGINS: http://localhost:4202,http://127.0.0.1:4202
+      BFF_SWAGGER_ENABLED: "false"
+    ports:
+      - "127.0.0.1:4202:4000"
+    depends_on:
+      <<: *frontend-deps
+      frontend:
+        condition: service_started
+
 volumes:
   database:
   broker:

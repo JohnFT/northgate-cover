@@ -15,6 +15,64 @@ ordered by responsibility. [Why two backends](#why-two-backends) explains the
 reason; [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains everything in
 depth.
 
+## Reviewer's tour (10 minutes)
+
+Start the stack with `./preview.sh` (see [Quick start](#quick-start-docker)),
+sign in at http://127.0.0.1:4201/login as `admin` and follow the business from
+quote to ledger. The language switch at the top right changes between Spanish
+and English. (If you received a link to the hosted demo, the same tour works
+there.)
+
+1. **Dashboard.** Counters, what needs attention and the latest quotations and
+   policies.
+
+   ![Dashboard](docs/images/dashboard.png)
+
+2. **Quote (R01).** *New quotation*: business name, identification and
+   activity; then insured value and start date. Step 3 compares three
+   coverage options priced by the backend (premium = insured value × rate per
+   thousand, never below the minimum). Create it with a short note.
+
+   ![Simulation step of the quotation wizard](docs/images/quote-simulation.png)
+
+3. **Risk review (R02).** Repeat with an insured value above €500,000: the
+   quotation waits in *Risk review* until an analyst approves or rejects it,
+   with a reason that stays in the audit trail.
+
+   ![Risk review queue](docs/images/risk-review.png)
+
+4. **Issue (R03).** From a ready quotation, *Issue policy*: a one-year policy
+   with its first premium movement.
+
+5. **Endorse (R04).** *Create endorsement* with a new insured value and a
+   future date. The panel shows how the backend computes the prorated
+   difference. Only one endorsement can be pending; *Withdraw endorsement*
+   cancels it before it takes effect.
+
+   ![Endorsement with its calculation](docs/images/endorsement.png)
+
+6. **Cancel (R05).** *Cancel policy* with a date and reason shows the prorated
+   refund; a scheduled cancellation can be withdrawn.
+
+7. **Ledger (R06).** The *Movements* tab: issue, endorsements, refunds and
+   their reversals. Nothing is edited or deleted; corrections are new
+   compensating movements.
+
+   ![Policy with versions and movements](docs/images/policy.png)
+
+8. **Same app, other backend.** http://localhost:4202 is the same frontend on
+   the simple backend. Data created on one side appears on the other (two-way
+   sync).
+
+9. **On a phone.** The screens adapt to a narrow window; the browser tests
+   run every flow at phone size too.
+
+   <img src="docs/images/mobile-wizard.png" alt="Quotation wizard on a phone" width="260">
+
+Every step above is also an automated browser test
+([prueba/tests/e2e](prueba/tests/e2e/README.md)), run in CI against both
+backends and at phone size.
+
 ## Repository layout
 
 ```text
@@ -106,6 +164,7 @@ grep '^PREVIEW_PASSWORD=' secrets/preview/.env # password of the admin user
 | What | Where |
 |---|---|
 | Application | http://127.0.0.1:4201/login — user `admin` (or `admin@northgate.test`) and the password above |
+| Same application on the simple backend | http://localhost:4202/login (as `localhost`, so its session cookie stays separate) |
 | Emails (temporary passwords) | Mailpit at http://127.0.0.1:8026 |
 | Main backend | http://127.0.0.1:8080 |
 | Simple backend | http://127.0.0.1:8081 |
@@ -187,8 +246,9 @@ With the preview running:
   reaches the other one and endorses it from the other side.
 - `prueba/tests/e2e/run-in-docker.sh`: Playwright drives a real browser
   through the main flows (quote, risk review, issue, endorse, withdraw the
-  endorsement, cancel, withdraw the cancellation, movements), checks the
-  amounts and compares screenshots of key panels. See
+  endorsement, cancel, withdraw the cancellation, movements) against both
+  backends and at phone size. It checks the amounts, compares screenshots of
+  key panels and runs an axe-core WCAG 2.1 AA scan on each main screen. See
   [prueba/tests/e2e](prueba/tests/e2e/README.md).
 - [Manual test cases](prueba/tests/casos-manuales.md): browser walkthroughs
   with the expected result.

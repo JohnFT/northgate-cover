@@ -10,7 +10,7 @@
 <div class="mb-5 flex overflow-auto border-b border-line">
   @for (k of tabs; track k) {
     <button
-      class="cursor-pointer border-b-[3px] px-4 py-3 text-base sm:px-6"
+      class="shrink-0 cursor-pointer whitespace-nowrap border-b-[3px] px-4 py-3 text-base sm:px-6"
       [class.border-transparent]="tab !== k"
       [class.font-semibold]="tab === k"
       [class.text-muted]="tab !== k"

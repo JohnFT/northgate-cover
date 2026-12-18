@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { expect, type Locator, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /** Admin password: E2E_PASSWORD, or the one ./preview.sh generated. */
 export function adminPassword(): string {
@@ -31,7 +32,12 @@ export function euros(amount: number): string {
 }
 
 /** Unique suffix so every run creates its own records. */
-export const runId = Date.now().toString(36).slice(-5).toUpperCase();
+const runStamp = Date.now().toString(36).slice(-5).toUpperCase();
+
+/** Unique per run and per project (C current, S simple, M mobile): names never clash. */
+export function runId(): string {
+  return runStamp + test.info().project.name[0].toUpperCase();
+}
 
 export async function signIn(page: Page): Promise<void> {
   await page.context().addCookies([{ name: 'ng-locale', value: 'en', url: baseUrl() }]);
@@ -44,7 +50,7 @@ export async function signIn(page: Page): Promise<void> {
 }
 
 export function baseUrl(): string {
-  return process.env.E2E_BASE_URL ?? 'http://127.0.0.1:4201';
+  return test.info().project.use.baseURL ?? 'http://127.0.0.1:4201';
 }
 
 /** Parts of the screen that change on every run (dates, ids, numbers), hidden in screenshots. */
@@ -55,7 +61,7 @@ export function volatile(page: Page): Locator[] {
     page.getByText(/MOV-[0-9a-f]{8}/i),
     page.getByText(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/),
     page.getByText(/\b\d{2}:\d{2}\b/),
-    page.getByText(new RegExp(runId)),
+    page.getByText(new RegExp(runId())),
     page.getByText(/\b\d+ days\b/),
     page.getByText(/× \d+ \/ \d+/),
   ];
@@ -70,8 +76,9 @@ export async function createQuoteInWizard(
   await page.goto('/quotes/new');
   await expect(page.getByRole('heading', { name: 'Business information' })).toBeVisible();
   await page.waitForTimeout(1000); // let the server-rendered page hydrate
+  await expectAccessible(page, 'new quotation wizard');
   await page.getByRole('textbox', { name: 'Business name' }).fill(quote.name);
-  await page.getByRole('textbox', { name: /Identification number/ }).fill(`E2E${runId}`);
+  await page.getByRole('textbox', { name: /Identification number/ }).fill(`E2E${runId()}`);
   await page.getByRole('radio', { name: new RegExp(`^${quote.type}`) }).check();
   await page.getByRole('button', { name: 'Continue' }).click();
 
@@ -92,4 +99,18 @@ export async function createQuoteInWizard(
   await page.getByRole('button', { name: 'Create quotation' }).click();
 
   await expect(page.getByText('The quotation has been successfully created.')).toBeVisible();
+}
+
+/**
+ * WCAG 2.1 A/AA check of the current page with axe-core. Fails on serious and
+ * critical violations; names each rule and how many elements break it.
+ */
+export async function expectAccessible(page: Page, screen: string): Promise<void> {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  const blocking = violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map((v) => `${v.id} (${v.impact}, ${v.nodes.length}): ${v.help} → ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
+  expect.soft(blocking, `accessibility of ${screen}`).toEqual([]);
 }
